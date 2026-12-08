@@ -371,7 +371,7 @@ export function AiStudyAssistantView() {
     <div className="space-y-6">
       <div className="border-b border-line pb-5">
         <p className="text-xs font-mono font-medium text-brand-ink mb-1">
-          Grounded in Published AYUSH Academy Notes · Explicit AI Disclosure · Educational Only
+          Grounded in Published AYUSH Universe Notes · Explicit AI Disclosure · Educational Only
         </p>
         <h2 className="font-display text-3xl font-bold text-ink">
           AI Study Assistant
@@ -382,7 +382,7 @@ export function AiStudyAssistantView() {
       <div className="p-4 bg-brand-soft border border-line rounded-xl flex items-start gap-3 text-xs text-ink">
         <ShieldAlert className="w-4 h-4 text-brand-ink shrink-0 mt-0.5" />
         <p className="leading-relaxed">
-          <strong>Academic Safeguard:</strong> Responses prioritize published AYUSH Academy study notes
+          <strong>Academic Safeguard:</strong> Responses prioritize published AYUSH Universe study notes
           and cite their sources. AI outputs are clearly labeled as AI-assisted study guidance, are never
           published as verified academy curriculum without faculty review, and do not provide real-world
           patient medical advice.
@@ -476,7 +476,7 @@ export function AiStudyAssistantView() {
             {ex.groundedNotes.length > 0 && (
               <div className="pt-3 border-t border-line">
                 <p className="text-[11px] font-mono text-ink-muted mb-1.5">
-                  Attached AYUSH Academy Context Notes
+                  Attached AYUSH Universe Context Notes
                 </p>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-brand-ink">
                   {ex.groundedNotes.map((gn, idx) => (

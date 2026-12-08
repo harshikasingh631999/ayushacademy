@@ -59,7 +59,7 @@ export function FacultyStudioView() {
   const [qTrack, setQTrack] = useState<'bhms_ug' | 'aiapget'>('aiapget');
   const [qFormat, setQFormat] = useState<QuestionFormat>('mcq');
   const [qSource, setQSource] = useState<QuestionSourceType>('academy_practice');
-  const [qExamName, setQExamName] = useState('AYUSH Academy Verified Bank');
+  const [qExamName, setQExamName] = useState('AYUSH Universe Verified Bank');
   const [qYear, setQYear] = useState(0);
   const [qDiff, setQDiff] = useState<'Easy' | 'Moderate' | 'High-Yield'>('Moderate');
   const [qTopic, setQTopic] = useState('');

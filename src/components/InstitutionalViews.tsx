@@ -18,7 +18,7 @@ export function FacultyDirectoryView() {
 
       <p className="text-sm text-ink-secondary leading-relaxed max-w-3xl">
         Every digital note, CBDC competency mapping, clinical case, and objective MCQ published on
-        AYUSH Academy is reviewed by qualified homoeopathic subject panels prior to publication.
+        AYUSH Universe is reviewed by qualified homoeopathic subject panels prior to publication.
         Individual faculty profiles can be expanded directly through the Admin Console as departmental
         chairs onboard.
       </p>
@@ -68,7 +68,7 @@ export function AboutContactView() {
         message
       );
       setMessage('');
-      showToast('Inquiry submitted to AYUSH Academy support desk.');
+      showToast('Inquiry submitted to AYUSH Universe support desk.');
     } finally {
       setSending(false);
     }
@@ -79,7 +79,7 @@ export function AboutContactView() {
       <div className="border-b border-line pb-5">
         <p className="text-xs font-mono font-medium text-brand-ink mb-1">Mission &amp; Institutional Support</p>
         <h2 className="font-display text-3xl font-bold text-ink">
-          About AYUSH Academy &amp; Contact Support
+          About AYUSH Universe &amp; Contact Support
         </h2>
       </div>
 
@@ -92,7 +92,7 @@ export function AboutContactView() {
             </h3>
           </div>
           <p className="text-sm text-ink leading-relaxed">
-            AYUSH Academy is built as a calm, rigorous digital learning and testing ecosystem focused
+            AYUSH Universe is built as a calm, rigorous digital learning and testing ecosystem focused
             initially on Bachelor of Homoeopathic Medicine &amp; Surgery (BHMS) undergraduates and
             AIAPGET Homoeopathy aspirants—deliberately omitting passive video lectures to prioritize
             structured CBDC competency tracking, authoritative digital notes, source-transparent PYQs,
@@ -202,7 +202,7 @@ export function LegalPoliciesView() {
             Personal profile information (name, email, mobile number, college, professional year) is
             stored in Google Cloud Firestore protected by strict owner-only security rules. No student
             can view another student’s private progress, test attempts, or contact details. AYUSH
-            Academy never stores raw payment card numbers or sensitive banking credentials.
+            Universe never stores raw payment card numbers or sensitive banking credentials.
           </p>
         </section>
 
@@ -211,7 +211,7 @@ export function LegalPoliciesView() {
             2. Terms, Educational Disclaimer &amp; Medical Safeguard
           </h3>
           <p className="text-ink-secondary">
-            All digital notes, clinical cases, MCQs, and AI Study Assistant responses on AYUSH Academy
+            All digital notes, clinical cases, MCQs, and AI Study Assistant responses on AYUSH Universe
             are strictly for academic education and BHMS / AIAPGET examination preparation. Nothing on
             this platform constitutes clinical diagnosis, individualized patient prescribing, or
             emergency medical advice.
@@ -223,7 +223,7 @@ export function LegalPoliciesView() {
             3. Copyright, Provenance &amp; Content Licensing
           </h3>
           <p className="text-ink-secondary">
-            AYUSH Academy publishes original faculty-authored study summaries and practice questions,
+            AYUSH Universe publishes original faculty-authored study summaries and practice questions,
             properly citing standard reference textbooks and official NCH CBDC frameworks. Official
             previous year questions are only tagged as Verified Original PYQs after documentary source
             verification by authorized faculty and administrators. Suspected inaccuracies may be

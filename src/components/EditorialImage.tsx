@@ -21,7 +21,7 @@ export function EditorialImage({
   return (
     <figure className={`w-full ${className}`}>
       <div
-        className={`relative w-full overflow-hidden rounded-xl border border-line bg-subtle ${aspectClass}`}
+        className={`relative w-full overflow-hidden rounded-[24px] border border-line bg-subtle ${aspectClass}`}
       >
         {!failed ? (
           <img
@@ -32,8 +32,8 @@ export function EditorialImage({
             className="w-full h-full object-cover"
           />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-subtle to-elevated">
-            <BookOpen className="w-7 h-7 text-brand-ink mb-2" />
+          <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-subtle">
+            <BookOpen className="w-7 h-7 text-ink mb-2" />
             <p className="text-xs font-medium text-ink-secondary max-w-xs">{alt}</p>
           </div>
         )}

@@ -86,10 +86,10 @@ async function startServer() {
               .join('\n\n')
           : 'No specific published academy note excerpts matched this query. Answer using established BHMS / NCH CBDC standard textbook principles only, and explicitly note that no matching academy note was attached.';
 
-      const systemInstruction = `You are the AYUSH Academy Academic Study Assistant for BHMS (Homoeopathy) students and AIAPGET Homoeopathy aspirants.
+      const systemInstruction = `You are the AYUSH Universe Academic Study Assistant for BHMS (Homoeopathy) students and AIAPGET Homoeopathy aspirants.
 
 STRICT ACADEMIC & MEDICAL SAFEGUARDS:
-1. Prioritize the provided AYUSH Academy approved study notes above all else. When you draw from them, explicitly cite the Note Title and Competency Code (e.g., [Academy Note: ...]).
+1. Prioritize the provided AYUSH Universe approved study notes above all else. When you draw from them, explicitly cite the Note Title and Competency Code (e.g., [Academy Note: ...]).
 2. Never invent official NCH CBDC competency codes, fake AIAPGET previous year question numbers, or fabricated textbook page numbers.
 3. Never give real-world patient diagnosis, clinical prescriptions, or dosage advice for an individual patient. If asked for medical treatment advice, clearly decline and state this platform is strictly for academic examination preparation.
 4. Do not present unverified claims as established medical fact. Distinguish classical homoeopathic textual sources (e.g., Hahnemann's Organon 5th/6th ed., Boericke, Allen's Keynotes, Kent) from modern biomedical anatomy/physiology/pathology standards.
@@ -104,7 +104,7 @@ Keep the tone scholarly, concise, and clear (around 220–400 words).`;
 - Academic Track / Year: ${profYear || 'BHMS / AIAPGET'}
 - Focused Subject: ${subjectName || 'All BHMS Subjects'}
 
-Approved AYUSH Academy Note Excerpts:
+Approved AYUSH Universe Note Excerpts:
 ${contextBlock}
 
 Student Question:
@@ -132,7 +132,7 @@ ${question.trim()}`;
           subjectName: n.subjectName,
         })),
         disclaimer:
-          'AI-assisted study explanation grounded in AYUSH Academy materials. Always verify against faculty-approved academy notes and prescribed NCH/BHMS textbooks. Not for clinical patient management.',
+          'AI-assisted study explanation grounded in AYUSH Universe materials. Always verify against faculty-approved academy notes and prescribed NCH/BHMS textbooks. Not for clinical patient management.',
       });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Unexpected server error while querying the study assistant.';
@@ -161,7 +161,7 @@ ${question.trim()}`;
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`AYUSH Academy server running on http://0.0.0.0:${PORT}`);
+    console.log(`AYUSH Universe server running on http://0.0.0.0:${PORT}`);
   });
 }
 

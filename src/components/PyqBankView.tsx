@@ -75,7 +75,7 @@ export function PyqBankView() {
       <div className="bg-brand-soft border border-line rounded-xl p-4 flex items-start gap-3">
         <ShieldCheck className="w-4 h-4 text-brand-ink shrink-0 mt-0.5" />
         <div className="text-xs text-ink leading-relaxed">
-          <strong className="font-semibold">Provenance Transparency Guarantee:</strong> AYUSH Academy
+          <strong className="font-semibold">Provenance Transparency Guarantee:</strong> AYUSH Universe
           strictly separates <em>Verified Original PYQs</em> (uploaded by Faculty/Admins from verified
           university/NTA releases), <em>Reconstructed PYQs</em>, and <em>PYQ-Based Practice Questions</em>.
           Generated or practice items are never labeled as official PYQs.

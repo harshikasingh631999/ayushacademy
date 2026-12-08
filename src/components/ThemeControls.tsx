@@ -4,45 +4,61 @@ import { useTheme } from '../context/ThemeContext';
 export function BrandMark({
   onClick,
   compact = false,
+  inverted = false,
+  forceDarkInk = false,
 }: {
   onClick?: () => void;
   compact?: boolean;
+  inverted?: boolean;
+  forceDarkInk?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-lg"
+      className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-deep rounded-xl"
     >
-      <span className="w-8 h-8 rounded-xl bg-brand text-white flex items-center justify-center shadow-xs shrink-0">
+      <span
+        className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105 ${
+          inverted
+            ? 'bg-white text-[#1B1A18]'
+            : forceDarkInk
+              ? 'bg-[#1B1A18] text-lime-accent'
+              : 'bg-[#1B1A18] dark:bg-lime-accent text-lime-accent dark:text-[#1B1A18]'
+        }`}
+      >
         <svg
           viewBox="0 0 24 24"
-          className="w-5 h-5"
+          className="w-4 h-4"
           fill="none"
           stroke="currentColor"
-          strokeWidth="2.1"
+          strokeWidth="2.3"
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"
         >
-          <circle cx="12" cy="12" r="8.5" strokeOpacity="0.45" />
-          <path d="M12 6.5v11" />
-          <path d="M8.5 10.5L12 6.5l3.5 4" />
-          <circle cx="12" cy="14" r="2" fill="currentColor" stroke="none" />
+          <path d="M12 5.5v13" />
+          <path d="M7.5 11.5C7.5 8 10 6 12 5.5c2 .5 4.5 2.5 4.5 6 0 2.8-2 4.5-4.5 5-2.5-.5-4.5-2.2-4.5-5z" />
         </svg>
       </span>
       <span
-        className={`font-display font-bold tracking-tight text-brand-ink dark:text-ink group-hover:text-brand transition-colors ${
-          compact ? 'text-base' : 'text-lg sm:text-xl'
-        }`}
+        className={`font-display font-semibold tracking-[-0.03em] transition-colors ${
+          inverted ? 'text-white' : forceDarkInk ? 'text-[#1B1A18]' : 'text-ink'
+        } ${compact ? 'text-[16px]' : 'text-[18px]'}`}
       >
-        AYUSH Academy
+        AYUSH Universe
       </span>
     </button>
   );
 }
 
-export function ThemeToggleButton({ className = '' }: { className?: string }) {
+export function ThemeToggleButton({
+  className = '',
+  inverted = false,
+}: {
+  className?: string;
+  inverted?: boolean;
+}) {
   const { theme, toggleTheme } = useTheme();
   const isDark = theme === 'dark';
 
@@ -52,12 +68,16 @@ export function ThemeToggleButton({ className = '' }: { className?: string }) {
       onClick={toggleTheme}
       aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
       title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-      className={`w-10 h-10 rounded-full bg-surface border border-line hover:border-brand/50 flex items-center justify-center transition-colors cursor-pointer shrink-0 shadow-xs dark:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${className}`}
+      className={`w-[39px] h-[39px] rounded-[12px] flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-deep ${
+        inverted
+          ? 'bg-black/25 hover:bg-black/40 border border-white/25 text-white backdrop-blur-md'
+          : 'bg-surface hover:bg-subtle border border-line text-ink'
+      } ${className}`}
     >
       {isDark ? (
-        <Moon className="w-[18px] h-[18px] text-indigo-300" />
+        <Moon className="w-[17px] h-[17px] text-lime-accent" />
       ) : (
-        <Sun className="w-[18px] h-[18px] text-amber-500" />
+        <Sun className={`w-[17px] h-[17px] ${inverted ? 'text-white' : 'text-[#1B1A18]'}`} />
       )}
     </button>
   );

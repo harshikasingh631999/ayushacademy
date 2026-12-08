@@ -32,7 +32,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
-    console.error('AYUSH Academy ErrorBoundary caught:', error, info);
+    console.error('AYUSH Universe ErrorBoundary caught:', error, info);
   }
 
   render() {

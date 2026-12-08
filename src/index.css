@@ -2,40 +2,50 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg-canvas: #F6F5FC;
+  --bg-canvas: #FEFDFB;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #F1EFFB;
-  --bg-elevated: #EAE7FA;
-  --border-subtle: #E5E2F4;
-  --border-strong: #CFCBE8;
-  --text-primary: #111827;
-  --text-secondary: #5B6275;
-  --text-muted: #7C849A;
-  --brand: #4F35E8;
-  --brand-hover: #3D24D4;
-  --brand-soft: #EEF0FF;
-  --brand-ink: #432AD4;
+  --bg-subtle: #F4F3F0;
+  --bg-elevated: #EAE8E3;
+  --border-subtle: #E2DED8;
+  --border-strong: #D1CDC7;
+  --text-primary: #000000;
+  --text-secondary: #55534E;
+  --text-muted: #79756D;
+  --brand: #1B1A18;
+  --brand-hover: #282C35;
+  --brand-soft: #F4F3F0;
+  --brand-ink: #1B1A18;
+  --accent-lime: #EEF773;
+  --accent-lime-deep: #CBD810;
+  --band-blue: #F0F8FF;
+  --band-coral: #FFF3ED;
+  --band-sand: #F4F3F0;
 }
 
 .dark {
-  --bg-canvas: #0B0E1A;
-  --bg-surface: #131728;
-  --bg-subtle: #1A1F35;
-  --bg-elevated: #232A45;
-  --border-subtle: #262E4B;
-  --border-strong: #394369;
-  --text-primary: #F8FAFC;
-  --text-secondary: #A5ADC6;
-  --text-muted: #7E88A8;
-  --brand: #6352F5;
-  --brand-hover: #7566FA;
-  --brand-soft: #211F46;
-  --brand-ink: #ACA2FF;
+  --bg-canvas: #12110F;
+  --bg-surface: #1A1916;
+  --bg-subtle: #24221E;
+  --bg-elevated: #2F2D28;
+  --border-subtle: #2E2B26;
+  --border-strong: #433F38;
+  --text-primary: #FEFDFB;
+  --text-secondary: #B9B4AA;
+  --text-muted: #8C877E;
+  --brand: #32353E;
+  --brand-hover: #424652;
+  --brand-soft: #262520;
+  --brand-ink: #EEF773;
+  --accent-lime: #EEF773;
+  --accent-lime-deep: #CBD810;
+  --band-blue: #141C24;
+  --band-coral: #241915;
+  --band-sand: #1E1D19;
 }
 
 @theme {
-  --font-display: "Outfit", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "DM Sans", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 
   --color-canvas: var(--bg-canvas);
@@ -51,6 +61,11 @@
   --color-brand-hover: var(--brand-hover);
   --color-brand-soft: var(--brand-soft);
   --color-brand-ink: var(--brand-ink);
+  --color-lime-accent: var(--accent-lime);
+  --color-lime-deep: var(--accent-lime-deep);
+  --color-band-blue: var(--band-blue);
+  --color-band-coral: var(--band-coral);
+  --color-band-sand: var(--band-sand);
 }
 
 @layer base {
@@ -75,22 +90,85 @@
   }
 }
 
-.portal-atmosphere {
-  background-color: var(--bg-canvas);
-  background-image:
-    radial-gradient(60rem 26rem at 15% -6%, rgba(99, 70, 240, 0.12), transparent 65%),
-    radial-gradient(50rem 24rem at 88% -8%, rgba(79, 53, 232, 0.10), transparent 65%);
+/* Claymation Infrastructure Display Type Scale (tight negative tracking) */
+.clay-display-hero {
+  font-family: var(--font-display);
+  font-size: clamp(2.85rem, 6vw, 5.5rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
 }
 
-.dark .portal-atmosphere {
-  background-color: var(--bg-canvas);
-  background-image:
-    radial-gradient(60rem 28rem at 15% -8%, rgba(99, 82, 245, 0.20), transparent 65%),
-    radial-gradient(50rem 26rem at 88% -8%, rgba(67, 42, 212, 0.18), transparent 65%);
+.clay-headline-band {
+  font-family: var(--font-display);
+  font-size: clamp(2.15rem, 4.4vw, 4.35rem);
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -0.032em;
+  text-wrap: balance;
 }
 
-.pass-header-gradient {
-  background: linear-gradient(135deg, #2D1496 0%, #4828DB 55%, #5F42F6 100%);
+.clay-statement-lg {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 3.2vw, 3rem);
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.036em;
+  text-wrap: balance;
+}
+
+/* Hero vertical scrim & cream base seam */
+.clay-hero-scrim {
+  background: linear-gradient(rgba(0, 0, 0, 0) 14%, rgba(0, 0, 0, 0.45) 77%);
+}
+
+.clay-hero-seam {
+  background: linear-gradient(rgba(254, 253, 251, 0), var(--bg-canvas));
+}
+
+/* Flat hairline-inset Claymation card surfaces (no floating drop shadows) */
+.clay-mini-tile {
+  background-color: var(--bg-canvas);
+  border-radius: 18px;
+  border: 1px solid var(--border-subtle);
+  box-shadow: rgba(255, 255, 255, 0.05) 0px 0px 0px 1px inset;
+  transition:
+    background-color 0.3s cubic-bezier(0.075, 0.82, 0.165, 1),
+    border-color 0.2s ease-out,
+    transform 0.3s ease-out;
+}
+
+.clay-mini-tile:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-2px);
+}
+
+.clay-panel-blue {
+  background-color: var(--band-blue);
+  border-radius: 24px;
+  box-shadow: var(--band-blue) 0px 0px 0px 2px inset;
+}
+
+.clay-panel-coral {
+  background-color: var(--band-coral);
+  border-radius: 24px;
+  box-shadow: var(--band-coral) 0px 0px 0px 2px inset;
+}
+
+.clay-btn-transition {
+  transition:
+    background-color 0.3s cubic-bezier(0.075, 0.82, 0.165, 1),
+    transform 0.3s ease-out,
+    color 0.1s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clay-mini-tile,
+  .clay-btn-transition {
+    transition: none;
+    transform: none !important;
+  }
 }
 
 @media print {

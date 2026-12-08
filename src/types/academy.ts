@@ -398,7 +398,7 @@ export const SOURCE_TYPE_META: Record<
   academy_practice: {
     label: 'Academy Practice Question',
     toneClass: 'text-ink-secondary font-medium',
-    description: 'Original AYUSH Academy question aligned to NCH CBDC learning objectives.',
+    description: 'Original AYUSH Universe question aligned to NCH CBDC learning objectives.',
   },
 };
 

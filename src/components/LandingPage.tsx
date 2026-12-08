@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Award,
@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ClipboardCheck,
-  ClipboardList,
   Compass,
   FileCheck2,
   FileText,
@@ -16,84 +15,67 @@ import {
   Layers,
   Library,
   Microscope,
-  ShieldCheck,
   Sparkles,
   Stethoscope,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 import { VISUAL_ASSETS } from '../data/seedCatalog';
-import { AIAPGET_SUBJECT_BLUEPRINT, BHMS_SUBJECTS, type AppView, type BhmsProfYear } from '../types/academy';
-import { EditorialImage } from './EditorialImage';
+import {
+  AIAPGET_SUBJECT_BLUEPRINT,
+  BHMS_SUBJECTS,
+  type AppView,
+  type BhmsProfYear,
+} from '../types/academy';
 import { BrandMark, ThemeToggleButton } from './ThemeControls';
 
-type DirectoryFilter = 'all' | 'years' | 'subjects' | 'tools';
+type TrackFilter = 'all' | 'years' | 'subjects' | 'tools';
 
-interface TrackCard {
+interface AcademicTile {
   id: string;
   title: string;
   subtitle: string;
-  category: Exclude<DirectoryFilter, 'all'>;
+  category: Exclude<TrackFilter, 'all'>;
   icon: typeof GraduationCap;
-  iconBg: string;
-  iconColor: string;
   view: AppView;
   yearFilter?: BhmsProfYear;
 }
 
-const DIRECTORY_TRACKS: TrackCard[] = [
+const ACADEMIC_TILES: AcademicTile[] = [
   {
     id: 'first-prof',
     title: 'First Prof. BHMS',
-    subtitle: '6 NCH CBDC Subjects · Anatomy, Physiology & Organon I',
+    subtitle: 'Anatomy, Physiology, Pharmacy, Organon I & HMM I',
     category: 'years',
     icon: GraduationCap,
-    iconBg: 'bg-indigo-50 dark:bg-indigo-950/60',
-    iconColor: 'text-indigo-600 dark:text-indigo-300',
     view: 'programs',
     yearFilter: 'first_prof',
   },
   {
     id: 'second-prof',
     title: 'Second Prof. BHMS',
-    subtitle: '4 NCH Subjects · Pathology, FMT, Organon II & HMM II',
+    subtitle: 'Pathology, FMT, Organon II & Materia Medica II',
     category: 'years',
     icon: Microscope,
-    iconBg: 'bg-violet-50 dark:bg-violet-950/60',
-    iconColor: 'text-violet-600 dark:text-violet-300',
     view: 'programs',
     yearFilter: 'second_prof',
   },
   {
     id: 'third-prof',
     title: 'Third Prof. BHMS',
-    subtitle: '5 NCH Subjects · Surgery, Obs & Gynae, Community Med',
+    subtitle: 'Surgery, Obs & Gynae, Community Med & Repertory I',
     category: 'years',
     icon: Stethoscope,
-    iconBg: 'bg-sky-50 dark:bg-sky-950/60',
-    iconColor: 'text-sky-600 dark:text-sky-300',
     view: 'programs',
     yearFilter: 'third_prof',
   },
   {
     id: 'final-prof',
     title: 'Final Prof. BHMS',
-    subtitle: '4 NCH Subjects · Practice of Medicine, Repertory II',
+    subtitle: 'Practice of Medicine, Repertory II & Clinical Synthesis',
     category: 'years',
     icon: Award,
-    iconBg: 'bg-emerald-50 dark:bg-emerald-950/60',
-    iconColor: 'text-emerald-600 dark:text-emerald-300',
     view: 'programs',
     yearFilter: 'final_prof',
-  },
-  {
-    id: 'aiapget-track',
-    title: 'AIAPGET Homoeopathy',
-    subtitle: '120 MCQs · 480 Marks · Official NTA Subject Blueprint',
-    category: 'tools',
-    icon: ClipboardCheck,
-    iconBg: 'bg-purple-50 dark:bg-purple-950/60',
-    iconColor: 'text-purple-600 dark:text-purple-300',
-    view: 'aiapget',
   },
   {
     id: 'organon',
@@ -101,8 +83,6 @@ const DIRECTORY_TRACKS: TrackCard[] = [
     subtitle: 'Aphorisms, Philosophy, Chronic Diseases & Case-Taking',
     category: 'subjects',
     icon: Compass,
-    iconBg: 'bg-blue-50 dark:bg-blue-950/60',
-    iconColor: 'text-blue-600 dark:text-blue-300',
     view: 'cbdc',
   },
   {
@@ -111,8 +91,6 @@ const DIRECTORY_TRACKS: TrackCard[] = [
     subtitle: 'Drug Pictures, Thermal Modals & Comparative Tables',
     category: 'subjects',
     icon: Library,
-    iconBg: 'bg-teal-50 dark:bg-teal-950/60',
-    iconColor: 'text-teal-600 dark:text-teal-300',
     view: 'notes',
   },
   {
@@ -121,8 +99,6 @@ const DIRECTORY_TRACKS: TrackCard[] = [
     subtitle: 'HPI Monographs, Scales, Potentisation & Vehicles',
     category: 'subjects',
     icon: FlaskConical,
-    iconBg: 'bg-amber-50 dark:bg-amber-950/60',
-    iconColor: 'text-amber-600 dark:text-amber-300',
     view: 'notes',
   },
   {
@@ -131,9 +107,15 @@ const DIRECTORY_TRACKS: TrackCard[] = [
     subtitle: 'Kent, Boenninghausen, Boger & Repertorial Totality',
     category: 'subjects',
     icon: Layers,
-    iconBg: 'bg-rose-50 dark:bg-rose-950/60',
-    iconColor: 'text-rose-600 dark:text-rose-300',
     view: 'clinical-cases',
+  },
+  {
+    id: 'aiapget-track',
+    title: 'AIAPGET Homoeopathy',
+    subtitle: '120 MCQs · 480 Marks · NTA Blueprint & Timed Tests',
+    category: 'tools',
+    icon: ClipboardCheck,
+    view: 'aiapget',
   },
   {
     id: 'pyq-bank',
@@ -141,31 +123,58 @@ const DIRECTORY_TRACKS: TrackCard[] = [
     subtitle: 'Source-Labeled PYQs & University Descriptive Papers',
     category: 'tools',
     icon: FileCheck2,
-    iconBg: 'bg-indigo-50 dark:bg-indigo-950/60',
-    iconColor: 'text-indigo-600 dark:text-indigo-300',
     view: 'pyq',
   },
   {
     id: 'mcq-bank',
     title: 'MCQ Practice Bank',
-    subtitle: '10 Practice Modes · Bookmarks, Filters & Explanations',
+    subtitle: '10 Practice Modes · Bookmarks, Filters & References',
     category: 'tools',
     icon: BookOpen,
-    iconBg: 'bg-cyan-50 dark:bg-cyan-950/60',
-    iconColor: 'text-cyan-600 dark:text-cyan-300',
     view: 'mcq',
   },
   {
     id: 'practical-viva',
     title: 'Practical, OSPE & Viva',
-    subtitle: 'Spotters, Instruments, Viva Prompts & Logbook Guides',
+    subtitle: 'Spotters, Instruments, Viva Prompts & Logbooks',
     category: 'tools',
     icon: Sparkles,
-    iconBg: 'bg-fuchsia-50 dark:bg-fuchsia-950/60',
-    iconColor: 'text-fuchsia-600 dark:text-fuchsia-300',
     view: 'practical-viva',
   },
 ];
+
+function ClayIllustration({
+  src,
+  alt,
+  className = '',
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  if (failed) {
+    return (
+      <div
+        className={`w-full h-full min-h-[300px] rounded-[24px] bg-subtle border border-line flex flex-col items-center justify-center p-8 text-center ${className}`}
+      >
+        <BookOpen className="w-8 h-8 text-ink-secondary mb-3" />
+        <p className="text-sm text-ink-secondary max-w-xs">{alt}</p>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className={`w-full h-full object-cover rounded-[24px] ${className}`}
+    />
+  );
+}
 
 export function LandingPage() {
   const {
@@ -180,73 +189,76 @@ export function LandingPage() {
     tests,
   } = useAcademy();
 
-  const [dirFilter, setDirFilter] = useState<DirectoryFilter>('all');
-  const [showAllSubjects, setShowAllSubjects] = useState(false);
+  const [trackFilter, setTrackFilter] = useState<TrackFilter>('all');
+  const [showBlueprint, setShowBlueprint] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
 
-  const visibleTracks =
-    dirFilter === 'all'
-      ? DIRECTORY_TRACKS
-      : DIRECTORY_TRACKS.filter((t) => t.category === dirFilter);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 40);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
-  const handleTrackClick = (track: TrackCard) => {
-    if (track.yearFilter) {
-      setSelectedYearFilter(track.yearFilter);
+  const visibleTiles =
+    trackFilter === 'all'
+      ? ACADEMIC_TILES
+      : ACADEMIC_TILES.filter((item) => item.category === trackFilter);
+
+  const handleTileClick = (tile: AcademicTile) => {
+    if (tile.yearFilter) {
+      setSelectedYearFilter(tile.yearFilter);
     }
-    setActiveView(track.view);
+    setActiveView(tile.view);
   };
 
   return (
-    <div className="portal-atmosphere min-h-screen text-ink flex flex-col">
-      {/* Strict 3-Zone Top Bar with Circular Theme Toggle */}
-      <header className="sticky top-0 z-30 bg-surface/90 backdrop-blur-md border-b border-line">
-        <div className="max-w-[1280px] mx-auto px-5 sm:px-8 h-[72px] flex items-center justify-between gap-6">
-          <BrandMark onClick={() => setActiveView('home')} />
+    <div className="min-h-screen bg-canvas text-ink flex flex-col">
+      {/* 59px Sticky Navbar: transparent over hero diorama, soft cream on scroll */}
+      <header
+        className={`fixed top-0 inset-x-0 z-40 h-[59px] transition-colors duration-200 ${
+          scrolled
+            ? 'bg-canvas/92 backdrop-blur-xl border-b border-line'
+            : 'bg-transparent border-b border-transparent'
+        }`}
+      >
+        <div className="max-w-[1280px] mx-auto px-5 sm:px-8 h-full flex items-center justify-between gap-8">
+          <BrandMark onClick={() => setActiveView('home')} forceDarkInk={!scrolled} />
 
-          <nav className="hidden lg:flex items-center gap-7 text-sm font-medium text-ink-secondary">
-            <button
-              type="button"
-              onClick={() => setActiveView('tests')}
-              className="text-brand-ink font-semibold hover:text-brand transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Test Series
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('programs')}
-              className="hover:text-ink transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              BHMS Programs
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('cbdc')}
-              className="hover:text-ink transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              CBDC Syllabus
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('notes')}
-              className="hover:text-ink transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Notes Library
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('aiapget')}
-              className="hover:text-ink transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              AIAPGET
-            </button>
+          <nav className="hidden lg:flex items-center gap-7 text-[14px] font-medium">
+            {(
+              [
+                { label: 'BHMS Programs', view: 'programs' as AppView },
+                { label: 'CBDC Syllabus', view: 'cbdc' as AppView },
+                { label: 'Digital Notes', view: 'notes' as AppView },
+                { label: 'Test Series', view: 'tests' as AppView },
+                { label: 'AIAPGET', view: 'aiapget' as AppView },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.view}
+                type="button"
+                onClick={() => setActiveView(item.view)}
+                className={`whitespace-nowrap shrink-0 cursor-pointer clay-btn-transition ${
+                  scrolled
+                    ? 'text-ink-secondary hover:text-ink'
+                    : 'text-[#1B1A18]/85 hover:text-[#000000]'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
           </nav>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <ThemeToggleButton />
+          <div className="flex items-center gap-2.5 shrink-0">
+            <ThemeToggleButton
+              className={!scrolled ? 'bg-white/75 border-black/10 text-[#1B1A18] backdrop-blur-md' : ''}
+            />
             {firebaseUser ? (
               <button
                 type="button"
                 onClick={() => setActiveView('dashboard')}
-                className="px-5 py-2.5 text-sm font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl transition-colors whitespace-nowrap shrink-0 shadow-xs cursor-pointer"
+                className="h-[39px] px-4 rounded-[12px] bg-[#000000] hover:bg-[#282C35] text-white text-[14px] font-medium whitespace-nowrap shrink-0 clay-btn-transition cursor-pointer"
               >
                 Open Dashboard
               </button>
@@ -255,7 +267,7 @@ export function LandingPage() {
                 type="button"
                 disabled={authLoading}
                 onClick={() => void signInWithGoogle()}
-                className="px-5 py-2.5 text-sm font-semibold text-white bg-brand hover:bg-brand-hover disabled:opacity-60 rounded-xl transition-colors whitespace-nowrap shrink-0 shadow-xs cursor-pointer"
+                className="h-[39px] px-4 rounded-[12px] bg-[#000000] hover:bg-[#282C35] disabled:opacity-60 text-white text-[14px] font-medium whitespace-nowrap shrink-0 clay-btn-transition cursor-pointer"
               >
                 {authLoading ? 'Signing In...' : 'Login / Register'}
               </button>
@@ -265,465 +277,631 @@ export function LandingPage() {
       </header>
 
       <main className="flex-1">
-        {/* Signature Exam-Portal Two-Column Directory + Featured Academic Pass */}
-        <section className="max-w-[1280px] mx-auto px-5 sm:px-8 pt-8 pb-14 lg:pt-10 lg:pb-16">
-          <div className="mb-7 flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div>
-              <p className="text-xs font-mono font-medium text-brand-ink mb-2">
+        {/* 1. FULL-BLEED CLAYMATION DIORAMA HERO */}
+        <section className="relative w-full min-h-[640px] lg:min-h-[760px] flex flex-col justify-end overflow-hidden bg-[#2F5239]">
+          <img
+            src={VISUAL_ASSETS.heroStudy}
+            alt="Sculpted 3D matte clay diorama showing botanical herbs, apothecary mortar and pestle, stacked homoeopathy books, and rolling botanical hills under a morning sky"
+            referrerPolicy="no-referrer"
+            className="absolute inset-0 w-full h-full object-cover object-center"
+          />
+
+          {/* Lower-85% vertical contrast scrim per Claymation spec */}
+          <div className="absolute inset-x-0 bottom-0 h-[85%] clay-hero-scrim pointer-events-none" />
+
+          {/* Lower-third editorial headline + lime CTA cluster over dark-green hillside */}
+          <div className="relative z-10 max-w-[1280px] w-full mx-auto px-5 sm:px-8 pt-28 pb-24 lg:pb-28">
+            <div className="max-w-4xl">
+              <p className="text-[13px] font-mono text-white/85 mb-4 tracking-tight">
                 Homoeopathy Active · NCH CBDC Regulations 2022 · BHMS &amp; AIAPGET
               </p>
-              <h1 className="font-display text-3xl sm:text-4xl lg:text-[2.65rem] font-bold tracking-tight text-ink leading-[1.12]">
-                Choose your BHMS year, subject, or test series.
+              <h1 className="clay-display-hero text-white mb-5">
+                Homoeopathy study, sculpted for mastery.
               </h1>
-            </div>
-            <p className="text-sm text-ink-secondary max-w-md leading-relaxed">
-              Digital notes, CBDC competency tracking, source-labeled MCQs &amp; PYQs, and timed CBT tests—zero video-lecture clutter.
-            </p>
-          </div>
+              <p className="text-base sm:text-[18px] text-white/90 max-w-[560px] leading-[1.5] mb-8">
+                Digital NCH CBDC syllabi, faculty-reviewed monographs, source-labeled PYQs, and
+                timed AIAPGET CBT mock exams—built strictly for reading and active recall, with zero
+                video clutter.
+              </p>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-            {/* Left Main Exam & Subject Directory Container */}
-            <div className="lg:col-span-8 bg-surface border border-line rounded-2xl p-5 sm:p-7 shadow-[0_6px_28px_rgba(79,53,232,0.05)] dark:shadow-none">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 mb-5 border-b border-line">
-                <div>
-                  <h2 className="font-display text-lg font-bold text-ink">
-                    Academic Programs &amp; Study Tracks
-                  </h2>
-                  <p className="text-xs text-ink-secondary mt-0.5">
-                    Select any track below to jump directly into syllabus modules, notes, or practice tests.
-                  </p>
-                </div>
-
-                {/* Clean Interactive Filter Control */}
-                <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-subtle border border-line self-start sm:self-auto">
-                  {(
-                    [
-                      { key: 'all', label: 'All' },
-                      { key: 'years', label: 'BHMS Years' },
-                      { key: 'subjects', label: 'Subjects' },
-                      { key: 'tools', label: 'Exam Tools' },
-                    ] as const
-                  ).map((tab) => (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      onClick={() => setDirFilter(tab.key)}
-                      className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
-                        dirFilter === tab.key
-                          ? 'bg-surface text-brand-ink shadow-xs dark:bg-brand dark:text-white'
-                          : 'text-ink-secondary hover:text-ink'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                {visibleTracks.map((track) => {
-                  const Icon = track.icon;
-                  return (
-                    <button
-                      key={track.id}
-                      type="button"
-                      onClick={() => handleTrackClick(track)}
-                      className="group text-left bg-surface hover:bg-subtle/70 border border-line hover:border-brand/50 rounded-xl px-4 py-3.5 transition-all duration-150 flex items-center gap-3.5 cursor-pointer"
-                    >
-                      <span
-                        className={`w-11 h-11 rounded-full ${track.iconBg} border border-line/80 flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-[1.03]`}
-                      >
-                        <Icon className={`w-5 h-5 ${track.iconColor}`} />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-display text-[15px] font-bold text-ink group-hover:text-brand-ink transition-colors truncate">
-                          {track.title}
-                        </p>
-                        <p className="text-xs text-ink-secondary truncate mt-0.5">
-                          {track.subtitle}
-                        </p>
-                      </div>
-                      <ArrowRight className="w-4 h-4 text-ink-muted group-hover:text-brand-ink shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" />
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="mt-6 pt-5 border-t border-line flex flex-wrap items-center justify-between gap-4 text-xs text-ink-secondary">
-                <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums">
-                  <span>{BHMS_SUBJECTS.length} NCH Subjects</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{curriculumNodes.length} CBDC Modules</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{notes.length} Published Notes</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{questions.length} Tagged Questions</span>
-                </div>
+              <div className="flex flex-wrap items-center gap-3.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveView('tests')}
+                  className="h-[47px] px-[18px] rounded-[16px] bg-lime-deep hover:bg-lime-accent text-[#000000] text-[15px] font-semibold inline-flex items-center gap-2 clay-btn-transition cursor-pointer whitespace-nowrap"
+                >
+                  Start Free CBT Tests
+                  <ArrowRight className="w-4 h-4" />
+                </button>
                 <button
                   type="button"
                   onClick={() => setActiveView('cbdc')}
-                  className="font-sans font-semibold text-brand-ink hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  className="h-[47px] px-[18px] rounded-[16px] bg-transparent hover:bg-white/12 text-white border border-white/40 text-[15px] font-medium inline-flex items-center gap-2 clay-btn-transition cursor-pointer whitespace-nowrap"
                 >
-                  Open Full CBDC Tree
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  Explore CBDC Curriculum
                 </button>
               </div>
             </div>
+          </div>
 
-            {/* Right Featured Card: Honest Free Academic Pass */}
-            <aside className="lg:col-span-4 bg-surface border border-line rounded-2xl overflow-hidden shadow-[0_10px_32px_rgba(79,53,232,0.09)] dark:shadow-none">
-              <div className="pass-header-gradient p-6 text-white">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <p className="text-[11px] font-mono tracking-wider text-indigo-100/90 mb-1.5">
-                      ACADEMIC ACCESS · BHMS &amp; AIAPGET
-                    </p>
-                    <h2 className="font-display text-2xl font-bold leading-snug text-white">
-                      Free Academic Pass
-                    </h2>
-                    <p className="text-xs text-indigo-100/90 mt-1.5">
-                      Complete digital study library &amp; CBT mock tests
+          {/* Soft seam fade blending hero diorama into cream page below */}
+          <div className="absolute inset-x-0 bottom-0 h-14 clay-hero-seam pointer-events-none" />
+        </section>
+
+        {/* 2. OVERLAPPING CREAM PROOF & LIVE ACADEMIC CATALOG BAND */}
+        <section className="relative z-20 max-w-[1280px] mx-auto px-5 sm:px-8 -mt-10">
+          <div className="bg-canvas border border-line rounded-[24px] px-6 py-8 sm:px-10 sm:py-10">
+            <p className="text-center text-[15px] text-ink-secondary max-w-2xl mx-auto mb-7">
+              Structured around the official National Commission for Homoeopathy (NCH) Competency-Based
+              Dynamic Curriculum and NTA AIAPGET examination pattern.
+            </p>
+
+            {/* Uniform baseline-height academic track strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 pb-8 border-b border-line">
+              {(
+                [
+                  { label: 'First Prof. BHMS', meta: '6 NCH Subjects', view: 'programs' as AppView, yr: 'first_prof' as BhmsProfYear },
+                  { label: 'Second Prof. BHMS', meta: '4 NCH Subjects', view: 'programs' as AppView, yr: 'second_prof' as BhmsProfYear },
+                  { label: 'Third Prof. BHMS', meta: '5 NCH Subjects', view: 'programs' as AppView, yr: 'third_prof' as BhmsProfYear },
+                  { label: 'Final Prof. BHMS', meta: '4 NCH Subjects', view: 'programs' as AppView, yr: 'final_prof' as BhmsProfYear },
+                  { label: 'NTA AIAPGET', meta: '120 Q · +4 / -1', view: 'aiapget' as AppView },
+                ] as const
+              ).map((track) => (
+                <button
+                  key={track.label}
+                  type="button"
+                  onClick={() => {
+                    if ('yr' in track && track.yr) {
+                      setSelectedYearFilter(track.yr);
+                    }
+                    setActiveView(track.view);
+                  }}
+                  className="text-left sm:text-center px-3 py-2.5 rounded-[14px] hover:bg-subtle transition-colors cursor-pointer group"
+                >
+                  <p className="font-display text-[15px] font-semibold tracking-[-0.02em] text-ink group-hover:text-ink-secondary transition-colors">
+                    {track.label}
+                  </p>
+                  <p className="text-xs font-mono text-ink-muted tabular-nums mt-0.5">{track.meta}</p>
+                </button>
+              ))}
+            </div>
+
+            {/* Live Catalog Counts (Honest, Zero Fabricated Metrics) */}
+            <div className="pt-6 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-[13px] text-ink-secondary font-mono tabular-nums">
+              <span>{BHMS_SUBJECTS.length} NCH Subjects</span>
+              <span aria-hidden="true" className="text-line-strong">·</span>
+              <span>{curriculumNodes.length} CBDC Competencies</span>
+              <span aria-hidden="true" className="text-line-strong">·</span>
+              <span>{notes.length} Published Notes</span>
+              <span aria-hidden="true" className="text-line-strong">·</span>
+              <span>{questions.length} Source-Labeled Questions</span>
+              <span aria-hidden="true" className="text-line-strong">·</span>
+              <span>{tests.length} Live CBT Test Series</span>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. MID-PAGE FILTER-CHIP RAIL & MINI ICON-TILE DIRECTORY */}
+        <section className="max-w-[1280px] mx-auto px-5 sm:px-8 pt-20 pb-16 lg:pt-24 lg:pb-20">
+          <div className="max-w-3xl mb-10">
+            <p className="text-[13px] font-mono text-ink-muted mb-3">Academic Directory</p>
+            <h2 className="clay-statement-lg text-ink mb-4">
+              Jump directly into any BHMS professional year, subject, or exam workbench.
+            </h2>
+            <p className="text-[16px] text-ink-secondary leading-[1.5]">
+              Filter the full study catalog below. Every module saves progress, bookmarks, and test
+              analytics to your account.
+            </p>
+          </div>
+
+          {/* Horizontal Filter-Chip Rail (active chip fills solid chartreuse-lime #EEF773) */}
+          <div className="flex flex-wrap items-center gap-2.5 mb-8">
+            {(
+              [
+                { key: 'all', label: 'All Study Tracks' },
+                { key: 'years', label: 'BHMS Years' },
+                { key: 'subjects', label: 'Core Subjects' },
+                { key: 'tools', label: 'Exam & Practical Tools' },
+              ] as const
+            ).map((chip) => {
+              const active = trackFilter === chip.key;
+              return (
+                <button
+                  key={chip.key}
+                  type="button"
+                  onClick={() => setTrackFilter(chip.key)}
+                  className={`px-4 py-2 rounded-full text-[14px] font-medium whitespace-nowrap clay-btn-transition cursor-pointer ${
+                    active
+                      ? 'bg-lime-accent text-[#1B1A18] font-semibold'
+                      : 'bg-subtle text-ink-secondary hover:text-ink hover:bg-elevated'
+                  }`}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Flat Hairline Mini Icon-Tile Grid (18px radius, 16px/20px padding) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {visibleTiles.map((tile) => {
+              const Icon = tile.icon;
+              return (
+                <button
+                  key={tile.id}
+                  type="button"
+                  onClick={() => handleTileClick(tile)}
+                  className="clay-mini-tile text-left px-5 py-4 flex items-start gap-3.5 cursor-pointer group"
+                >
+                  <span className="w-9 h-9 rounded-[10px] bg-subtle text-ink flex items-center justify-center shrink-0 mt-0.5">
+                    <Icon className="w-[18px] h-[18px]" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-display text-[15px] font-semibold tracking-[-0.015em] text-ink truncate">
+                        {tile.title}
+                      </p>
+                      <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-ink shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
+                    </div>
+                    <p className="text-[13px] text-ink-secondary leading-[1.45] mt-1">
+                      {tile.subtitle}
                     </p>
                   </div>
-                  <span className="w-11 h-11 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
-                    <ClipboardList className="w-5 h-5 text-white" />
-                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 4. FEATURE BAND 1 — PASTEL BLUE PANEL (#F0F8FF) · CBDC CURRICULUM */}
+        <section className="max-w-[1280px] mx-auto px-5 sm:px-8 py-10 lg:py-16">
+          <div className="clay-panel-blue border border-[#DCEBFB] dark:border-[#243242] p-7 sm:p-12 lg:p-16">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-stretch">
+              <div className="lg:col-span-6 flex flex-col justify-center">
+                <p className="text-[13px] font-mono font-medium text-[#1D5FA7] dark:text-[#7CB8FF] mb-4">
+                  01 · NCH CBDC Curriculum Explorer
+                </p>
+                <h2 className="clay-headline-band text-ink mb-6">
+                  Every BHMS competency,{' '}
+                  <span className="text-[#1D5FA7] dark:text-[#7CB8FF]">mapped year by year.</span>
+                </h2>
+                <p className="text-[16px] text-ink-secondary leading-[1.55] mb-6 max-w-[479px]">
+                  Navigate official <span className="font-mono text-[14px] text-ink">HomUG</span>{' '}
+                  modules from First through Final Professional BHMS. Inspect Miller’s Pyramid
+                  levels, teaching-learning methods, and mark every competency as Not Started, In
+                  Progress, or Completed.
+                </p>
+                <p className="text-[13px] text-ink-secondary font-mono tabular-nums mb-8">
+                  4 Professional Years · {BHMS_SUBJECTS.length} Subjects · {curriculumNodes.length}{' '}
+                  Structured Nodes
+                </p>
+
+                <div className="flex flex-wrap items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={() => setActiveView('cbdc')}
+                    className="h-[44px] px-5 rounded-[12px] bg-[#1B1A18] hover:bg-[#282C35] dark:bg-surface dark:hover:bg-elevated text-[#FEFDFB] dark:text-ink text-[14px] font-medium inline-flex items-center gap-2 clay-btn-transition cursor-pointer"
+                  >
+                    Open CBDC Explorer
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveView('programs')}
+                    className="text-[14px] font-medium text-ink underline underline-offset-4 hover:text-[#1D5FA7] dark:hover:text-[#7CB8FF] inline-flex items-center gap-1.5 clay-btn-transition cursor-pointer"
+                  >
+                    Browse 4 BHMS Years
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
 
-              <div className="p-6 space-y-5">
-                <div>
-                  <p className="text-[11px] font-mono font-semibold tracking-wider text-ink-muted mb-3">
-                    WHAT’S INCLUDED
-                  </p>
-                  <ul className="space-y-2.5 text-sm text-ink">
-                    {[
-                      'All Timed CBT Mock Tests (+4 / -1 AIAPGET)',
-                      'NCH CBDC Competency Progress Tracker',
-                      'Source-Labeled PYQ & MCQ Practice Bank',
-                      'Typed, Handwritten & Print-Ready Notes',
-                      'Note-Grounded AI Study Assistant',
-                    ].map((benefit) => (
-                      <li key={benefit} className="flex items-start gap-2.5">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                        <span>{benefit}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+              <div className="lg:col-span-6 min-h-[320px] lg:min-h-[440px]">
+                <ClayIllustration
+                  src={VISUAL_ASSETS.cbdcDesk}
+                  alt="3D matte clay illustration of four ascending curriculum blocks with a chartreuse keystone, miniature compass, and syllabus map"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
 
-                <div className="pt-4 border-t border-line">
-                  <p className="text-[11px] font-mono font-semibold tracking-wider text-ink-muted mb-1.5">
-                    UNLOCKS LIVE CATALOG
-                  </p>
-                  <p className="text-sm font-semibold text-ink tabular-nums">
-                    {tests.length} test series across 4 BHMS years &amp; 12 AIAPGET subjects
-                  </p>
+        {/* 5. FEATURE BAND 2 — PASTEL CORAL PANEL (#FFF3ED) · DIGITAL NOTES & MATERIA MEDICA */}
+        <section className="max-w-[1280px] mx-auto px-5 sm:px-8 py-10 lg:py-16">
+          <div className="clay-panel-coral border border-[#F6DFD3] dark:border-[#3A2820] p-7 sm:p-12 lg:p-16">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-stretch">
+              <div className="lg:col-span-6 order-2 lg:order-1 min-h-[320px] lg:min-h-[440px]">
+                <ClayIllustration
+                  src={VISUAL_ASSETS.botanicalPlate}
+                  alt="3D matte clay illustration of an open monograph book with coral ribbon bookmarks, frosted globule phial, terracotta mortar and pestle, and chamomile"
+                />
+              </div>
+
+              <div className="lg:col-span-6 order-1 lg:order-2 flex flex-col justify-center">
+                <p className="text-[13px] font-mono font-medium text-[#C24E1E] dark:text-[#FF966B] mb-4">
+                  02 · Digital Notes &amp; Materia Medica Library
+                </p>
+                <h2 className="clay-headline-band text-ink mb-6">
+                  Notes crafted for deep reading{' '}
+                  <span className="text-[#C24E1E] dark:text-[#FF966B]">and rapid recall.</span>
+                </h2>
+                <p className="text-[16px] text-ink-secondary leading-[1.55] mb-6 max-w-[479px]">
+                  Read detailed Organon monographs, one-page revision sheets, thermal comparison
+                  tables, mnemonics, and handwritten sheet references. Bookmark key topics, track
+                  reading progress, and print cleanly in black-on-white.
+                </p>
+                <p className="text-[13px] text-ink-secondary font-mono tabular-nums mb-8">
+                  13 Note Categories · {notes.length} Published Monographs · Print-Safe Layout
+                </p>
+
+                <div className="flex flex-wrap items-center gap-4">
+                  {/* Single mid-page chartreuse-lime CTA per Claymation spec */}
                   <button
                     type="button"
-                    onClick={() => setShowAllSubjects((prev) => !prev)}
-                    className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand-ink hover:underline cursor-pointer"
+                    onClick={() => setActiveView('notes')}
+                    className="h-[44px] px-5 rounded-[12px] bg-lime-accent hover:bg-lime-deep text-[#1B1A18] text-[14px] font-semibold inline-flex items-center gap-2 clay-btn-transition cursor-pointer"
                   >
-                    {showAllSubjects ? 'Hide subject blueprint' : `See all ${AIAPGET_SUBJECT_BLUEPRINT.length} subjects`}
-                    <ChevronDown
-                      className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                        showAllSubjects ? 'rotate-180' : ''
-                      }`}
-                    />
+                    Open Digital Notes Library
+                    <ArrowRight className="w-4 h-4" />
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveView('ai-assistant')}
+                    className="text-[14px] font-medium text-ink underline underline-offset-4 hover:text-[#C24E1E] dark:hover:text-[#FF966B] inline-flex items-center gap-1.5 clay-btn-transition cursor-pointer"
+                  >
+                    Ask Note-Grounded AI
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
 
-                  {showAllSubjects && (
-                    <div className="mt-3 pt-3 border-t border-line grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs text-ink-secondary">
-                      {AIAPGET_SUBJECT_BLUEPRINT.map((subj) => (
-                        <div key={subj.subject} className="flex items-center justify-between gap-1">
-                          <span className="truncate">{subj.subject}</span>
-                          <span className="font-mono text-[11px] text-ink-muted tabular-nums shrink-0">
-                            {subj.questions}Q
-                          </span>
-                        </div>
-                      ))}
+        {/* 6. FEATURE BAND 3 — WARM SAND PANEL (#F4F3F0) · CBT ENGINE & AIAPGET TABLE SHOWCASE */}
+        <section className="max-w-[1280px] mx-auto px-5 sm:px-8 py-10 lg:py-16">
+          <div className="bg-band-sand border border-line rounded-[24px] p-7 sm:p-12 lg:p-16">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-stretch">
+              <div className="lg:col-span-6 flex flex-col justify-center">
+                <p className="text-[13px] font-mono font-medium text-[#166858] dark:text-[#5FD1B8] mb-4">
+                  03 · Online CBT Engine &amp; AIAPGET Track
+                </p>
+                <h2 className="clay-headline-band text-ink mb-6">
+                  Authentic exam pressure,{' '}
+                  <span className="text-[#166858] dark:text-[#5FD1B8]">transparent analytics.</span>
+                </h2>
+                <p className="text-[16px] text-ink-secondary leading-[1.55] mb-6 max-w-[479px]">
+                  Attempt {tests.length} timed CBT test series or generate custom exams from your
+                  missed questions—complete with NTA AIAPGET +4 / -1 marking, question palettes,
+                  mark-for-review controls, and strict PYQ provenance tags.
+                </p>
+
+                {/* Compact Data / Blueprint Showcase Panel */}
+                <div className="bg-canvas border border-line rounded-[18px] p-4 mb-8">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-mono text-ink-muted">
+                        FREE ACADEMIC ACCESS · ALL MODULES INCLUDED
+                      </p>
+                      <p className="text-sm font-semibold text-ink tabular-nums mt-0.5">
+                        {tests.length} CBT Test Series · {questions.length} Tagged Questions · 12
+                        AIAPGET Subjects
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowBlueprint((prev) => !prev)}
+                      className="text-xs font-semibold text-ink hover:text-ink-secondary inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                    >
+                      {showBlueprint ? 'Hide' : 'Blueprint'}
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                          showBlueprint ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {showBlueprint && (
+                    <div className="mt-4 pt-3 border-t border-line overflow-x-auto">
+                      <table className="w-full text-xs text-left">
+                        <thead className="text-ink-muted font-mono">
+                          <tr>
+                            <th className="py-1.5 pr-3 font-medium">Subject</th>
+                            <th className="py-1.5 px-2 font-medium text-right">Questions</th>
+                            <th className="py-1.5 pl-2 font-medium text-right">Marks (+4)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-line tabular-nums font-mono">
+                          {AIAPGET_SUBJECT_BLUEPRINT.map((row) => (
+                            <tr key={row.subject} className="hover:bg-subtle/70">
+                              <td className="py-1.5 pr-3 font-sans text-ink">{row.subject}</td>
+                              <td className="py-1.5 px-2 text-right text-ink-secondary">
+                                {row.questions}Q
+                              </td>
+                              <td className="py-1.5 pl-2 text-right text-ink">
+                                {row.questions * 4}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   )}
                 </div>
 
-                <div className="rounded-xl bg-subtle border border-line p-4 flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] font-mono text-ink-muted">CURRENT ACCESS</p>
-                    <p className="font-display text-xl font-bold text-brand-ink mt-0.5">
-                      Free Academic
-                    </p>
-                  </div>
-                  <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 text-right">
-                    No subscription<br />required today
-                  </p>
-                </div>
-
-                <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center gap-4">
                   <button
                     type="button"
                     onClick={() => setActiveView('tests')}
-                    className="w-full py-3 px-4 rounded-xl bg-brand hover:bg-brand-hover text-white font-semibold text-sm transition-colors flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                    className="h-[44px] px-5 rounded-[12px] bg-[#1B1A18] hover:bg-[#282C35] dark:bg-surface dark:hover:bg-elevated text-[#FEFDFB] dark:text-ink text-[14px] font-medium inline-flex items-center gap-2 clay-btn-transition cursor-pointer"
                   >
                     Launch CBT Test Engine
                     <ArrowRight className="w-4 h-4" />
                   </button>
                   <button
                     type="button"
-                    onClick={() => setActiveView(firebaseUser ? 'dashboard' : 'notes')}
-                    className="w-full py-2.5 px-4 rounded-xl bg-surface hover:bg-subtle border border-line text-ink font-semibold text-xs transition-colors cursor-pointer"
+                    onClick={() => setActiveView('pyq')}
+                    className="text-[14px] font-medium text-ink underline underline-offset-4 hover:text-[#166858] dark:hover:text-[#5FD1B8] inline-flex items-center gap-1.5 clay-btn-transition cursor-pointer"
                   >
-                    {firebaseUser ? 'Go to Student Dashboard' : 'Browse Free Digital Notes'}
+                    Inspect Source-Labeled PYQs
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
-            </aside>
-          </div>
-        </section>
 
-        {/* Three Core Learning Pillars with Bespoke Academy Photography */}
-        <section className="border-t border-line bg-surface py-16 lg:py-20">
-          <div className="max-w-[1280px] mx-auto px-5 sm:px-8">
-            <div className="max-w-2xl mb-12">
-              <p className="text-xs font-mono font-medium text-brand-ink mb-2">Core Learning Ecosystem</p>
-              <h2 className="font-display text-3xl sm:text-4xl font-bold text-ink mb-3">
-                Built for deep reading, active recall, and examination rigor.
-              </h2>
-              <p className="text-sm sm:text-base text-ink-secondary leading-relaxed">
-                Every module separates BHMS university descriptive preparation from NTA AIAPGET objective
-                entrance training while keeping every curriculum code and reference transparent.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-              <article className="flex flex-col">
-                <EditorialImage
-                  src={VISUAL_ASSETS.cbdcDesk}
-                  alt="Structured academic notebooks, botanical specimen cards, and syllabus planner on a clean study desk"
-                  caption="01. NCH CBDC Competency Explorer"
-                  className="mb-4"
-                />
-                <h3 className="font-display text-xl font-bold text-ink mb-2">
-                  Year → Subject → Competency Tracking
-                </h3>
-                <p className="text-sm text-ink-secondary leading-relaxed mb-4 flex-1">
-                  Navigate official <span className="font-mono text-xs text-ink">HomUG</span> subject
-                  modules with Miller’s Pyramid levels, teaching-learning methods, and persistent
-                  Not Started / In Progress / Completed tracking.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setActiveView('cbdc')}
-                  className="text-sm font-semibold text-brand-ink hover:underline inline-flex items-center gap-1.5 self-start cursor-pointer"
-                >
-                  Open Curriculum Explorer
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </article>
-
-              <article className="flex flex-col">
-                <EditorialImage
-                  src={VISUAL_ASSETS.botanicalPlate}
-                  alt="Scientific botanical illustration of medicinal herbs, leaves, and root cross-sections"
-                  caption="02. Digital Library & Materia Medica"
-                  className="mb-4"
-                />
-                <h3 className="font-display text-xl font-bold text-ink mb-2">
-                  Typed, Handwritten &amp; Print-Ready Notes
-                </h3>
-                <p className="text-sm text-ink-secondary leading-relaxed mb-4 flex-1">
-                  Study detailed monographs, one-page revision sheets, comparison tables, mnemonics, and
-                  faculty-reviewed references with bookmarking, reading progress, and print-clean layout.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setActiveView('notes')}
-                  className="text-sm font-semibold text-brand-ink hover:underline inline-flex items-center gap-1.5 self-start cursor-pointer"
-                >
-                  Browse Digital Notes
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </article>
-
-              <article className="flex flex-col">
-                <EditorialImage
+              <div className="lg:col-span-6 min-h-[320px] lg:min-h-[440px]">
+                <ClayIllustration
                   src={VISUAL_ASSETS.readingRoom}
-                  alt="Sunlit classical medical academy reading room with walnut study tables"
-                  caption="03. Online CBT Engine & AIAPGET Track"
-                  className="mb-4"
+                  alt="3D matte clay illustration of a desktop chronometer timer, stacked ivory and charcoal flashcards, chartreuse checkmark tile, and sculpted stethoscope"
                 />
-                <h3 className="font-display text-xl font-bold text-ink mb-2">
-                  Authentic Marking Schemes &amp; Analytics
-                </h3>
-                <p className="text-sm text-ink-secondary leading-relaxed mb-4 flex-1">
-                  Attempt {tests.length} curated tests or build custom timed exams from previously missed
-                  questions, complete with NTA AIAPGET +4/-1 scoring, question palettes, and weak-topic
-                  review.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setActiveView('aiapget')}
-                  className="text-sm font-semibold text-brand-ink hover:underline inline-flex items-center gap-1.5 self-start cursor-pointer"
-                >
-                  Enter AIAPGET Dashboard
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </article>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* Complete Academic Toolkit Index */}
-        <section className="border-t border-line bg-canvas py-16">
-          <div className="max-w-[1280px] mx-auto px-5 sm:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
-              <div className="lg:col-span-4">
-                <p className="text-xs font-mono font-medium text-brand-ink mb-2">Academic Standards</p>
-                <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink mb-4">
-                  Complete preparation without shortcuts.
-                </h2>
-                <p className="text-sm text-ink-secondary leading-relaxed mb-6">
-                  Every piece of academy content passes a four-stage review pipeline (Draft → Faculty Review →
-                  Admin Approval → Published). We never fabricate official PYQs, student counts, or synthetic
-                  All-India ranks.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setActiveView('faculty-directory')}
-                  className="text-sm font-semibold text-brand-ink hover:underline inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  Meet Academic Review Panels
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {[
-                  {
-                    icon: ClipboardCheck,
-                    title: 'MCQ & Source-Labeled PYQ Bank',
-                    desc: '10 practice modes with strict distinction between Verified Original PYQs, Reconstructed PYQs, and Academy Practice.',
-                    view: 'mcq' as const,
-                  },
-                  {
-                    icon: FileText,
-                    title: 'University Exam, Practical & Viva',
-                    desc: 'Long/short answer templates, differentiate-between tables, OSPE spotters, instruments, and logbook checklists.',
-                    view: 'university-exam' as const,
-                  },
-                  {
-                    icon: Compass,
-                    title: 'Clinical Case Learning',
-                    desc: 'Anonymized educational clinical cases walking through HPI, examination, differentials, and repertorial reasoning.',
-                    view: 'clinical-cases' as const,
-                  },
-                  {
-                    icon: BookMarked,
-                    title: 'Revision Centre & Academic Planner',
-                    desc: 'Personal flashcards, bookmarked notes/MCQs, error re-practice, and daily/weekly/exam study targets.',
-                    view: 'revision' as const,
-                  },
-                  {
-                    icon: GraduationCap,
-                    title: 'Faculty Doubt Support & AI Assistant',
-                    desc: 'Submit subject doubts to faculty or consult the note-grounded AI Study Assistant with source citations.',
-                    view: 'ai-assistant' as const,
-                  },
-                  {
-                    icon: ShieldCheck,
-                    title: 'Multi-AYUSH Ready Architecture',
-                    desc: 'Homoeopathy active now; isolated stream registries prepared for Ayurveda, Unani, and Siddha expansion.',
-                    view: 'about' as const,
-                  },
-                ].map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <button
-                      key={item.title}
-                      type="button"
-                      onClick={() => setActiveView(item.view)}
-                      className="text-left p-5 bg-surface border border-line hover:border-brand/50 rounded-xl transition-colors group cursor-pointer"
-                    >
-                      <div className="flex items-center gap-2.5 mb-2">
-                        <Icon className="w-4 h-4 text-brand-ink shrink-0" />
-                        <h3 className="font-display text-base font-bold text-ink group-hover:text-brand-ink transition-colors">
-                          {item.title}
-                        </h3>
-                      </div>
-                      <p className="text-sm text-ink-secondary leading-relaxed">{item.desc}</p>
-                    </button>
-                  );
-                })}
-              </div>
+        {/* 7. BOTTOM-OF-PAGE EDITORIAL LINK TILE ROW (Governance, Clinical, Revision) */}
+        <section className="max-w-[1280px] mx-auto px-5 sm:px-8 pt-10 pb-20 lg:pt-14 lg:pb-24">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+            <div>
+              <p className="text-[13px] font-mono text-ink-muted mb-2">
+                Complete Clinical &amp; Institutional Toolkit
+              </p>
+              <h2 className="clay-statement-lg text-ink">
+                Built on four-stage academic review.
+              </h2>
             </div>
+            <p className="text-[14px] text-ink-secondary max-w-md leading-[1.5]">
+              Every note and question passes Draft → Faculty Review → Admin Approval → Published.
+              Zero fabricated PYQs, synthetic ranks, or fake reviews.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            {/* Lead dark-accent sculptural card */}
+            <button
+              type="button"
+              onClick={() => setActiveView('clinical-cases')}
+              className="text-left rounded-[20px] bg-[#1B1A18] text-[#FEFDFB] p-7 flex flex-col justify-between min-h-[210px] hover:bg-[#282C35] clay-btn-transition cursor-pointer group"
+            >
+              <div className="flex items-center justify-between gap-3 mb-6">
+                <span className="text-xs font-mono text-lime-accent">Clinical &amp; Viva</span>
+                <Stethoscope className="w-5 h-5 text-lime-accent" />
+              </div>
+              <div>
+                <h3 className="font-display text-2xl font-medium tracking-[-0.025em] text-white mb-2">
+                  Clinical Cases, OSPE &amp; Viva Prep
+                </h3>
+                <p className="text-[14px] text-white/75 leading-[1.5] mb-4">
+                  Anonymized clinical cases with HPI, differentials, repertorial analysis, and
+                  university practical checklists.
+                </p>
+                <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-lime-accent">
+                  Open Clinical Modules
+                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </div>
+            </button>
+
+            {/* Cream tile 2 */}
+            <button
+              type="button"
+              onClick={() => setActiveView('revision')}
+              className="clay-mini-tile text-left p-7 flex flex-col justify-between min-h-[210px] cursor-pointer group"
+            >
+              <div className="flex items-center justify-between gap-3 mb-6">
+                <span className="text-xs font-mono text-ink-muted">Retention &amp; Schedule</span>
+                <BookMarked className="w-5 h-5 text-ink" />
+              </div>
+              <div>
+                <h3 className="font-display text-2xl font-medium tracking-[-0.025em] text-ink mb-2">
+                  Revision Centre &amp; Academic Planner
+                </h3>
+                <p className="text-[14px] text-ink-secondary leading-[1.5] mb-4">
+                  Flashcards, bookmarked MCQs, mistake re-practice decks, and daily, weekly, and
+                  exam-countdown targets.
+                </p>
+                <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink">
+                  Open Revision Centre
+                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </div>
+            </button>
+
+            {/* Cream tile 3 */}
+            <button
+              type="button"
+              onClick={() => setActiveView('faculty-directory')}
+              className="clay-mini-tile text-left p-7 flex flex-col justify-between min-h-[210px] cursor-pointer group"
+            >
+              <div className="flex items-center justify-between gap-3 mb-6">
+                <span className="text-xs font-mono text-ink-muted">Faculty &amp; Multi-AYUSH</span>
+                <FileText className="w-5 h-5 text-ink" />
+              </div>
+              <div>
+                <h3 className="font-display text-2xl font-medium tracking-[-0.025em] text-ink mb-2">
+                  Faculty Editorial Panels &amp; Doubt Desk
+                </h3>
+                <p className="text-[14px] text-ink-secondary leading-[1.5] mb-4">
+                  Subject review panels, faculty doubt resolution, and isolated registries ready for
+                  Ayurveda, Unani, and Siddha.
+                </p>
+                <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink">
+                  Meet Faculty Panels
+                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </div>
+            </button>
           </div>
         </section>
       </main>
 
-      {/* Quiet Institutional Footer */}
-      <footer className="border-t border-line bg-surface py-12">
-        <div className="max-w-[1280px] mx-auto px-5 sm:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8 pb-10 border-b border-line">
-            <div className="md:col-span-2">
+      {/* 8. FOOTER SITTING ON FULL-BLEED CLAY HILLS & BOTANICAL BEADS GRAPHIC */}
+      <footer className="relative bg-[#FFFDF9] dark:bg-surface border-t border-line overflow-hidden">
+        <div className="relative z-10 max-w-[1280px] mx-auto px-5 sm:px-8 pt-16 pb-40 sm:pb-52">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-8 pb-12 border-b border-line">
+            <div className="col-span-2 sm:col-span-4 lg:col-span-2">
               <BrandMark onClick={() => setActiveView('home')} compact />
-              <p className="text-sm text-ink-secondary max-w-md leading-relaxed mt-3">
-                Digital academic library, CBDC syllabus tracker, and CBT test engine for BHMS students and
-                AIAPGET Homoeopathy aspirants. Pure digital study platform — no video lectures.
+              <p className="text-[14px] text-ink-secondary max-w-sm leading-[1.55] mt-3.5">
+                Digital academic learning library, NCH CBDC syllabus explorer, and CBT test engine
+                for BHMS students and AIAPGET Homoeopathy aspirants.
+              </p>
+              <p className="mt-4 inline-flex items-center gap-1.5 text-xs font-mono text-ink-muted">
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#166858] dark:text-[#5FD1B8]" />
+                NCH CBDC Regulations 2022 · Homoeopathy Active
               </p>
             </div>
+
             <div>
-              <p className="text-xs font-mono text-ink-muted mb-3">Academic</p>
-              <ul className="space-y-2 text-sm text-ink">
+              <p className="text-xs font-mono text-ink-muted mb-3.5">BHMS Programs</p>
+              <ul className="space-y-2.5 text-[14px] text-ink">
                 <li>
-                  <button type="button" onClick={() => setActiveView('programs')} className="hover:text-brand-ink cursor-pointer">
-                    BHMS Academic Programs
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedYearFilter('first_prof');
+                      setActiveView('programs');
+                    }}
+                    className="hover:text-ink-secondary cursor-pointer"
+                  >
+                    First Prof. BHMS
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => setActiveView('pyq')} className="hover:text-brand-ink cursor-pointer">
-                    Previous Year Question Bank
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedYearFilter('second_prof');
+                      setActiveView('programs');
+                    }}
+                    className="hover:text-ink-secondary cursor-pointer"
+                  >
+                    Second Prof. BHMS
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => setActiveView('practical-viva')} className="hover:text-brand-ink cursor-pointer">
-                    Practical &amp; Viva Guides
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedYearFilter('third_prof');
+                      setActiveView('programs');
+                    }}
+                    className="hover:text-ink-secondary cursor-pointer"
+                  >
+                    Third Prof. BHMS
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => setActiveView('faculty-directory')} className="hover:text-brand-ink cursor-pointer">
-                    Faculty Editorial Panels
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedYearFilter('final_prof');
+                      setActiveView('programs');
+                    }}
+                    className="hover:text-ink-secondary cursor-pointer"
+                  >
+                    Final Prof. BHMS
                   </button>
                 </li>
               </ul>
             </div>
+
             <div>
-              <p className="text-xs font-mono text-ink-muted mb-3">Governance &amp; Legal</p>
-              <ul className="space-y-2 text-sm text-ink">
+              <p className="text-xs font-mono text-ink-muted mb-3.5">Study &amp; Exams</p>
+              <ul className="space-y-2.5 text-[14px] text-ink">
                 <li>
-                  <button type="button" onClick={() => setActiveView('about')} className="hover:text-brand-ink cursor-pointer">
-                    About AYUSH Academy
+                  <button type="button" onClick={() => setActiveView('cbdc')} className="hover:text-ink-secondary cursor-pointer">
+                    CBDC Explorer
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => setActiveView('contact')} className="hover:text-brand-ink cursor-pointer">
+                  <button type="button" onClick={() => setActiveView('notes')} className="hover:text-ink-secondary cursor-pointer">
+                    Digital Notes
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => setActiveView('pyq')} className="hover:text-ink-secondary cursor-pointer">
+                    PYQ Bank
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => setActiveView('tests')} className="hover:text-ink-secondary cursor-pointer">
+                    CBT Test Engine
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => setActiveView('practical-viva')} className="hover:text-ink-secondary cursor-pointer">
+                    Practical &amp; Viva
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <p className="text-xs font-mono text-ink-muted mb-3.5">Institution</p>
+              <ul className="space-y-2.5 text-[14px] text-ink">
+                <li>
+                  <button type="button" onClick={() => setActiveView('faculty-directory')} className="hover:text-ink-secondary cursor-pointer">
+                    Faculty Panels
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => setActiveView('about')} className="hover:text-ink-secondary cursor-pointer">
+                    About AYUSH Universe
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => setActiveView('contact')} className="hover:text-ink-secondary cursor-pointer">
                     Contact &amp; Support
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => setActiveView('legal')} className="hover:text-brand-ink cursor-pointer">
-                    Privacy, Terms &amp; Refund Policy
+                  <button type="button" onClick={() => setActiveView('legal')} className="hover:text-ink-secondary cursor-pointer">
+                    Privacy &amp; Policies
                   </button>
                 </li>
               </ul>
             </div>
           </div>
 
-          <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-ink-secondary">
-            <p>© {new Date().getFullYear()} AYUSH Academy. Educational platform strictly for academic study.</p>
-            <p className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              NCH CBDC Regulations 2022 Aligned · Homoeopathy Stream Active
-            </p>
+          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-ink-secondary">
+            <p>© {new Date().getFullYear()} AYUSH Universe. Pure digital academic study platform.</p>
+            <p className="font-mono text-ink-muted">No video lectures · Verified CBDC &amp; PYQ Provenance</p>
           </div>
+        </div>
+
+        {/* Full-bleed illustrated clay hills & botanical pebbles graphic anchored at footer base */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-36 sm:h-48 overflow-hidden opacity-95 dark:opacity-30"
+        >
+          <img
+            src={VISUAL_ASSETS.footerHills}
+            alt=""
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover object-bottom"
+          />
+          <div className="absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-[#FFFDF9] dark:from-surface to-transparent" />
         </div>
       </footer>
     </div>

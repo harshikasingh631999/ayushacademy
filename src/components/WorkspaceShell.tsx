@@ -90,7 +90,7 @@ const VIEW_TITLES: Record<AppView, string> = {
   'faculty-directory': 'Faculty Editorial Panels',
   'faculty-studio': 'Faculty Authoring Studio',
   admin: 'Admin Governance Console',
-  about: 'About AYUSH Academy',
+  about: 'About AYUSH Universe',
   contact: 'Contact & Support',
   legal: 'Legal, Privacy & Refund Policy',
 };
@@ -190,9 +190,9 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                     <button
                       type="button"
                       onClick={() => navigate(item.view)}
-                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-[12px] text-sm clay-btn-transition cursor-pointer whitespace-nowrap ${
                         active
-                          ? 'bg-brand text-white font-semibold shadow-xs'
+                          ? 'bg-lime-accent text-[#1B1A18] font-semibold'
                           : 'text-ink hover:bg-subtle'
                       }`}
                     >
@@ -215,9 +215,9 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                   <button
                     type="button"
                     onClick={() => navigate('faculty-studio')}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-[12px] text-sm clay-btn-transition cursor-pointer whitespace-nowrap ${
                       activeView === 'faculty-studio'
-                        ? 'bg-brand text-white font-semibold shadow-xs'
+                        ? 'bg-lime-accent text-[#1B1A18] font-semibold'
                         : 'text-ink hover:bg-subtle'
                     }`}
                   >
@@ -231,9 +231,9 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                   <button
                     type="button"
                     onClick={() => navigate('admin')}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-[12px] text-sm clay-btn-transition cursor-pointer whitespace-nowrap ${
                       activeView === 'admin'
-                        ? 'bg-brand text-white font-semibold shadow-xs'
+                        ? 'bg-lime-accent text-[#1B1A18] font-semibold'
                         : 'text-ink hover:bg-subtle'
                     }`}
                   >
@@ -337,33 +337,33 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content Viewport */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-20 h-16 bg-surface/90 backdrop-blur-md border-b border-line px-4 sm:px-8 flex items-center justify-between gap-4 no-print">
+        <header className="sticky top-0 z-20 h-[60px] bg-canvas/90 backdrop-blur-md border-b border-line px-4 sm:px-8 flex items-center justify-between gap-4 no-print">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden p-2 -ml-2 text-ink hover:bg-subtle rounded-lg cursor-pointer"
+              className="lg:hidden p-2 -ml-2 text-ink hover:bg-subtle rounded-[10px] cursor-pointer"
               aria-label="Open navigation"
             >
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="text-ink-secondary hidden sm:inline whitespace-nowrap">AYUSH Academy</span>
+              <span className="text-ink-secondary hidden sm:inline whitespace-nowrap">AYUSH Universe</span>
               <span className="text-ink-muted hidden sm:inline">/</span>
-              <h1 className="font-display text-base sm:text-lg font-bold text-ink truncate">
+              <h1 className="font-display text-base sm:text-lg font-semibold tracking-[-0.02em] text-ink truncate">
                 {VIEW_TITLES[activeView]}
               </h1>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <ThemeToggleButton className="w-9 h-9" />
+          <div className="flex items-center gap-2.5 shrink-0">
+            <ThemeToggleButton className="w-[38px] h-[38px]" />
             {!firebaseUser ? (
               <button
                 type="button"
                 disabled={authLoading}
                 onClick={() => void signInWithGoogle()}
-                className="px-4 py-2 text-xs font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl transition-colors whitespace-nowrap cursor-pointer shadow-xs"
+                className="h-[39px] px-4 text-xs font-medium text-white bg-[#000000] hover:bg-[#282C35] dark:bg-lime-accent dark:text-[#1B1A18] dark:hover:bg-lime-deep rounded-[12px] clay-btn-transition whitespace-nowrap cursor-pointer"
               >
                 {authLoading ? 'Signing In...' : 'Login / Register'}
               </button>
@@ -371,7 +371,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => navigate('tests')}
-                className="px-4 py-2 text-xs font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl transition-colors whitespace-nowrap cursor-pointer shadow-xs"
+                className="h-[39px] px-4 text-xs font-semibold text-[#1B1A18] bg-lime-accent hover:bg-lime-deep rounded-[12px] clay-btn-transition whitespace-nowrap cursor-pointer"
               >
                 Start Timed Test
               </button>
@@ -473,7 +473,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       {toastMessage && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-50 max-w-sm bg-ink text-canvas dark:bg-brand dark:text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg no-print"
+          className="fixed bottom-5 right-5 z-50 max-w-sm bg-[#1B1A18] text-[#FEFDFB] dark:bg-lime-accent dark:text-[#1B1A18] text-xs font-semibold px-4 py-3 rounded-[12px] border border-line no-print"
         >
           {toastMessage}
         </div>

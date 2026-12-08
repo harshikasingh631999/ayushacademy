@@ -52,7 +52,7 @@ export async function getOrCreateUserProfile(authUser: {
       return snap.data() as UserProfile;
     }
 
-    const email = (authUser.email || 'student@ayushacademy.edu').slice(0, 160);
+    const email = (authUser.email || 'student@ayushuniverse.edu').slice(0, 160);
     const role: UserRole =
       email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL ? 'super_admin' : 'student';
 

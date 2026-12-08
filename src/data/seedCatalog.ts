@@ -10,10 +10,11 @@ import type {
 } from '../types/academy';
 
 export const VISUAL_ASSETS = {
-  heroStudy: '/src/assets/images/hero_ayush_study_1796729429353.jpg',
-  cbdcDesk: '/src/assets/images/cbdc_curriculum_desk_1796729428808.jpg',
-  botanicalPlate: '/src/assets/images/materia_medica_botanical_1796729428832.jpg',
-  readingRoom: '/src/assets/images/aiapget_reading_room_1796729428842.jpg',
+  heroStudy: '/src/assets/images/clay_hero_diorama_1796732316101.jpg',
+  cbdcDesk: '/src/assets/images/clay_cbdc_curriculum_1796732315120.jpg',
+  botanicalPlate: '/src/assets/images/clay_notes_botanical_1796732318015.jpg',
+  readingRoom: '/src/assets/images/clay_cbt_engine_1796732317750.jpg',
+  footerHills: '/src/assets/images/clay_footer_hills_1796732317659.jpg',
 };
 
 export const INITIAL_STREAMS: AyushStream[] = [
@@ -424,7 +425,7 @@ The unprejudiced observer perceives nothing in each individual disease except th
     allowPrint: true,
     approvalStatus: 'published',
     authorUid: 'academy_editorial',
-    authorName: 'AYUSH Academy Academic Editorial Board',
+    authorName: 'AYUSH Universe Academic Editorial Board',
     updatedLabel: '2026-11-18',
   },
   {
@@ -467,7 +468,7 @@ The unprejudiced observer perceives nothing in each individual disease except th
     allowPrint: true,
     approvalStatus: 'published',
     authorUid: 'academy_editorial',
-    authorName: 'AYUSH Academy Academic Editorial Board',
+    authorName: 'AYUSH Universe Academic Editorial Board',
     updatedLabel: '2026-11-24',
   },
   {
@@ -515,7 +516,7 @@ The unprejudiced observer perceives nothing in each individual disease except th
     allowPrint: true,
     approvalStatus: 'published',
     authorUid: 'academy_editorial',
-    authorName: 'AYUSH Academy Academic Editorial Board',
+    authorName: 'AYUSH Universe Academic Editorial Board',
     updatedLabel: '2026-11-20',
   },
   {
@@ -554,7 +555,7 @@ The unprejudiced observer perceives nothing in each individual disease except th
     allowPrint: true,
     approvalStatus: 'published',
     authorUid: 'academy_editorial',
-    authorName: 'AYUSH Academy Academic Editorial Board',
+    authorName: 'AYUSH Universe Academic Editorial Board',
     updatedLabel: '2026-12-01',
   },
   {
@@ -590,7 +591,7 @@ The unprejudiced observer perceives nothing in each individual disease except th
     allowPrint: true,
     approvalStatus: 'published',
     authorUid: 'academy_editorial',
-    authorName: 'AYUSH Academy Academic Editorial Board',
+    authorName: 'AYUSH Universe Academic Editorial Board',
     updatedLabel: '2026-11-29',
   },
   {
@@ -627,7 +628,7 @@ Let **a** = True Positive, **b** = False Positive, **c** = False Negative, **d**
     allowPrint: true,
     approvalStatus: 'published',
     authorUid: 'academy_editorial',
-    authorName: 'AYUSH Academy Academic Editorial Board',
+    authorName: 'AYUSH Universe Academic Editorial Board',
     updatedLabel: '2026-12-03',
   },
 ];
