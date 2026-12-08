@@ -1,0 +1,6 @@
+{
+  "name": "AYUSH Academy",
+  "description": "Digital academic learning and test preparation platform for BHMS students and AIAPGET Homoeopathy aspirants built on the NCH Competency-Based Dynamic Curriculum (CBDC).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

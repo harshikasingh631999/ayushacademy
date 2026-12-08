@@ -1,0 +1,320 @@
+{
+  "entities": {
+    "AyushStream": {
+      "title": "AYUSH Discipline Stream",
+      "description": "Isolates curricula, notes, MCQs, and tests by AYUSH discipline (Homoeopathy active initially; Ayurveda, Unani, Siddha configurable by Super Admin).",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "name", "description", "active", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "User Account Profile",
+      "description": "Authenticated student, faculty, content manager, or super admin profile with PII strictly isolated to owner and super admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "mobile": { "type": "string", "minLength": 0, "maxLength": 20 },
+        "profYear": { "type": "string", "enum": ["first_prof", "second_prof", "third_prof", "final_prof", "aiapget", "faculty"] },
+        "college": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "session": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "role": { "type": "string", "enum": ["student", "faculty", "content_manager", "super_admin"] },
+        "studyStreak": { "type": "number" },
+        "onboardingCompleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "email", "mobile", "profYear", "college", "session", "role", "studyStreak", "onboardingCompleted", "createdAt", "updatedAt"]
+    },
+    "CurriculumNode": {
+      "title": "CBDC Competency Node",
+      "description": "Structured NCH CBDC curriculum entry mapping Professional Year, Subject, Unit, Chapter, Topic, and Competency Code.",
+      "type": "object",
+      "properties": {
+        "streamId": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "profYear": { "type": "string", "enum": ["first_prof", "second_prof", "third_prof", "final_prof"] },
+        "subjectCode": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "subjectName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "chapter": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "competencyCode": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 1200 },
+        "learningObjectives": { "type": "array" },
+        "expectedOutcomes": { "type": "string", "minLength": 2, "maxLength": 800 },
+        "millerLevel": { "type": "string", "enum": ["Knows", "Knows How", "Shows How", "Does"] },
+        "tlMethods": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "assessmentMethods": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "curriculumVersion": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "approvalStatus": { "type": "string", "enum": ["draft", "faculty_review", "admin_approval", "published"] },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["streamId", "profYear", "subjectCode", "subjectName", "unit", "chapter", "topic", "competencyCode", "description", "learningObjectives", "expectedOutcomes", "millerLevel", "tlMethods", "assessmentMethods", "curriculumVersion", "approvalStatus", "authorUid", "createdAt", "updatedAt"]
+    },
+    "StudyNote": {
+      "title": "Digital Study Note",
+      "description": "Typed or handwritten study note linked to NCH CBDC subject, topic, and competency with version history and bibliography.",
+      "type": "object",
+      "properties": {
+        "streamId": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "profYear": { "type": "string", "enum": ["first_prof", "second_prof", "third_prof", "final_prof", "aiapget"] },
+        "subjectCode": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "subjectName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "chapter": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "competencyCode": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "category": { "type": "string", "enum": ["Detailed Notes", "Short Notes", "Quick Revision Notes", "One-Page Revision Sheets", "Important Definitions", "Tables and Comparisons", "Flowcharts", "Diagrams", "Clinical Correlations", "Mnemonics and Memory Tricks", "Frequently Asked Questions", "Important University Questions", "Exam-Oriented Notes"] },
+        "format": { "type": "string", "enum": ["typed", "handwritten"] },
+        "accessTier": { "type": "string", "enum": ["free", "preview"] },
+        "summary": { "type": "string", "minLength": 5, "maxLength": 500 },
+        "content": { "type": "string", "minLength": 10, "maxLength": 25000 },
+        "handwrittenRef": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "bibliography": { "type": "string", "minLength": 2, "maxLength": 1000 },
+        "version": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "allowPrint": { "type": "boolean" },
+        "approvalStatus": { "type": "string", "enum": ["draft", "faculty_review", "admin_approval", "published"] },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["streamId", "profYear", "subjectCode", "subjectName", "unit", "chapter", "topic", "competencyCode", "title", "category", "format", "accessTier", "summary", "content", "handwrittenRef", "bibliography", "version", "allowPrint", "approvalStatus", "authorUid", "authorName", "createdAt", "updatedAt"]
+    },
+    "QuestionItem": {
+      "title": "MCQ or PYQ Item",
+      "description": "Multiple-choice or university descriptive question with explicit provenance classification and verified reference.",
+      "type": "object",
+      "properties": {
+        "streamId": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "examTrack": { "type": "string", "enum": ["bhms_ug", "aiapget"] },
+        "profYear": { "type": "string", "enum": ["first_prof", "second_prof", "third_prof", "final_prof", "aiapget"] },
+        "subjectCode": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "subjectName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "chapter": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "competencyCode": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "questionFormat": { "type": "string", "enum": ["mcq", "long_answer", "short_answer", "short_note", "differentiate", "definition", "practical_viva"] },
+        "sourceType": { "type": "string", "enum": ["verified_pyq", "reconstructed_pyq", "pyq_based_practice", "academy_practice"] },
+        "examName": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "pyqYear": { "type": "number" },
+        "difficulty": { "type": "string", "enum": ["Easy", "Moderate", "High-Yield"] },
+        "prompt": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "options": { "type": "array" },
+        "correctIndex": { "type": "number" },
+        "modelAnswer": { "type": "string", "minLength": 0, "maxLength": 4000 },
+        "explanation": { "type": "string", "minLength": 5, "maxLength": 3000 },
+        "reference": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "approvalStatus": { "type": "string", "enum": ["draft", "faculty_review", "admin_approval", "published"] },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["streamId", "examTrack", "profYear", "subjectCode", "subjectName", "unit", "chapter", "topic", "competencyCode", "questionFormat", "sourceType", "examName", "pyqYear", "difficulty", "prompt", "options", "correctIndex", "modelAnswer", "explanation", "reference", "approvalStatus", "authorUid", "createdAt", "updatedAt"]
+    },
+    "TestDefinition": {
+      "title": "Online CBT Test Definition",
+      "description": "Configurable online assessment with marking scheme, duration, track, and curated question IDs.",
+      "type": "object",
+      "properties": {
+        "streamId": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "category": { "type": "string", "enum": ["Daily Test", "Weekly Test", "Monthly Test", "Chapter Test", "Topic Test", "Competency Test", "Subject Test", "Professional Year Test", "University Model Test", "Full Syllabus Test", "Previous Paper Test", "AIAPGET Mock Test"] },
+        "examTrack": { "type": "string", "enum": ["bhms_ug", "aiapget"] },
+        "profYear": { "type": "string", "enum": ["first_prof", "second_prof", "third_prof", "final_prof", "aiapget"] },
+        "subjectCode": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "durationMins": { "type": "number" },
+        "positiveMarks": { "type": "number" },
+        "negativeMarks": { "type": "number" },
+        "randomize": { "type": "boolean" },
+        "questionIds": { "type": "array" },
+        "description": { "type": "string", "minLength": 3, "maxLength": 800 },
+        "approvalStatus": { "type": "string", "enum": ["draft", "faculty_review", "admin_approval", "published"] },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["streamId", "title", "category", "examTrack", "profYear", "subjectCode", "durationMins", "positiveMarks", "negativeMarks", "randomize", "questionIds", "description", "approvalStatus", "authorUid", "createdAt", "updatedAt"]
+    },
+    "ClinicalCase": {
+      "title": "Educational Clinical Case",
+      "description": "Anonymized educational BHMS clinical case for differential diagnosis and repertorial reasoning.",
+      "type": "object",
+      "properties": {
+        "streamId": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "profYear": { "type": "string", "enum": ["second_prof", "third_prof", "final_prof"] },
+        "subjectCode": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "subjectName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "title": { "type": "string", "minLength": 4, "maxLength": 200 },
+        "patientProfile": { "type": "string", "minLength": 5, "maxLength": 300 },
+        "chiefComplaints": { "type": "string", "minLength": 5, "maxLength": 800 },
+        "hpi": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "pastHistory": { "type": "string", "minLength": 2, "maxLength": 800 },
+        "clinicalExam": { "type": "string", "minLength": 5, "maxLength": 1200 },
+        "investigations": { "type": "string", "minLength": 2, "maxLength": 1000 },
+        "differentials": { "type": "array" },
+        "caseAnalysis": { "type": "string", "minLength": 10, "maxLength": 2500 },
+        "learningQuestions": { "type": "array" },
+        "discussion": { "type": "string", "minLength": 10, "maxLength": 2500 },
+        "approvalStatus": { "type": "string", "enum": ["draft", "faculty_review", "admin_approval", "published"] },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["streamId", "profYear", "subjectCode", "subjectName", "title", "patientProfile", "chiefComplaints", "hpi", "pastHistory", "clinicalExam", "investigations", "differentials", "caseAnalysis", "learningQuestions", "discussion", "approvalStatus", "authorUid", "createdAt", "updatedAt"]
+    },
+    "StudentProgressItem": {
+      "title": "Student Progress, Bookmark, Flashcard, or Planner Record",
+      "description": "Private per-student academic tracking document stored under users/{userId}/progress.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemType": { "type": "string", "enum": ["competency", "note", "question", "flashcard", "planner_task"] },
+        "refId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "subjectCode": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "status": { "type": "string", "enum": ["not_started", "in_progress", "completed", "pending", "done"] },
+        "bookmarked": { "type": "boolean" },
+        "incorrectCount": { "type": "number" },
+        "title": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "body": { "type": "string", "minLength": 0, "maxLength": 1500 },
+        "dueDate": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "cadence": { "type": "string", "enum": ["daily", "weekly", "monthly", "exam", "backlog", "none"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "itemType", "refId", "subjectCode", "status", "bookmarked", "incorrectCount", "title", "body", "dueDate", "cadence", "updatedAt"]
+    },
+    "TestAttempt": {
+      "title": "Student Test Attempt Record",
+      "description": "Immutable completed online test result with score, accuracy, time analysis, and incorrect question IDs.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "testId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "testTitle": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "examTrack": { "type": "string", "enum": ["bhms_ug", "aiapget"] },
+        "score": { "type": "number" },
+        "maxScore": { "type": "number" },
+        "accuracy": { "type": "number" },
+        "correctCount": { "type": "number" },
+        "incorrectCount": { "type": "number" },
+        "unansweredCount": { "type": "number" },
+        "timeSpentSec": { "type": "number" },
+        "incorrectQuestionIds": { "type": "array" },
+        "status": { "type": "string", "enum": ["completed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "testId", "testTitle", "examTrack", "score", "maxScore", "accuracy", "correctCount", "incorrectCount", "unansweredCount", "timeSpentSec", "incorrectQuestionIds", "status", "createdAt"]
+    },
+    "DoubtTicket": {
+      "title": "Academic Doubt or Error Report",
+      "description": "Student-submitted academic question or MCQ error report routed to faculty moderators.",
+      "type": "object",
+      "properties": {
+        "studentUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subjectCode": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "questionRefId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["academic_doubt", "error_report"] },
+        "title": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "body": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["open", "answered", "resolved"] },
+        "facultyReply": { "type": "string", "minLength": 0, "maxLength": 2500 },
+        "repliedByName": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentUid", "studentName", "subjectCode", "topic", "questionRefId", "kind", "title", "body", "status", "facultyReply", "repliedByName", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "Admin & Workflow Audit Log",
+      "description": "Append-only operational trail recording content approvals, curriculum edits, and role changes.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "targetCollection": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "action", "targetCollection", "targetId", "summary", "createdAt"]
+    },
+    "ContactMessage": {
+      "title": "Contact & Support Inquiry",
+      "description": "Support or institutional inquiry submitted via the Contact Us page.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "senderEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["Academic Support", "Content Correction", "Institutional Partnership", "Technical Issue"] },
+        "message": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "senderName", "senderEmail", "category", "message", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/ayushStreams/{streamId}": {
+      "schema": { "$ref": "#/entities/AyushStream" },
+      "description": "Registry of AYUSH streams (Homoeopathy active; Ayurveda, Unani, Siddha toggled via Admin Console)."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles containing PII; strictly restricted to document owner and Super Admin."
+    },
+    "/users/{userId}/progress/{itemId}": {
+      "schema": { "$ref": "#/entities/StudentProgressItem" },
+      "description": "Private student competency status, note progress, bookmarks, flashcards, and planner tasks."
+    },
+    "/users/{userId}/testAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/TestAttempt" },
+      "description": "Immutable student test submissions with score, accuracy, and incorrect question IDs."
+    },
+    "/curriculumNodes/{nodeId}": {
+      "schema": { "$ref": "#/entities/CurriculumNode" },
+      "description": "Official NCH CBDC curriculum nodes across BHMS Professional Years."
+    },
+    "/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/StudyNote" },
+      "description": "Digital notes library with review workflow status."
+    },
+    "/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/QuestionItem" },
+      "description": "Unified MCQ & PYQ bank with strict exam track and provenance tags."
+    },
+    "/tests/{testId}": {
+      "schema": { "$ref": "#/entities/TestDefinition" },
+      "description": "Curated CBT tests and AIAPGET mock templates."
+    },
+    "/clinicalCases/{caseId}": {
+      "schema": { "$ref": "#/entities/ClinicalCase" },
+      "description": "Anonymized educational clinical cases for BHMS learning."
+    },
+    "/doubts/{doubtId}": {
+      "schema": { "$ref": "#/entities/DoubtTicket" },
+      "description": "Student doubts and MCQ error reports managed by faculty moderators."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable admin and faculty workflow audit log."
+    },
+    "/contactMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Contact and academic support inquiries."
+    }
+  }
+}

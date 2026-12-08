@@ -1,0 +1,119 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg-canvas: #F6F5FC;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F1EFFB;
+  --bg-elevated: #EAE7FA;
+  --border-subtle: #E5E2F4;
+  --border-strong: #CFCBE8;
+  --text-primary: #111827;
+  --text-secondary: #5B6275;
+  --text-muted: #7C849A;
+  --brand: #4F35E8;
+  --brand-hover: #3D24D4;
+  --brand-soft: #EEF0FF;
+  --brand-ink: #432AD4;
+}
+
+.dark {
+  --bg-canvas: #0B0E1A;
+  --bg-surface: #131728;
+  --bg-subtle: #1A1F35;
+  --bg-elevated: #232A45;
+  --border-subtle: #262E4B;
+  --border-strong: #394369;
+  --text-primary: #F8FAFC;
+  --text-secondary: #A5ADC6;
+  --text-muted: #7E88A8;
+  --brand: #6352F5;
+  --brand-hover: #7566FA;
+  --brand-soft: #211F46;
+  --brand-ink: #ACA2FF;
+}
+
+@theme {
+  --font-display: "Outfit", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-subtle: var(--bg-subtle);
+  --color-elevated: var(--bg-elevated);
+  --color-line: var(--border-subtle);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--text-primary);
+  --color-ink-secondary: var(--text-secondary);
+  --color-ink-muted: var(--text-muted);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-ink: var(--brand-ink);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    scroll-behavior: smooth;
+  }
+
+  .dark body {
+    letter-spacing: 0.01em;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.portal-atmosphere {
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(60rem 26rem at 15% -6%, rgba(99, 70, 240, 0.12), transparent 65%),
+    radial-gradient(50rem 24rem at 88% -8%, rgba(79, 53, 232, 0.10), transparent 65%);
+}
+
+.dark .portal-atmosphere {
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(60rem 28rem at 15% -8%, rgba(99, 82, 245, 0.20), transparent 65%),
+    radial-gradient(50rem 26rem at 88% -8%, rgba(67, 42, 212, 0.18), transparent 65%);
+}
+
+.pass-header-gradient {
+  background: linear-gradient(135deg, #2D1496 0%, #4828DB 55%, #5F42F6 100%);
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  html,
+  body,
+  .dark,
+  .dark body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .print-container,
+  .print-container * {
+    background: transparent !important;
+    color: #111827 !important;
+    border-color: #d1d5db !important;
+    box-shadow: none !important;
+  }
+  .print-container {
+    max-width: 100% !important;
+    padding: 0 !important;
+    border: none !important;
+  }
+}
