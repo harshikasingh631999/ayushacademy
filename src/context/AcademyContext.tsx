@@ -3,6 +3,7 @@ import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebas
 import { auth, googleProvider, sanitizeDocId, testFirestoreConnection } from '../lib/firebase';
 import {
   deleteStudentProgressItem,
+  fetchAiapgetPapers,
   fetchClinicalCases,
   fetchCurriculumNodes,
   fetchDoubts,
@@ -12,12 +13,14 @@ import {
   fetchStudentProgress,
   fetchStudentTestAttempts,
   fetchTests,
+  fetchUniversityPyqPapers,
   getOrCreateUserProfile,
   saveTestAttempt,
   updateUserProfile,
   upsertStudentProgress,
 } from '../lib/firestoreService';
 import {
+  INITIAL_AIAPGET_PAPERS,
   INITIAL_CLINICAL_CASES,
   INITIAL_CURRICULUM_NODES,
   INITIAL_NOTES,
@@ -25,21 +28,53 @@ import {
   INITIAL_STREAMS,
   INITIAL_TESTS,
 } from '../data/seedCatalog';
-import type {
-  AppView,
-  AyushStream,
-  BhmsProfYear,
-  ClinicalCase,
-  CompetencyProgressStatus,
-  CurriculumNode,
-  DoubtTicket,
-  QuestionItem,
-  StudentProgressItem,
-  StudyNote,
-  TestAttempt,
-  TestDefinition,
-  UserProfile,
+import { VERIFIED_UPLOADED_UNIVERSITY_PAPERS } from '../data/verifiedUniversityPapers';
+import {
+  buildAppPath,
+  parsePathname,
+  type CurriculumRouteState,
+} from '../lib/curriculumRoutes';
+import {
+  calculateProfileCompletion,
+  deriveLegacyProfYear,
+  getCurriculumAccessPolicy,
+  type AcademicStatusId,
+  type AiapgetPaper,
+  type AiapgetPreferredMode,
+  type AiapgetPrepLevel,
+  type AppView,
+  type AyushCourseId,
+  type AyushStream,
+  type BhmsProfYear,
+  type ClinicalCase,
+  type CompetencyProgressStatus,
+  type CurriculumNode,
+  type DoubtTicket,
+  type GoalTrackId,
+  type QuestionItem,
+  type StudentProgressItem,
+  type StudyNote,
+  type TestAttempt,
+  type TestDefinition,
+  type UniversityPyqPaper,
+  type UserProfile,
 } from '../types/academy';
+
+export interface StudentProfileUpdatePayload {
+  fullName: string;
+  mobile: string;
+  course: AyushCourseId;
+  academicStatus: AcademicStatusId;
+  college: string;
+  admissionYear: string;
+  session: string;
+  expectedCompletionYear: string;
+  goalTrack: GoalTrackId;
+  learningGoals: string[];
+  aiapgetTargetYear: string;
+  aiapgetPrepLevel: AiapgetPrepLevel;
+  aiapgetPreferredMode: AiapgetPreferredMode;
+}
 
 function mergeById<T extends { id: string }>(baseline: T[], live: T[]): T[] {
   const map = new Map<string, T>();
@@ -59,6 +94,8 @@ interface AcademyContextValue {
   catalogLoading: boolean;
   activeView: AppView;
   setActiveView: (view: AppView) => void;
+  curriculumRoute: CurriculumRouteState;
+  navigateCurriculum: (route: CurriculumRouteState, options?: { replace?: boolean }) => void;
   selectedYearFilter: BhmsProfYear | 'all';
   setSelectedYearFilter: (year: BhmsProfYear | 'all') => void;
   activeStreamId: string;
@@ -69,10 +106,14 @@ interface AcademyContextValue {
   questions: QuestionItem[];
   tests: TestDefinition[];
   clinicalCases: ClinicalCase[];
+  aiapgetPapers: AiapgetPaper[];
+  universityPyqPapers: UniversityPyqPaper[];
   liveCurriculumNodes: CurriculumNode[];
   liveNotes: StudyNote[];
   liveQuestions: QuestionItem[];
   liveTests: TestDefinition[];
+  liveAiapgetPapers: AiapgetPaper[];
+  liveUniversityPyqPapers: UniversityPyqPaper[];
   progressItems: StudentProgressItem[];
   testAttempts: TestAttempt[];
   doubts: DoubtTicket[];
@@ -82,13 +123,12 @@ interface AcademyContextValue {
   signOutUser: () => Promise<void>;
   refreshCatalog: () => Promise<void>;
   refreshUserData: () => Promise<void>;
-  saveOnboardingProfile: (updates: {
-    fullName: string;
-    mobile: string;
-    profYear: UserProfile['profYear'];
-    college: string;
-    session: string;
-  }) => Promise<void>;
+  manualOnboardingOpen: boolean;
+  setManualOnboardingOpen: (open: boolean) => void;
+  saveOnboardingProfile: (
+    updates: StudentProfileUpdatePayload,
+    options?: { toastLabel?: string }
+  ) => Promise<void>;
   setCompetencyStatus: (node: CurriculumNode, status: CompetencyProgressStatus) => Promise<void>;
   toggleNoteBookmark: (note: StudyNote) => Promise<void>;
   markNoteRead: (note: StudyNote) => Promise<void>;
@@ -117,9 +157,94 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
   const [authLoading, setAuthLoading] = useState(false);
   const [catalogLoading, setCatalogLoading] = useState(true);
 
-  const [activeView, setActiveView] = useState<AppView>('home');
-  const [selectedYearFilter, setSelectedYearFilter] = useState<BhmsProfYear | 'all'>('first_prof');
+  const initialParsed = useMemo(
+    () =>
+      typeof window !== 'undefined'
+        ? parsePathname(window.location.pathname)
+        : { view: 'home' as AppView, curriculumRoute: { level: 'select' } as CurriculumRouteState },
+    []
+  );
+
+  const [activeViewState, setActiveViewState] = useState<AppView>(initialParsed.view);
+  const [curriculumRoute, setCurriculumRoute] = useState<CurriculumRouteState>(
+    initialParsed.curriculumRoute
+  );
+  const [selectedYearFilter, setSelectedYearFilter] = useState<BhmsProfYear | 'all'>(
+    initialParsed.curriculumRoute.level !== 'select'
+      ? initialParsed.curriculumRoute.year
+      : 'first_prof'
+  );
   const [activeStreamId, setActiveStreamId] = useState<string>('homoeopathy');
+
+  const pushPathIfChanged = useCallback((nextPath: string, replace = false) => {
+    if (typeof window === 'undefined') return;
+    if (window.location.pathname === nextPath) return;
+    try {
+      if (replace) {
+        window.history.replaceState({ path: nextPath }, '', nextPath);
+      } else {
+        window.history.pushState({ path: nextPath }, '', nextPath);
+      }
+    } catch {
+      // Ignore history API restrictions in sandboxed environments
+    }
+  }, []);
+
+  const isSuperAdmin = profile?.role === 'super_admin';
+  const isAdmin = profile?.role === 'super_admin' || profile?.role === 'content_manager';
+  const isFacultyOrAdmin = isAdmin || profile?.role === 'faculty';
+
+  const setActiveView = useCallback(
+    (view: AppView) => {
+      const normalizedView: AppView = view === 'programs' ? 'cbdc' : view;
+      setActiveViewState(normalizedView);
+      if (normalizedView === 'cbdc') {
+        const policy = getCurriculumAccessPolicy(profile, isFacultyOrAdmin);
+        const nextRoute: CurriculumRouteState = policy.defaultProfYear
+          ? { level: 'year', year: policy.defaultProfYear }
+          : { level: 'select' };
+        setCurriculumRoute(nextRoute);
+        if (nextRoute.level !== 'select') {
+          setSelectedYearFilter(nextRoute.year);
+        }
+        pushPathIfChanged(buildAppPath('cbdc', nextRoute));
+      } else {
+        pushPathIfChanged(buildAppPath(normalizedView));
+      }
+    },
+    [pushPathIfChanged, profile, isFacultyOrAdmin]
+  );
+
+  const navigateCurriculum = useCallback(
+    (route: CurriculumRouteState, options?: { replace?: boolean }) => {
+      setActiveViewState('cbdc');
+      setCurriculumRoute(route);
+      if (route.level !== 'select') {
+        setSelectedYearFilter(route.year);
+      }
+      pushPathIfChanged(buildAppPath('cbdc', route), Boolean(options?.replace));
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [pushPathIfChanged]
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      const parsed = parsePathname(window.location.pathname);
+      setActiveViewState(parsed.view);
+      setCurriculumRoute(parsed.curriculumRoute);
+      if (parsed.curriculumRoute.level !== 'select') {
+        setSelectedYearFilter(parsed.curriculumRoute.year);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const activeView = activeViewState;
 
   const [liveStreams, setLiveStreams] = useState<AyushStream[]>([]);
   const [liveCurriculumNodes, setLiveCurriculumNodes] = useState<CurriculumNode[]>([]);
@@ -127,11 +252,14 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
   const [liveQuestions, setLiveQuestions] = useState<QuestionItem[]>([]);
   const [liveTests, setLiveTests] = useState<TestDefinition[]>([]);
   const [liveClinicalCases, setLiveClinicalCases] = useState<ClinicalCase[]>([]);
+  const [liveAiapgetPapers, setLiveAiapgetPapers] = useState<AiapgetPaper[]>([]);
+  const [liveUniversityPyqPapers, setLiveUniversityPyqPapers] = useState<UniversityPyqPaper[]>([]);
 
   const [progressItems, setProgressItems] = useState<StudentProgressItem[]>([]);
   const [testAttempts, setTestAttempts] = useState<TestAttempt[]>([]);
   const [doubts, setDoubts] = useState<DoubtTicket[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [manualOnboardingOpen, setManualOnboardingOpen] = useState(false);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -139,10 +267,6 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
       setToastMessage((prev) => (prev === msg ? null : prev));
     }, 3800);
   }, []);
-
-  const isSuperAdmin = profile?.role === 'super_admin';
-  const isAdmin = profile?.role === 'super_admin' || profile?.role === 'content_manager';
-  const isFacultyOrAdmin = isAdmin || profile?.role === 'faculty';
 
   useEffect(() => {
     void testFirestoreConnection();
@@ -155,6 +279,17 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
         try {
           const prof = await getOrCreateUserProfile(user);
           setProfile(prof);
+          const effectiveStatus = prof.academicStatus || prof.profYear;
+          if (
+            effectiveStatus === 'first_prof' ||
+            effectiveStatus === 'second_prof' ||
+            effectiveStatus === 'third_prof' ||
+            effectiveStatus === 'final_prof'
+          ) {
+            setSelectedYearFilter(effectiveStatus);
+          } else if (effectiveStatus === 'intern' || effectiveStatus === 'passout') {
+            setSelectedYearFilter('all');
+          }
         } catch (err) {
           console.error('Failed to load profile:', err);
         }
@@ -173,13 +308,15 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
     setCatalogLoading(true);
     try {
       const includeDrafts = Boolean(authReady && isFacultyOrAdmin);
-      const [s, c, n, q, t, cases] = await Promise.all([
+      const [s, c, n, q, t, cases, papers, uniPapers] = await Promise.all([
         fetchStreams(Boolean(authReady && isAdmin)).catch(() => []),
         fetchCurriculumNodes(includeDrafts).catch(() => []),
         fetchNotes(includeDrafts).catch(() => []),
         fetchQuestions(includeDrafts).catch(() => []),
         fetchTests(includeDrafts).catch(() => []),
         fetchClinicalCases(includeDrafts).catch(() => []),
+        fetchAiapgetPapers(includeDrafts).catch(() => []),
+        fetchUniversityPyqPapers(includeDrafts).catch(() => []),
       ]);
       setLiveStreams(s);
       setLiveCurriculumNodes(c);
@@ -187,6 +324,8 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
       setLiveQuestions(q);
       setLiveTests(t);
       setLiveClinicalCases(cases);
+      setLiveAiapgetPapers(papers);
+      setLiveUniversityPyqPapers(uniPapers);
     } finally {
       setCatalogLoading(false);
     }
@@ -256,6 +395,40 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
     );
   }, [liveClinicalCases, activeStreamId, isFacultyOrAdmin]);
 
+  const aiapgetPapers = useMemo(() => {
+    const map = new Map<string, AiapgetPaper>();
+    for (const item of INITIAL_AIAPGET_PAPERS) map.set(item.id, item);
+    for (const item of liveAiapgetPapers) {
+      const existing = map.get(item.id);
+      if (
+        existing &&
+        existing.pdfUrl &&
+        existing.paperStatus !== 'awaiting_pdf' &&
+        !item.pdfUrl &&
+        item.paperStatus === 'awaiting_pdf'
+      ) {
+        continue;
+      }
+      map.set(item.id, item);
+    }
+    return Array.from(map.values())
+      .filter((p) => p.streamId === activeStreamId && (p.approvalStatus === 'published' || isFacultyOrAdmin))
+      .sort((a, b) => b.year - a.year);
+  }, [liveAiapgetPapers, activeStreamId, isFacultyOrAdmin]);
+
+  // Verified user-uploaded University Examination PYQs merged with live Firestore uploads
+  const universityPyqPapers = useMemo(() => {
+    const merged = mergeById(VERIFIED_UPLOADED_UNIVERSITY_PAPERS, liveUniversityPyqPapers);
+    return merged
+      .filter((p) => p.streamId === activeStreamId && (p.approvalStatus === 'published' || isFacultyOrAdmin))
+      .sort((a, b) => {
+        if (b.examYear !== a.examYear) return b.examYear - a.examYear;
+        const uniCmp = a.universityName.localeCompare(b.universityName);
+        if (uniCmp !== 0) return uniCmp;
+        return a.subjectName.localeCompare(b.subjectName);
+      });
+  }, [liveUniversityPyqPapers, activeStreamId, isFacultyOrAdmin]);
+
   const signInWithGoogle = useCallback(async () => {
     setAuthLoading(true);
     try {
@@ -285,21 +458,46 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
   }, [showToast]);
 
   const saveOnboardingProfile = useCallback(
-    async (updates: {
-      fullName: string;
-      mobile: string;
-      profYear: UserProfile['profYear'];
-      college: string;
-      session: string;
-    }) => {
+    async (updates: StudentProfileUpdatePayload, options?: { toastLabel?: string }) => {
       if (!firebaseUser?.uid) return;
-      await updateUserProfile(firebaseUser.uid, { ...updates, onboardingCompleted: true });
-      setProfile((prev) =>
-        prev ? { ...prev, ...updates, onboardingCompleted: true } : prev
+      const derivedProfYear = deriveLegacyProfYear(
+        updates.academicStatus,
+        updates.goalTrack,
+        profile?.role
       );
-      showToast('Student academic profile saved.');
+      const { pct } = calculateProfileCompletion({
+        ...profile,
+        ...updates,
+        profYear: derivedProfYear,
+      });
+
+      const fullUpdate = {
+        ...updates,
+        profYear: derivedProfYear,
+        profileCompletionPct: pct,
+        onboardingCompleted: true,
+      };
+
+      await updateUserProfile(firebaseUser.uid, fullUpdate);
+      setProfile((prev) => (prev ? { ...prev, ...fullUpdate } : prev));
+      setManualOnboardingOpen(false);
+
+      if (
+        updates.academicStatus === 'first_prof' ||
+        updates.academicStatus === 'second_prof' ||
+        updates.academicStatus === 'third_prof' ||
+        updates.academicStatus === 'final_prof'
+      ) {
+        setSelectedYearFilter(updates.academicStatus);
+        setCurriculumRoute({ level: 'year', year: updates.academicStatus });
+      } else if (updates.academicStatus === 'intern' || updates.academicStatus === 'passout') {
+        setSelectedYearFilter('all');
+        setCurriculumRoute({ level: 'select' });
+      }
+
+      showToast(options?.toastLabel || 'Personalised learning profile saved to your account.');
     },
-    [firebaseUser?.uid, showToast]
+    [firebaseUser?.uid, profile, showToast]
   );
 
   const requireSignedIn = useCallback((): string | null => {
@@ -559,6 +757,8 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
     catalogLoading,
     activeView,
     setActiveView,
+    curriculumRoute,
+    navigateCurriculum,
     selectedYearFilter,
     setSelectedYearFilter,
     activeStreamId,
@@ -569,10 +769,14 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
     questions,
     tests,
     clinicalCases,
+    aiapgetPapers,
+    universityPyqPapers,
     liveCurriculumNodes,
     liveNotes,
     liveQuestions,
     liveTests,
+    liveAiapgetPapers,
+    liveUniversityPyqPapers,
     progressItems,
     testAttempts,
     doubts,
@@ -582,6 +786,8 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
     signOutUser,
     refreshCatalog,
     refreshUserData,
+    manualOnboardingOpen,
+    setManualOnboardingOpen,
     saveOnboardingProfile,
     setCompetencyStatus,
     toggleNoteBookmark,

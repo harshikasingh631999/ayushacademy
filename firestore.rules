@@ -81,7 +81,7 @@ service cloud.firestore {
 
     function isValidUser(data) {
       return data.keys().hasAll(['uid', 'fullName', 'email', 'mobile', 'profYear', 'college', 'session', 'role', 'studyStreak', 'onboardingCompleted', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'fullName', 'email', 'mobile', 'profYear', 'college', 'session', 'role', 'studyStreak', 'onboardingCompleted', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'fullName', 'email', 'mobile', 'profYear', 'college', 'session', 'role', 'studyStreak', 'onboardingCompleted', 'course', 'academicStatus', 'admissionYear', 'expectedCompletionYear', 'learningGoals', 'goalTrack', 'aiapgetTargetYear', 'aiapgetPrepLevel', 'aiapgetPreferredMode', 'profileCompletionPct', 'createdAt', 'updatedAt'])
         && isValidId(data.uid)
         && isStringBounded(data.fullName, 1, 120)
         && isStringBounded(data.email, 3, 160)
@@ -92,6 +92,16 @@ service cloud.firestore {
         && data.role in ['student', 'faculty', 'content_manager', 'super_admin']
         && data.studyStreak is number && data.studyStreak >= 0 && data.studyStreak <= 5000
         && data.onboardingCompleted is bool
+        && (!('course' in data) || data.course in ['BHMS', 'BAMS', 'BUMS', 'BSMS', 'BNYS', 'Other'])
+        && (!('academicStatus' in data) || data.academicStatus in ['first_prof', 'second_prof', 'third_prof', 'final_prof', 'intern', 'passout', 'other'])
+        && (!('admissionYear' in data) || isStringBounded(data.admissionYear, 0, 10))
+        && (!('expectedCompletionYear' in data) || isStringBounded(data.expectedCompletionYear, 0, 10))
+        && (!('learningGoals' in data) || isValidStringList(data.learningGoals, 20))
+        && (!('goalTrack' in data) || data.goalTrack in ['curriculum_only', 'aiapget_only', 'both', 'other'])
+        && (!('aiapgetTargetYear' in data) || isStringBounded(data.aiapgetTargetYear, 0, 10))
+        && (!('aiapgetPrepLevel' in data) || data.aiapgetPrepLevel in ['', 'beginner', 'intermediate', 'advanced'])
+        && (!('aiapgetPreferredMode' in data) || data.aiapgetPreferredMode in ['', 'subject_wise', 'full_syllabus', 'both'])
+        && (!('profileCompletionPct' in data) || (data.profileCompletionPct is number && data.profileCompletionPct >= 0 && data.profileCompletionPct <= 100))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -299,6 +309,51 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidAiapgetPaper(data) {
+      return data.keys().hasAll(['streamId', 'year', 'title', 'examBody', 'sourceLabel', 'sourceUrl', 'pdfUrl', 'pdfFileName', 'totalQuestions', 'durationMins', 'paperStatus', 'answerKeyStatus', 'verificationNotes', 'approvalStatus', 'authorUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['streamId', 'year', 'title', 'examBody', 'sourceLabel', 'sourceUrl', 'pdfUrl', 'pdfFileName', 'totalQuestions', 'durationMins', 'paperStatus', 'answerKeyStatus', 'verificationNotes', 'approvalStatus', 'authorUid', 'createdAt', 'updatedAt'])
+        && isValidId(data.streamId)
+        && data.year is number && data.year >= 2015 && data.year <= 2035
+        && isStringBounded(data.title, 4, 200)
+        && isStringBounded(data.examBody, 2, 120)
+        && isStringBounded(data.sourceLabel, 0, 160)
+        && isStringBounded(data.sourceUrl, 0, 500)
+        && isStringBounded(data.pdfUrl, 0, 500)
+        && isStringBounded(data.pdfFileName, 0, 160)
+        && data.totalQuestions is number && data.totalQuestions >= 0 && data.totalQuestions <= 250
+        && data.durationMins is number && data.durationMins >= 15 && data.durationMins <= 300
+        && data.paperStatus in ['awaiting_pdf', 'pdf_uploaded', 'extracted_review', 'published']
+        && data.answerKeyStatus in ['unverified', 'partial_verified', 'official_verified', 'faculty_verified']
+        && isStringBounded(data.verificationNotes, 0, 1000)
+        && data.approvalStatus in ['draft', 'faculty_review', 'admin_approval', 'published']
+        && isValidId(data.authorUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUniversityPyqPaper(data) {
+      return data.keys().hasAll(['streamId', 'course', 'profYear', 'universityName', 'examYear', 'examType', 'paperNumber', 'subjectCode', 'subjectName', 'title', 'pdfUrl', 'pdfFileName', 'fileSizeBytes', 'notes', 'approvalStatus', 'authorUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['streamId', 'course', 'profYear', 'universityName', 'examYear', 'examType', 'paperNumber', 'subjectCode', 'subjectName', 'title', 'pdfUrl', 'pdfFileName', 'fileSizeBytes', 'notes', 'approvalStatus', 'authorUid', 'createdAt', 'updatedAt'])
+        && isValidId(data.streamId)
+        && data.course in ['BHMS', 'BAMS', 'BUMS', 'BSMS', 'BNYS']
+        && data.profYear in ['first_prof', 'second_prof', 'third_prof', 'final_prof']
+        && isStringBounded(data.universityName, 2, 160)
+        && data.examYear is number && data.examYear >= 1990 && data.examYear <= 2035
+        && data.examType in ['Regular', 'Supplementary', 'Annual', 'Other']
+        && isStringBounded(data.paperNumber, 0, 40)
+        && isStringBounded(data.subjectCode, 2, 40)
+        && isStringBounded(data.subjectName, 2, 160)
+        && isStringBounded(data.title, 3, 220)
+        && isStringBounded(data.pdfUrl, 1, 500)
+        && isStringBounded(data.pdfFileName, 1, 200)
+        && data.fileSizeBytes is number && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 20000000
+        && isStringBounded(data.notes, 0, 500)
+        && data.approvalStatus in ['draft', 'faculty_review', 'admin_approval', 'published']
+        && isValidId(data.authorUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // ------------------------------------------------------------------
     // Collection Match Blocks
     // ------------------------------------------------------------------
@@ -312,8 +367,8 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isSuperAdmin());
-      allow list: if isSuperAdmin();
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
       allow create: if isVerified()
         && isValidId(userId)
         && isOwner(userId)
@@ -333,7 +388,7 @@ service cloud.firestore {
         && (
           (isOwner(userId)
             && incoming().role == existing().role
-            && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'mobile', 'profYear', 'college', 'session', 'studyStreak', 'onboardingCompleted', 'updatedAt']))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'mobile', 'profYear', 'college', 'session', 'studyStreak', 'onboardingCompleted', 'course', 'academicStatus', 'admissionYear', 'expectedCompletionYear', 'learningGoals', 'goalTrack', 'aiapgetTargetYear', 'aiapgetPrepLevel', 'aiapgetPreferredMode', 'profileCompletionPct', 'updatedAt']))
           || (isSuperAdmin()
             && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'updatedAt']))
         );
@@ -567,6 +622,58 @@ service cloud.firestore {
         && incoming().createdAt == request.time;
       allow update: if false;
       allow delete: if false;
+    }
+
+    match /aiapgetPapers/{paperId} {
+      allow get: if isValidId(paperId) && (existing().approvalStatus == 'published' || isFacultyOrAdmin());
+      allow list: if existing().approvalStatus == 'published' || isFacultyOrAdmin();
+      allow create: if isVerified()
+        && isValidId(paperId)
+        && isValidAiapgetPaper(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin())
+          || (isFacultyOrAdmin() && incoming().approvalStatus in ['draft', 'faculty_review'])
+        );
+      allow update: if isVerified()
+        && isValidId(paperId)
+        && isValidAiapgetPaper(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['year', 'title', 'examBody', 'sourceLabel', 'sourceUrl', 'pdfUrl', 'pdfFileName', 'totalQuestions', 'durationMins', 'paperStatus', 'answerKeyStatus', 'verificationNotes', 'approvalStatus', 'updatedAt']))
+          || (isFacultyOrAdmin() && existing().authorUid == request.auth.uid && incoming().approvalStatus in ['draft', 'faculty_review'] && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'sourceLabel', 'sourceUrl', 'pdfUrl', 'pdfFileName', 'totalQuestions', 'durationMins', 'paperStatus', 'answerKeyStatus', 'verificationNotes', 'approvalStatus', 'updatedAt']))
+        );
+      allow delete: if isValidId(paperId) && isSuperAdmin();
+    }
+
+    match /universityPyqPapers/{paperId} {
+      allow get: if isValidId(paperId) && (existing().approvalStatus == 'published' || isFacultyOrAdmin());
+      allow list: if existing().approvalStatus == 'published' || isFacultyOrAdmin();
+      allow create: if isVerified()
+        && isValidId(paperId)
+        && isValidUniversityPyqPaper(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin())
+          || (isFacultyOrAdmin() && incoming().approvalStatus in ['draft', 'faculty_review'])
+        );
+      allow update: if isVerified()
+        && isValidId(paperId)
+        && isValidUniversityPyqPaper(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['profYear', 'universityName', 'examYear', 'examType', 'paperNumber', 'subjectCode', 'subjectName', 'title', 'pdfUrl', 'pdfFileName', 'fileSizeBytes', 'notes', 'approvalStatus', 'updatedAt']))
+          || (isFacultyOrAdmin() && existing().authorUid == request.auth.uid && incoming().approvalStatus in ['draft', 'faculty_review'] && incoming().diff(existing()).affectedKeys().hasOnly(['profYear', 'universityName', 'examYear', 'examType', 'paperNumber', 'subjectCode', 'subjectName', 'title', 'pdfUrl', 'pdfFileName', 'fileSizeBytes', 'notes', 'approvalStatus', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(paperId) && isAdmin();
     }
   }
 }

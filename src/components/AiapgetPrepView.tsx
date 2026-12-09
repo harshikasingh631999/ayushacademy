@@ -48,7 +48,7 @@ export function AiapgetPrepView() {
               onClick={() => setActiveView('tests')}
               className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl cursor-pointer transition-colors"
             >
-              Launch AIAPGET Mock Test (+4 / -1)
+              Start AIAPGET 2025 Official Mock Test (120 Qs · 120m)
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
             <button
@@ -61,11 +61,11 @@ export function AiapgetPrepView() {
             </button>
             <button
               type="button"
-              onClick={() => setActiveView('pyq')}
+              onClick={() => setActiveView('aiapget-pyq')}
               className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-ink bg-surface border border-line hover:border-brand/50 rounded-xl cursor-pointer transition-colors"
             >
               <FileText className="w-3.5 h-3.5 text-brand-ink" />
-              AIAPGET PYQ Bank
+              AIAPGET 2025 PYQ &amp; PDF Archive
             </button>
           </div>
         </div>

@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { BookOpen, Mail, Scale, ShieldCheck } from 'lucide-react';
+import { ArrowRight, BookOpen, Mail, Scale, ShieldCheck } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 import { FACULTY_EDITORIAL_PROFILES } from '../data/seedCatalog';
 import { submitContactInquiry } from '../lib/firestoreService';
+import { ConnectWithFounderSection } from './FounderSection';
 
 export function FacultyDirectoryView() {
   return (
@@ -47,7 +48,7 @@ export function FacultyDirectoryView() {
 }
 
 export function AboutContactView() {
-  const { firebaseUser, profile, showToast, signInWithGoogle } = useAcademy();
+  const { firebaseUser, profile, showToast, signInWithGoogle, setActiveView } = useAcademy();
   const [category, setCategory] = useState<
     'Academic Support' | 'Content Correction' | 'Institutional Partnership' | 'Technical Issue'
   >('Academic Support');
@@ -104,11 +105,19 @@ export function AboutContactView() {
             Ayurveda (BAMS), Unani (BUMS), and Siddha (BSMS) to be activated cleanly in future phases
             without ever mixing question banks or curricula.
           </p>
-          <div className="pt-4 border-t border-line text-xs text-ink-secondary space-y-1">
+          <div className="pt-4 border-t border-line flex flex-wrap items-center justify-between gap-3 text-xs text-ink-secondary">
             <p className="inline-flex items-center gap-1.5 text-brand-ink font-semibold">
               <ShieldCheck className="w-4 h-4" />
-              Zero fabricated student numbers, testimonials, PYQs, or synthetic ranks.
+              Founded by Dr. Harshika Singh (BHMS | MD (Hom.) Scholar)
             </p>
+            <button
+              type="button"
+              onClick={() => setActiveView('founder')}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#144B30] dark:text-[#DFC27D] hover:underline underline-offset-4 cursor-pointer"
+            >
+              Meet the Founder
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
 
@@ -175,6 +184,11 @@ export function AboutContactView() {
             </form>
           )}
         </div>
+      </div>
+
+      {/* Connect With Dr. Harshika Singh */}
+      <div className="rounded-2xl bg-[#F7FAF4] dark:bg-[#101E17] border border-[#DCE7D7] dark:border-[#21382C] p-6 sm:p-7">
+        <ConnectWithFounderSection compact />
       </div>
     </div>
   );

@@ -15,7 +15,7 @@
     },
     "UserProfile": {
       "title": "User Account Profile",
-      "description": "Authenticated student, faculty, content manager, or super admin profile with PII strictly isolated to owner and super admin.",
+      "description": "Authenticated student, faculty, content manager, or super admin profile with personalised academic onboarding metadata and PII strictly isolated to owner and admins.",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -28,6 +28,16 @@
         "role": { "type": "string", "enum": ["student", "faculty", "content_manager", "super_admin"] },
         "studyStreak": { "type": "number" },
         "onboardingCompleted": { "type": "boolean" },
+        "course": { "type": "string", "enum": ["BHMS", "BAMS", "BUMS", "BSMS", "BNYS", "Other"] },
+        "academicStatus": { "type": "string", "enum": ["first_prof", "second_prof", "third_prof", "final_prof", "intern", "passout", "other"] },
+        "admissionYear": { "type": "string", "minLength": 0, "maxLength": 10 },
+        "expectedCompletionYear": { "type": "string", "minLength": 0, "maxLength": 10 },
+        "learningGoals": { "type": "array" },
+        "goalTrack": { "type": "string", "enum": ["curriculum_only", "aiapget_only", "both", "other"] },
+        "aiapgetTargetYear": { "type": "string", "minLength": 0, "maxLength": 10 },
+        "aiapgetPrepLevel": { "type": "string", "enum": ["", "beginner", "intermediate", "advanced"] },
+        "aiapgetPreferredMode": { "type": "string", "enum": ["", "subject_wise", "full_syllabus", "both"] },
+        "profileCompletionPct": { "type": "number" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -265,6 +275,57 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["senderUid", "senderName", "senderEmail", "category", "message", "createdAt"]
+    },
+    "AiapgetPaper": {
+      "title": "AIAPGET Homoeopathy Previous Year Paper",
+      "description": "Year-wise NTA AIAPGET Homoeopathy question paper metadata, verified source URL, local PDF path, answer key verification status, and publishing pipeline state.",
+      "type": "object",
+      "properties": {
+        "streamId": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "year": { "type": "number" },
+        "title": { "type": "string", "minLength": 4, "maxLength": 200 },
+        "examBody": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "sourceLabel": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "sourceUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "pdfUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "pdfFileName": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "totalQuestions": { "type": "number" },
+        "durationMins": { "type": "number" },
+        "paperStatus": { "type": "string", "enum": ["awaiting_pdf", "pdf_uploaded", "extracted_review", "published"] },
+        "answerKeyStatus": { "type": "string", "enum": ["unverified", "partial_verified", "official_verified", "faculty_verified"] },
+        "verificationNotes": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "approvalStatus": { "type": "string", "enum": ["draft", "faculty_review", "admin_approval", "published"] },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["streamId", "year", "title", "examBody", "sourceLabel", "sourceUrl", "pdfUrl", "pdfFileName", "totalQuestions", "durationMins", "paperStatus", "answerKeyStatus", "verificationNotes", "approvalStatus", "authorUid", "createdAt", "updatedAt"]
+    },
+    "UniversityPyqPaper": {
+      "title": "BHMS University Examination PYQ Paper",
+      "description": "Original unmodified BHMS university examination previous year question paper PDF organized by Course -> Professional Year -> University -> Examination Year -> Subject -> Question Paper, strictly separate from AIAPGET PYQs.",
+      "type": "object",
+      "properties": {
+        "streamId": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "course": { "type": "string", "enum": ["BHMS", "BAMS", "BUMS", "BSMS", "BNYS"] },
+        "profYear": { "type": "string", "enum": ["first_prof", "second_prof", "third_prof", "final_prof"] },
+        "universityName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "examYear": { "type": "number" },
+        "examType": { "type": "string", "enum": ["Regular", "Supplementary", "Annual", "Other"] },
+        "paperNumber": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "subjectCode": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "subjectName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 220 },
+        "pdfUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "pdfFileName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "fileSizeBytes": { "type": "number" },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "approvalStatus": { "type": "string", "enum": ["draft", "faculty_review", "admin_approval", "published"] },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["streamId", "course", "profYear", "universityName", "examYear", "examType", "paperNumber", "subjectCode", "subjectName", "title", "pdfUrl", "pdfFileName", "fileSizeBytes", "notes", "approvalStatus", "authorUid", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -315,6 +376,14 @@
     "/contactMessages/{messageId}": {
       "schema": { "$ref": "#/entities/ContactMessage" },
       "description": "Contact and academic support inquiries."
+    },
+    "/aiapgetPapers/{paperId}": {
+      "schema": { "$ref": "#/entities/AiapgetPaper" },
+      "description": "Year-wise AIAPGET Homoeopathy previous year papers (2019-2025 and future years) with PDF links and answer key verification states."
+    },
+    "/universityPyqPapers/{paperId}": {
+      "schema": { "$ref": "#/entities/UniversityPyqPaper" },
+      "description": "Uploaded original BHMS University Examination Previous Year Question Paper PDFs organized by Professional Year, University, Examination Year, and Subject."
     }
   }
 }

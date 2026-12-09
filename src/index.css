@@ -2,48 +2,50 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg-canvas: #FEFDFB;
+  --bg-canvas: #FAF8F2;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #F4F3F0;
-  --bg-elevated: #EAE8E3;
-  --border-subtle: #E2DED8;
-  --border-strong: #D1CDC7;
-  --text-primary: #000000;
-  --text-secondary: #55534E;
-  --text-muted: #79756D;
-  --brand: #1B1A18;
-  --brand-hover: #282C35;
-  --brand-soft: #F4F3F0;
-  --brand-ink: #1B1A18;
-  --accent-lime: #EEF773;
-  --accent-lime-deep: #CBD810;
-  --band-blue: #F0F8FF;
-  --band-coral: #FFF3ED;
-  --band-sand: #F4F3F0;
+  --bg-subtle: #F1F5EC;
+  --bg-elevated: #E6EFE0;
+  --border-subtle: #DCE6D5;
+  --border-strong: #C2D4BA;
+  --text-primary: #12231A;
+  --text-secondary: #3F5246;
+  --text-muted: #667A6D;
+  --brand: #15432B;
+  --brand-hover: #0F3421;
+  --brand-soft: #E9F2E5;
+  --brand-ink: #15432B;
+  --accent-lime: #EBF07A;
+  --accent-lime-deep: #D8E25A;
+  --band-blue: #EFF7F2;
+  --band-coral: #FBF5EC;
+  --band-sand: #F2F5ED;
 }
 
 .dark {
-  --bg-canvas: #12110F;
-  --bg-surface: #1A1916;
-  --bg-subtle: #24221E;
-  --bg-elevated: #2F2D28;
-  --border-subtle: #2E2B26;
-  --border-strong: #433F38;
-  --text-primary: #FEFDFB;
-  --text-secondary: #B9B4AA;
-  --text-muted: #8C877E;
-  --brand: #32353E;
-  --brand-hover: #424652;
-  --brand-soft: #262520;
-  --brand-ink: #EEF773;
-  --accent-lime: #EEF773;
-  --accent-lime-deep: #CBD810;
-  --band-blue: #141C24;
-  --band-coral: #241915;
-  --band-sand: #1E1D19;
+  --bg-canvas: #0C1511;
+  --bg-surface: #122019;
+  --bg-subtle: #182A21;
+  --bg-elevated: #20372B;
+  --border-subtle: #233B2F;
+  --border-strong: #325443;
+  --text-primary: #F2F7F3;
+  --text-secondary: #B8CCBF;
+  --text-muted: #849E8E;
+  --brand: #238659;
+  --brand-hover: #2C9B68;
+  --brand-soft: #173024;
+  --brand-ink: #8CE0B3;
+  --accent-lime: #EBF07A;
+  --accent-lime-deep: #D8E25A;
+  --band-blue: #12221B;
+  --band-coral: #1B241E;
+  --band-sand: #15241C;
 }
 
 @theme {
+  --font-serif: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-signature: "Allura", "Playfair Display", cursive;
   --font-display: "DM Sans", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-sans: "Plus Jakarta Sans", "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
@@ -88,6 +90,41 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* Subtle luxury editorial entry animations */
+@keyframes editorialFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes editorialImageReveal {
+  from {
+    opacity: 0;
+    transform: scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.editorial-fade-in {
+  animation: editorialFadeIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.editorial-fade-in-delay {
+  animation: editorialFadeIn 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+.editorial-image-reveal {
+  animation: editorialImageReveal 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both;
 }
 
 /* Claymation Infrastructure Display Type Scale (tight negative tracking) */
@@ -164,6 +201,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .editorial-fade-in,
+  .editorial-fade-in-delay,
+  .editorial-image-reveal {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
   .clay-mini-tile,
   .clay-btn-transition {
     transition: none;

@@ -1,15 +1,80 @@
 import 'dotenv/config';
 import express from 'express';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI } from '@google/genai';
-import { createServer as createViteServer } from 'vite';
+import { GoogleGenAI, Type } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === 'production';
+
+const PAPERS_ROOT = path.resolve(__dirname, 'public', 'papers');
+const AIAPGET_PAPERS_DIR = path.resolve(PAPERS_ROOT, 'aiapget');
+const UNIVERSITY_PAPERS_DIR = path.resolve(PAPERS_ROOT, 'university');
+fs.mkdirSync(AIAPGET_PAPERS_DIR, { recursive: true });
+fs.mkdirSync(UNIVERSITY_PAPERS_DIR, { recursive: true });
+
+const BOOTSTRAPPED_ADMIN_EMAIL = 'harshikasingh631999@gmail.com';
+const MAX_PDF_BYTES = 15 * 1024 * 1024; // 15 MB free local PDF limit
+
+const ALLOWED_PAPER_HOSTS = new Set([
+  'ndl.iitkgp.ac.in',
+  'www.ndl.iitkgp.ac.in',
+  'exams.nta.ac.in',
+  'aiapget.nta.nic.in',
+  'nta.ac.in',
+  'www.nta.ac.in',
+  'nch.org.in',
+  'www.nch.org.in',
+  'aaccc.gov.in',
+  'ayush.gov.in',
+  'www.ayush.gov.in',
+]);
+
+const VALID_SUBJECT_CODES = new Set([
+  'HomUG-AN',
+  'HomUG-PHY',
+  'HomUG-HP',
+  'HomUG-OM-I',
+  'HomUG-OM-II',
+  'HomUG-OM-III',
+  'HomUG-OM-IV',
+  'HomUG-HMM-I',
+  'HomUG-HMM-II',
+  'HomUG-HMM-III',
+  'HomUG-HMM-IV',
+  'HomUG-R-I',
+  'HomUG-R-II',
+  'HomUG-PAT',
+  'HomUG-FMT',
+  'HomUG-SUR',
+  'HomUG-OG',
+  'HomUG-CM-I',
+  'HomUG-PM-III',
+]);
+
+interface FirebaseAppletConfig {
+  projectId: string;
+  apiKey: string;
+  firestoreDatabaseId?: string;
+}
+
+function loadFirebaseAppletConfig(): FirebaseAppletConfig | null {
+  try {
+    const configPath = path.resolve(__dirname, 'firebase-applet-config.json');
+    if (!fs.existsSync(configPath)) return null;
+    const parsed = JSON.parse(fs.readFileSync(configPath, 'utf-8')) as FirebaseAppletConfig;
+    if (!parsed.projectId || !parsed.apiKey) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+const firebaseConfig = loadFirebaseAppletConfig();
 
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -26,6 +91,77 @@ function getGeminiClient(): GoogleGenAI | null {
   });
 }
 
+interface VerifiedActor {
+  uid: string;
+  email: string;
+  role: string;
+}
+
+async function verifyFacultyOrAdminRequest(req: express.Request): Promise<{ actor?: VerifiedActor; status?: number; error?: string }> {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return { status: 401, error: 'Authentication required. Please sign in with an Admin or Faculty account.' };
+  }
+  const idToken = authHeader.slice(7).trim();
+  if (!idToken || idToken.length > 5000) {
+    return { status: 401, error: 'Invalid authentication token.' };
+  }
+  if (!firebaseConfig) {
+    return { status: 503, error: 'Firebase configuration is unavailable on the server.' };
+  }
+
+  try {
+    const lookupRes = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebaseConfig.apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+        signal: AbortSignal.timeout(8000),
+      }
+    );
+
+    if (!lookupRes.ok) {
+      return { status: 401, error: 'Session expired or invalid token. Please sign in again.' };
+    }
+
+    const lookupData = (await lookupRes.json()) as {
+      users?: Array<{ localId?: string; email?: string; emailVerified?: boolean }>;
+    };
+    const fbUser = lookupData.users?.[0];
+    if (!fbUser?.localId || !fbUser?.email || !fbUser.emailVerified) {
+      return { status: 403, error: 'Verified email account required for paper management.' };
+    }
+
+    if (fbUser.email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL) {
+      return { actor: { uid: fbUser.localId, email: fbUser.email, role: 'super_admin' } };
+    }
+
+    const dbId = firebaseConfig.firestoreDatabaseId || '(default)';
+    const docUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(firebaseConfig.projectId)}/databases/${encodeURIComponent(dbId)}/documents/users/${encodeURIComponent(fbUser.localId)}`;
+    const userDocRes = await fetch(docUrl, {
+      headers: { Authorization: `Bearer ${idToken}` },
+      signal: AbortSignal.timeout(8000),
+    });
+
+    if (!userDocRes.ok) {
+      return { status: 403, error: 'Unable to verify Admin/Faculty permissions for this account.' };
+    }
+
+    const userDoc = (await userDocRes.json()) as {
+      fields?: { role?: { stringValue?: string } };
+    };
+    const role = userDoc.fields?.role?.stringValue || 'student';
+    if (!['super_admin', 'content_manager', 'faculty'].includes(role)) {
+      return { status: 403, error: 'Admin or Faculty role required to upload or extract exam papers.' };
+    }
+
+    return { actor: { uid: fbUser.localId, email: fbUser.email, role } };
+  } catch {
+    return { status: 502, error: 'Could not verify account credentials with Firebase Authentication.' };
+  }
+}
+
 interface ContextNotePayload {
   title: string;
   subjectName: string;
@@ -36,12 +172,502 @@ interface ContextNotePayload {
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '24mb' }));
+
+  // Serve stored original PDFs cleanly in both dev and production (free local storage)
+  app.use(
+    '/papers',
+    express.static(PAPERS_ROOT, {
+      fallthrough: true,
+      setHeaders: (res, filePath) => {
+        if (filePath.toLowerCase().endsWith('.pdf')) {
+          res.setHeader('Content-Type', 'application/pdf');
+          res.setHeader('X-Content-Type-Options', 'nosniff');
+        }
+      },
+    })
+  );
 
   app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok', service: 'ayush-academy' });
+    res.json({ status: 'ok', service: 'ayush-universe' });
   });
 
+  // ---------------------------------------------------------------------------
+  // 1. Free Local PDF Storage Upload for AIAPGET Papers (Admin/Faculty Only)
+  // ---------------------------------------------------------------------------
+  app.post('/api/papers/upload', async (req, res) => {
+    const authCheck = await verifyFacultyOrAdminRequest(req);
+    if (!authCheck.actor) {
+      return res.status(authCheck.status || 401).json({ error: authCheck.error });
+    }
+
+    try {
+      const { year, pdfBase64 } = req.body as { year?: number; pdfBase64?: string };
+      const parsedYear = Number(year);
+      if (!Number.isInteger(parsedYear) || parsedYear < 2015 || parsedYear > 2035) {
+        return res.status(400).json({ error: 'Paper year must be a valid integer between 2015 and 2035.' });
+      }
+      if (!pdfBase64 || typeof pdfBase64 !== 'string') {
+        return res.status(400).json({ error: 'PDF file payload is required.' });
+      }
+
+      const cleanedBase64 = pdfBase64.replace(/^data:application\/pdf;base64,/i, '').trim();
+      const buffer = Buffer.from(cleanedBase64, 'base64');
+
+      if (buffer.length < 100 || buffer.length > MAX_PDF_BYTES) {
+        return res.status(400).json({
+          error: 'PDF size must be between 100 bytes and 15 MB.',
+        });
+      }
+
+      // Verify real PDF magic header (%PDF-)
+      const header = buffer.subarray(0, 5).toString('ascii');
+      if (header !== '%PDF-') {
+        return res.status(400).json({
+          error: 'Uploaded file is not a valid PDF document (missing %PDF- signature).',
+        });
+      }
+
+      const safeFileName = `aiapget-${parsedYear}-homoeopathy.pdf`;
+      const targetPath = path.resolve(AIAPGET_PAPERS_DIR, safeFileName);
+      if (!targetPath.startsWith(AIAPGET_PAPERS_DIR + path.sep)) {
+        return res.status(400).json({ error: 'Invalid target file path.' });
+      }
+
+      fs.mkdirSync(AIAPGET_PAPERS_DIR, { recursive: true });
+      fs.writeFileSync(targetPath, buffer);
+
+      return res.json({
+        pdfUrl: `/papers/aiapget/${safeFileName}`,
+        fileName: safeFileName,
+        sizeBytes: buffer.length,
+        uploadedBy: authCheck.actor.email,
+      });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to store PDF on server.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // 1B. Free Local PDF Storage Upload & Delete for BHMS University Exam PYQs
+  //     Completely separate from AIAPGET PYQs; preserves exact original PDFs.
+  // ---------------------------------------------------------------------------
+  const slugifyPathPart = (raw: string, fallback: string, maxLen = 48): string => {
+    const cleaned = String(raw || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, maxLen);
+    return cleaned || fallback;
+  };
+
+  app.post('/api/university-pyqs/upload', async (req, res) => {
+    const authCheck = await verifyFacultyOrAdminRequest(req);
+    if (!authCheck.actor) {
+      return res.status(authCheck.status || 401).json({ error: authCheck.error });
+    }
+
+    try {
+      const { profYear, universityName, examYear, subjectCode, originalFileName, pdfBase64 } = req.body as {
+        profYear?: string;
+        universityName?: string;
+        examYear?: number;
+        subjectCode?: string;
+        originalFileName?: string;
+        pdfBase64?: string;
+      };
+
+      const validProfYears = new Set(['first_prof', 'second_prof', 'third_prof', 'final_prof']);
+      if (!profYear || !validProfYears.has(profYear)) {
+        return res.status(400).json({ error: 'Valid BHMS Professional Year is required.' });
+      }
+
+      const parsedYear = Number(examYear);
+      if (!Number.isInteger(parsedYear) || parsedYear < 1990 || parsedYear > 2035) {
+        return res.status(400).json({ error: 'Examination year must be a valid integer between 1990 and 2035.' });
+      }
+
+      if (!universityName || typeof universityName !== 'string' || universityName.trim().length < 2) {
+        return res.status(400).json({ error: 'University name is required.' });
+      }
+
+      if (!pdfBase64 || typeof pdfBase64 !== 'string') {
+        return res.status(400).json({ error: 'PDF file payload is required.' });
+      }
+
+      const cleanedBase64 = pdfBase64.replace(/^data:application\/pdf;base64,/i, '').trim();
+      const buffer = Buffer.from(cleanedBase64, 'base64');
+
+      if (buffer.length < 100 || buffer.length > MAX_PDF_BYTES) {
+        return res.status(400).json({
+          error: 'PDF size must be between 100 bytes and 15 MB.',
+        });
+      }
+
+      // Strictly verify genuine PDF binary header without modifying content
+      const header = buffer.subarray(0, 5).toString('ascii');
+      if (header !== '%PDF-') {
+        return res.status(400).json({
+          error: 'Uploaded file is not a valid PDF document (missing %PDF- signature).',
+        });
+      }
+
+      const uniSlug = slugifyPathPart(universityName, 'university', 42);
+      const subjSlug = slugifyPathPart(subjectCode || 'subject', 'subject', 30);
+      const baseName = slugifyPathPart(
+        (originalFileName || 'question-paper').replace(/\.pdf$/i, ''),
+        `${subjSlug}-${parsedYear}`,
+        48
+      );
+      const uniqueSuffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const safeFileName = `${baseName}-${uniqueSuffix}.pdf`;
+
+      const targetDir = path.resolve(UNIVERSITY_PAPERS_DIR, profYear, uniSlug, String(parsedYear));
+      const targetPath = path.resolve(targetDir, safeFileName);
+      if (!targetPath.startsWith(UNIVERSITY_PAPERS_DIR + path.sep)) {
+        return res.status(400).json({ error: 'Invalid target storage path.' });
+      }
+
+      fs.mkdirSync(targetDir, { recursive: true });
+      fs.writeFileSync(targetPath, buffer);
+
+      const safeDownloadName =
+        typeof originalFileName === 'string' && originalFileName.trim().length > 0
+          ? path.basename(originalFileName.trim()).slice(0, 180)
+          : safeFileName;
+
+      return res.json({
+        pdfUrl: `/papers/university/${profYear}/${uniSlug}/${parsedYear}/${safeFileName}`,
+        fileName: safeDownloadName.toLowerCase().endsWith('.pdf') ? safeDownloadName : `${safeDownloadName}.pdf`,
+        storedFileName: safeFileName,
+        sizeBytes: buffer.length,
+        uploadedBy: authCheck.actor.email,
+      });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to store university question paper PDF.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  app.delete('/api/university-pyqs/file', async (req, res) => {
+    const authCheck = await verifyFacultyOrAdminRequest(req);
+    if (!authCheck.actor) {
+      return res.status(authCheck.status || 401).json({ error: authCheck.error });
+    }
+    if (!['super_admin', 'content_manager'].includes(authCheck.actor.role)) {
+      return res.status(403).json({ error: 'Administrator role required to delete stored PDF files.' });
+    }
+
+    try {
+      const { pdfUrl } = req.body as { pdfUrl?: string };
+      if (!pdfUrl || typeof pdfUrl !== 'string' || !pdfUrl.startsWith('/papers/university/')) {
+        return res.json({ deleted: false, reason: 'Not a local university PDF path.' });
+      }
+
+      const relPath = pdfUrl.slice('/papers/university/'.length);
+      const resolvedPath = path.resolve(UNIVERSITY_PAPERS_DIR, relPath);
+      if (!resolvedPath.startsWith(UNIVERSITY_PAPERS_DIR + path.sep)) {
+        return res.status(400).json({ error: 'Invalid PDF file path.' });
+      }
+
+      if (fs.existsSync(resolvedPath) && fs.statSync(resolvedPath).isFile()) {
+        fs.unlinkSync(resolvedPath);
+        return res.json({ deleted: true });
+      }
+      return res.json({ deleted: false, reason: 'File already removed.' });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to remove PDF file.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // 2. Verify Official Paper Source Link (Allowlisted Academic/Gov Domains Only)
+  // ---------------------------------------------------------------------------
+  app.post('/api/papers/verify-url', async (req, res) => {
+    const authCheck = await verifyFacultyOrAdminRequest(req);
+    if (!authCheck.actor) {
+      return res.status(authCheck.status || 401).json({ error: authCheck.error });
+    }
+
+    try {
+      const { url } = req.body as { url?: string };
+      if (!url || typeof url !== 'string' || url.length > 500) {
+        return res.status(400).json({ error: 'Please provide a valid HTTPS paper URL (up to 500 characters).' });
+      }
+
+      let parsed: URL;
+      try {
+        parsed = new URL(url.trim());
+      } catch {
+        return res.status(400).json({ error: 'Malformed URL.' });
+      }
+
+      if (parsed.protocol !== 'https:') {
+        return res.status(400).json({ error: 'Only HTTPS official portal links are allowed.' });
+      }
+
+      const hostname = parsed.hostname.toLowerCase();
+      if (!ALLOWED_PAPER_HOSTS.has(hostname)) {
+        return res.status(400).json({
+          error: `Domain "${hostname}" is not on the allowlist of official NTA/NDLI/NCH/AYUSH portals (${Array.from(ALLOWED_PAPER_HOSTS).join(', ')}).`,
+        });
+      }
+
+      const fetchRes = await fetch(parsed.toString(), {
+        method: 'GET',
+        redirect: 'manual',
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; AYUSH-Universe-Verifier/1.0)',
+          Accept: 'application/pdf,text/html;q=0.9,*/*;q=0.8',
+        },
+        signal: AbortSignal.timeout(8000),
+      });
+
+      const contentType = (fetchRes.headers.get('content-type') || '').toLowerCase();
+      const status = fetchRes.status;
+
+      if (status === 200 && contentType.includes('application/pdf')) {
+        return res.json({
+          status: 'accessible_pdf',
+          httpStatus: status,
+          contentType,
+          message: 'Verified: Direct open PDF accessible at this link.',
+        });
+      }
+
+      const snippet = (await fetchRes.text()).slice(0, 4000).toLowerCase();
+      const hasCaptchaOrLogin =
+        status === 401 ||
+        status === 403 ||
+        snippet.includes('captcha') ||
+        snippet.includes('login') ||
+        snippet.includes('sign in');
+
+      if (hasCaptchaOrLogin) {
+        return res.json({
+          status: 'auth_or_captcha_gated',
+          httpStatus: status,
+          contentType,
+          message: `Portal returned HTTP ${status} with login/CAPTCHA verification. Download the PDF manually in your browser and upload it below.`,
+        });
+      }
+
+      return res.json({
+        status: status >= 200 && status < 400 ? 'html_portal_page' : 'unreachable',
+        httpStatus: status,
+        contentType,
+        message: `Link returned HTTP ${status} (${contentType || 'unknown type'}). Not a direct PDF file—open it in browser to download the PDF, then upload it here.`,
+      });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unable to reach official link.';
+      return res.json({
+        status: 'unreachable',
+        httpStatus: 0,
+        contentType: '',
+        message: `Verification could not complete: ${message}`,
+      });
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // 3. Extract Verbatim MCQs & 4 Options from Uploaded AIAPGET PDF (Admin/Faculty)
+  // ---------------------------------------------------------------------------
+  app.post('/api/ai/extract-pyq-pdf', async (req, res) => {
+    const authCheck = await verifyFacultyOrAdminRequest(req);
+    if (!authCheck.actor) {
+      return res.status(authCheck.status || 401).json({ error: authCheck.error });
+    }
+
+    try {
+      const { year, pdfUrl, pdfBase64, rawText, startQuestion, endQuestion } = req.body as {
+        year?: number;
+        pdfUrl?: string;
+        pdfBase64?: string;
+        rawText?: string;
+        startQuestion?: number;
+        endQuestion?: number;
+      };
+
+      const parsedYear = Number(year);
+      if (!Number.isInteger(parsedYear) || parsedYear < 2015 || parsedYear > 2035) {
+        return res.status(400).json({ error: 'Valid paper year (2015–2035) is required.' });
+      }
+
+      const ai = getGeminiClient();
+      if (!ai) {
+        return res.status(503).json({
+          error: 'GEMINI_API_KEY is not configured on the server. Add it in Settings > Secrets to enable PDF question extraction.',
+        });
+      }
+
+      let pdfDataBase64: string | null = null;
+
+      if (pdfUrl && typeof pdfUrl === 'string' && pdfUrl.startsWith('/papers/aiapget/')) {
+        const fileName = path.basename(pdfUrl);
+        if (!/^aiapget-\d{4}-homoeopathy\.pdf$/.test(fileName)) {
+          return res.status(400).json({ error: 'Invalid stored PDF filename.' });
+        }
+        const resolvedPath = path.resolve(AIAPGET_PAPERS_DIR, fileName);
+        if (!resolvedPath.startsWith(AIAPGET_PAPERS_DIR + path.sep) || !fs.existsSync(resolvedPath)) {
+          return res.status(404).json({ error: 'Uploaded PDF file was not found on server storage.' });
+        }
+        pdfDataBase64 = fs.readFileSync(resolvedPath).toString('base64');
+      } else if (pdfBase64 && typeof pdfBase64 === 'string') {
+        const cleaned = pdfBase64.replace(/^data:application\/pdf;base64,/i, '').trim();
+        const buf = Buffer.from(cleaned, 'base64');
+        if (buf.length < 100 || buf.length > MAX_PDF_BYTES || buf.subarray(0, 5).toString('ascii') !== '%PDF-') {
+          return res.status(400).json({ error: 'Invalid PDF data provided.' });
+        }
+        pdfDataBase64 = cleaned;
+      }
+
+      const safeRawText = typeof rawText === 'string' ? rawText.trim().slice(0, 140000) : '';
+      if (!pdfDataBase64 && safeRawText.length < 30) {
+        return res.status(400).json({
+          error: 'Provide an uploaded PDF or paste at least 30 characters of official question paper text.',
+        });
+      }
+
+      const qStart = Math.max(1, Math.min(200, Number(startQuestion) || 1));
+      const qEnd = Math.max(qStart, Math.min(200, Number(endQuestion) || qStart + 29));
+
+      const extractionInstruction = `You are a strict verbatim academic document extractor for NTA AIAPGET Homoeopathy previous year question papers.
+
+NON-NEGOTIABLE INTEGRITY RULES:
+1. Extract ONLY real questions visibly present in the supplied PDF/text between question numbers ${qStart} and ${qEnd}.
+2. NEVER invent, paraphrase, fabricate, or complete missing questions or missing options. If fewer questions exist in the document, return only those actually present.
+3. Every extracted question MUST include all four options [Option A, Option B, Option C, Option D] exactly as printed.
+4. CRITICAL ANSWER KEY RULE: Do NOT guess or solve the answer! Set "answerKeyPrinted": true and "detectedAnswerIndex": 0..3 ONLY IF an official answer key / marked correct answer is explicitly printed in the uploaded document itself. Otherwise ALWAYS set "answerKeyPrinted": false and "detectedAnswerIndex": -1.
+5. Classify each question into the closest BHMS/AIAPGET subjectCode from this exact list:
+   HomUG-HMM-I, HomUG-HMM-II, HomUG-HMM-III, HomUG-HMM-IV, HomUG-OM-I, HomUG-OM-II, HomUG-OM-III, HomUG-OM-IV, HomUG-R-II, HomUG-PM-III, HomUG-HP, HomUG-CM-I, HomUG-SUR, HomUG-OG, HomUG-PAT, HomUG-AN, HomUG-PHY, HomUG-FMT.
+6. Keep prompt and options clean (strip leading "1.", "(A)", "(1)" prefixes from options).`;
+
+      const contents = pdfDataBase64
+        ? [
+            {
+              inlineData: {
+                mimeType: 'application/pdf',
+                data: pdfDataBase64,
+              },
+            },
+            {
+              text: `Extract AIAPGET ${parsedYear} Homoeopathy MCQs from Question ${qStart} to Question ${qEnd} strictly verbatim from this PDF. Do not invent any question or guess any unprinted answer key.`,
+            },
+          ]
+        : `Extract AIAPGET ${parsedYear} Homoeopathy MCQs from Question ${qStart} to Question ${qEnd} strictly verbatim from the following paper text:\n\n${safeRawText}`;
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents,
+        config: {
+          systemInstruction: extractionInstruction,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              documentLooksLikeHomoeopathyPaper: { type: Type.BOOLEAN },
+              detectedExamTitle: { type: Type.STRING },
+              verificationWarning: { type: Type.STRING },
+              questions: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    questionNumber: { type: Type.INTEGER },
+                    prompt: { type: Type.STRING },
+                    options: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                    },
+                    subjectCode: { type: Type.STRING },
+                    topic: { type: Type.STRING },
+                    answerKeyPrinted: { type: Type.BOOLEAN },
+                    detectedAnswerIndex: { type: Type.INTEGER },
+                    keyEvidence: { type: Type.STRING },
+                  },
+                  required: [
+                    'questionNumber',
+                    'prompt',
+                    'options',
+                    'subjectCode',
+                    'topic',
+                    'answerKeyPrinted',
+                    'detectedAnswerIndex',
+                  ],
+                },
+              },
+            },
+            required: ['documentLooksLikeHomoeopathyPaper', 'detectedExamTitle', 'questions'],
+          },
+        },
+      });
+
+      const rawJson = response.text?.trim();
+      if (!rawJson) {
+        return res.status(502).json({ error: 'Extractor returned an empty response. Try extracting a smaller range (e.g. 25 questions at a time).' });
+      }
+
+      const parsed = JSON.parse(rawJson) as {
+        documentLooksLikeHomoeopathyPaper?: boolean;
+        detectedExamTitle?: string;
+        verificationWarning?: string;
+        questions?: Array<{
+          questionNumber?: number;
+          prompt?: string;
+          options?: string[];
+          subjectCode?: string;
+          topic?: string;
+          answerKeyPrinted?: boolean;
+          detectedAnswerIndex?: number;
+          keyEvidence?: string;
+        }>;
+      };
+
+      const sanitizedQuestions = (Array.isArray(parsed.questions) ? parsed.questions : [])
+        .filter((q) => typeof q.prompt === 'string' && q.prompt.trim().length >= 5 && Array.isArray(q.options) && q.options.length === 4)
+        .slice(0, 60)
+        .map((q, idx) => {
+          const subjectCode = VALID_SUBJECT_CODES.has(String(q.subjectCode || ''))
+            ? String(q.subjectCode)
+            : 'HomUG-HMM-I';
+          const answerPrinted = Boolean(q.answerKeyPrinted);
+          const rawIdx = Number(q.detectedAnswerIndex);
+          const safeAnswerIdx = answerPrinted && Number.isInteger(rawIdx) && rawIdx >= 0 && rawIdx <= 3 ? rawIdx : -1;
+          return {
+            questionNumber: Number(q.questionNumber) || qStart + idx,
+            prompt: String(q.prompt || '').trim().slice(0, 1950),
+            options: (q.options || []).slice(0, 4).map((o) => String(o || '').trim().slice(0, 480)),
+            subjectCode,
+            topic: String(q.topic || `AIAPGET ${parsedYear} Q${Number(q.questionNumber) || qStart + idx}`).trim().slice(0, 180),
+            answerKeyPrinted: answerPrinted && safeAnswerIdx >= 0,
+            detectedAnswerIndex: safeAnswerIdx,
+            keyEvidence: String(q.keyEvidence || '').trim().slice(0, 280),
+          };
+        });
+
+      return res.json({
+        documentLooksLikeHomoeopathyPaper: Boolean(parsed.documentLooksLikeHomoeopathyPaper),
+        detectedExamTitle: String(parsed.detectedExamTitle || `AIAPGET ${parsedYear} Homoeopathy`).slice(0, 160),
+        verificationWarning: String(parsed.verificationWarning || '').slice(0, 400),
+        questions: sanitizedQuestions,
+      });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unexpected server error while extracting questions from PDF.';
+      const status =
+        message.includes('API_KEY_INVALID') || message.includes('PERMISSION_DENIED')
+          ? 403
+          : message.includes('RESOURCE_EXHAUSTED')
+            ? 429
+            : 500;
+      return res.status(status).json({ error: message });
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // 4. Grounded Academic AI Study Assistant
+  // ---------------------------------------------------------------------------
   app.post('/api/ai/study-assistant', async (req, res) => {
     try {
       const { question, subjectName, profYear, contextNotes } = req.body as {
@@ -146,7 +772,179 @@ ${question.trim()}`;
     }
   });
 
+  // Floating AYUSH UNIVERSE Assistant endpoint (Website guide & student support)
+  app.post('/api/ai/site-assistant', async (req, res) => {
+    try {
+      interface SiteChatTurn {
+        role?: string;
+        text?: string;
+      }
+
+      const {
+        message,
+        history,
+        activeView,
+        isLoggedIn,
+      } = req.body as {
+        message?: string;
+        history?: SiteChatTurn[];
+        activeView?: string;
+        isLoggedIn?: boolean;
+      };
+
+      if (!message || typeof message !== 'string' || message.trim().length < 1) {
+        return res.status(400).json({ error: 'Please enter a message to ask the assistant.' });
+      }
+      if (message.length > 1000) {
+        return res.status(400).json({ error: 'Message exceeds the 1000-character limit.' });
+      }
+
+      const ai = getGeminiClient();
+      if (!ai) {
+        return res.status(503).json({
+          error:
+            'The AI assistant is temporarily unavailable because GEMINI_API_KEY is not configured. Please use Contact Us for direct help.',
+        });
+      }
+
+      const VALID_SUGGESTED_VIEWS = new Set([
+        '',
+        'home',
+        'dashboard',
+        'cbdc',
+        'notes',
+        'mcq',
+        'university-pyqs',
+        'aiapget-pyq',
+        'tests',
+        'aiapget',
+        'clinical-cases',
+        'practical-viva',
+        'revision',
+        'ai-assistant',
+        'founder',
+        'about',
+        'contact',
+      ]);
+
+      const safeHistory = Array.isArray(history)
+        ? history
+            .slice(-8)
+            .filter((turn) => turn && typeof turn.text === 'string' && turn.text.trim().length > 0)
+            .map((turn) => ({
+              role: turn.role === 'assistant' ? 'Assistant' : 'User',
+              text: turn.text!.trim().slice(0, 500),
+            }))
+        : [];
+
+      const conversationTranscript =
+        safeHistory.length > 0
+          ? safeHistory.map((t) => `${t.role}: ${t.text}`).join('\n')
+          : 'No prior messages.';
+
+      const systemInstruction = `You are "AYUSH UNIVERSE Assistant", the helpful, polite floating guide for the AYUSH UNIVERSE educational website founded by Dr. Harshika Singh (BHMS | MD (Hom.) Scholar).
+
+GROUNDED WEBSITE FACTS (use ONLY these verified platform details):
+- Courses & Curriculum (view: "cbdc"): BHMS is currently active with the complete NCH Competency Based Dynamic Curriculum (CBDC) covering 1st, 2nd, 3rd, and 4th Professional Years. BAMS, BUMS, BSMS, and BNYS are scheduled for upcoming expansion.
+- Previous Year Question Papers (two strictly separate sections):
+  1. University Examination PYQs (view: "university-pyqs"): Year-wise BHMS professional university question papers and model answers.
+  2. AIAPGET PYQs (view: "aiapget-pyq"): Year-wise AIAPGET Homoeopathy previous year papers (2019–2025) supporting both Practice Mode and Full-Length NTA-style Computer Based Test (CBT) Exam Mode (+4 / -1 marking, 120 minutes).
+- Mock Tests (view: "tests"): Timed NTA-style mock test series with question palette, review marking, instant scorecard, accuracy tracking, and review solutions.
+- Notes & Study Materials (view: "notes"): Structured subject-wise digital notes and concise exam-oriented revision sheets.
+- Competitive Exam Preparation (view: "aiapget"): Dedicated AIAPGET Homoeopathy preparation hub with exam strategy, high-yield practice, and CBT tests.
+- Other Academic Tools: MCQ Practice Bank ("mcq"), Clinical Cases & Repertory ("clinical-cases"), Practical / OSPE / Viva ("practical-viva"), Revision Centre ("revision"), and in-depth Academic Study Assistant ("ai-assistant").
+- Founder (view: "founder"): Dr. Harshika Singh, BHMS | MD (Hom.) Scholar, Founder & Creator of AYUSH UNIVERSE (website: drharshika.in).
+- Login & Dashboard (view: "dashboard"): Students can sign in using Google via the "Login / Sign Up" button in the top navigation bar to save mock test scores, bookmarks, and study progress.
+- Contact & Support (view: "contact"): Users can reach out directly via the Contact Us page or Dr. Harshika Singh's official WhatsApp/social links.
+
+STRICT HONESTY & SAFETY RULES:
+1. Keep replies warm, clear, and concise (2 to 4 short sentences or a compact bullet list).
+2. NEVER invent exam dates, admission cutoffs, official NCH notices, clinical prescriptions, or unverified facts.
+3. NEVER provide patient diagnosis or medical treatment advice; clarify that AYUSH UNIVERSE is strictly an educational platform.
+4. If you do not know the answer, or if the user asks for account/technical support, partnerships, or information not listed above, honestly say you do not have that exact detail and guide them to the Contact Us page (set suggestedView to "contact" and suggestedLabel to "Contact Us").
+5. Only set suggestedView to one of: "", "home", "dashboard", "cbdc", "notes", "mcq", "university-pyqs", "aiapget-pyq", "tests", "aiapget", "clinical-cases", "practical-viva", "revision", "ai-assistant", "founder", "about", "contact".`;
+
+      const userPrompt = `Current Page View: ${String(activeView || 'home').slice(0, 40)}
+User Signed In: ${isLoggedIn ? 'Yes' : 'No'}
+
+Recent Conversation:
+${conversationTranscript}
+
+Latest User Message:
+${message.trim()}`;
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: userPrompt,
+        config: {
+          systemInstruction,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              reply: {
+                type: Type.STRING,
+                description: 'Helpful, honest, concise reply from AYUSH UNIVERSE Assistant.',
+              },
+              suggestedView: {
+                type: Type.STRING,
+                description:
+                  'Optional single page view key to help the user navigate directly, or empty string if none applies.',
+              },
+              suggestedLabel: {
+                type: Type.STRING,
+                description:
+                  'Short 2-4 word button label for suggestedView (e.g., "Explore Curriculum", "Open AIAPGET PYQs", "Contact Us").',
+              },
+            },
+            required: ['reply'],
+          },
+        },
+      });
+
+      const rawText = response.text?.trim();
+      if (!rawText) {
+        return res.status(502).json({ error: 'The assistant returned an empty response. Please try again.' });
+      }
+
+      let parsed: { reply?: string; suggestedView?: string; suggestedLabel?: string };
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        parsed = { reply: rawText };
+      }
+
+      const reply = typeof parsed.reply === 'string' && parsed.reply.trim()
+        ? parsed.reply.trim()
+        : 'I could not formulate a response right now. Please try rephrasing or visit Contact Us.';
+
+      const rawView = typeof parsed.suggestedView === 'string' ? parsed.suggestedView.trim() : '';
+      const suggestedView = VALID_SUGGESTED_VIEWS.has(rawView) ? rawView : '';
+      const suggestedLabel =
+        suggestedView && typeof parsed.suggestedLabel === 'string' && parsed.suggestedLabel.trim()
+          ? parsed.suggestedLabel.trim().slice(0, 40)
+          : '';
+
+      return res.json({
+        reply,
+        suggestedView,
+        suggestedLabel,
+      });
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Unexpected server error while contacting AYUSH UNIVERSE Assistant.';
+      const status =
+        message.includes('API_KEY_INVALID') || message.includes('PERMISSION_DENIED')
+          ? 403
+          : message.includes('RESOURCE_EXHAUSTED')
+            ? 429
+            : 500;
+      return res.status(status).json({ error: message });
+    }
+  });
+
   if (!isProd) {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',

@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import {
+  BarChart3,
   CheckCircle2,
   Database,
+  FileCheck2,
+  FileText,
   FileUp,
   History,
   Layers,
@@ -10,6 +13,9 @@ import {
   Users,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
+import { AdminAiapgetPapersPanel } from './AdminAiapgetPapersPanel';
+import { AdminUniversityPyqPanel } from './AdminUniversityPyqPanel';
+import { AdminStudentAnalyticsPanel } from './AdminStudentAnalyticsPanel';
 import {
   createCurriculumNodeDocument,
   createNoteDocument,
@@ -40,7 +46,9 @@ import {
 // ---------------------------------------------------------------------------
 export function FacultyStudioView() {
   const { firebaseUser, profile, isAdmin, isFacultyOrAdmin, refreshCatalog, showToast } = useAcademy();
-  const [tab, setTab] = useState<'note' | 'question' | 'csv' | 'cbdc'>('note');
+  const [tab, setTab] = useState<
+    'note' | 'question' | 'csv' | 'cbdc' | 'aiapget-papers' | 'university-pyqs'
+  >('note');
   const [saving, setSaving] = useState(false);
 
   // Note form
@@ -317,6 +325,8 @@ export function FacultyStudioView() {
             [
               { id: 'note', label: 'Add Digital Note' },
               { id: 'question', label: 'Add MCQ / PYQ' },
+              { id: 'university-pyqs', label: 'University Exam PYQs' },
+              { id: 'aiapget-papers', label: 'AIAPGET PYQ Papers' },
               { id: 'csv', label: 'Bulk CSV Import' },
               { id: 'cbdc', label: 'Add CBDC Node' },
             ] as const
@@ -710,6 +720,10 @@ export function FacultyStudioView() {
           </button>
         </form>
       )}
+
+      {tab === 'university-pyqs' && <AdminUniversityPyqPanel />}
+
+      {tab === 'aiapget-papers' && <AdminAiapgetPapersPanel />}
     </div>
   );
 }
@@ -731,7 +745,15 @@ export function AdminConsoleView() {
     showToast,
   } = useAcademy();
 
-  const [tab, setTab] = useState<'approvals' | 'users' | 'streams' | 'audit'>('approvals');
+  const [tab, setTab] = useState<
+    | 'student-analytics'
+    | 'university-pyqs'
+    | 'aiapget-papers'
+    | 'approvals'
+    | 'users'
+    | 'streams'
+    | 'audit'
+  >('student-analytics');
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [syncing, setSyncing] = useState(false);
@@ -819,6 +841,42 @@ export function AdminConsoleView() {
       <div className="flex flex-wrap gap-1 p-1 bg-subtle border border-line rounded-xl w-fit">
         <button
           type="button"
+          onClick={() => setTab('student-analytics')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+            tab === 'student-analytics'
+              ? 'bg-surface text-brand-ink shadow-xs'
+              : 'text-ink-secondary hover:text-ink'
+          }`}
+        >
+          <BarChart3 className="w-3.5 h-3.5" />
+          Student Analytics
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('university-pyqs')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+            tab === 'university-pyqs'
+              ? 'bg-surface text-brand-ink shadow-xs'
+              : 'text-ink-secondary hover:text-ink'
+          }`}
+        >
+          <FileCheck2 className="w-3.5 h-3.5" />
+          University Exam PYQs
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('aiapget-papers')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+            tab === 'aiapget-papers'
+              ? 'bg-surface text-brand-ink shadow-xs'
+              : 'text-ink-secondary hover:text-ink'
+          }`}
+        >
+          <FileText className="w-3.5 h-3.5" />
+          AIAPGET Papers (2019–25)
+        </button>
+        <button
+          type="button"
           onClick={() => setTab('approvals')}
           className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
             tab === 'approvals'
@@ -870,6 +928,12 @@ export function AdminConsoleView() {
           Audit Trail
         </button>
       </div>
+
+      {tab === 'student-analytics' && <AdminStudentAnalyticsPanel />}
+
+      {tab === 'university-pyqs' && <AdminUniversityPyqPanel />}
+
+      {tab === 'aiapget-papers' && <AdminAiapgetPapersPanel />}
 
       {tab === 'approvals' && (
         <div className="space-y-4">

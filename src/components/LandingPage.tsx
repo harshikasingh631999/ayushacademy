@@ -1,178 +1,453 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Award,
-  BookMarked,
+  BarChart3,
   BookOpen,
+  BookText,
   CheckCircle2,
   ChevronDown,
   ClipboardCheck,
-  Compass,
   FileCheck2,
+  FileQuestion,
+  FileSpreadsheet,
   FileText,
-  FlaskConical,
+  Globe,
   GraduationCap,
   Layers,
-  Library,
-  Microscope,
-  Sparkles,
+  Menu,
+  MessageSquareText,
+  MonitorPlay,
+  Search,
   Stethoscope,
+  Target,
+  TrendingUp,
+  Trophy,
+  User,
+  Users,
+  X,
 } from 'lucide-react';
+import heroEditorialStudy from '../assets/images/ayush_hero_still_life_clean.jpg';
 import { useAcademy } from '../context/AcademyContext';
-import { VISUAL_ASSETS } from '../data/seedCatalog';
+import { BHMS_SUBJECTS, type AppView } from '../types/academy';
+import { ThemeToggleButton } from './ThemeControls';
 import {
-  AIAPGET_SUBJECT_BLUEPRINT,
-  BHMS_SUBJECTS,
-  type AppView,
-  type BhmsProfYear,
-} from '../types/academy';
-import { BrandMark, ThemeToggleButton } from './ThemeControls';
+  FacebookIcon,
+  HomepageFounderSection,
+  InstagramIcon,
+  WhatsAppIcon,
+} from './FounderSection';
 
-type TrackFilter = 'all' | 'years' | 'subjects' | 'tools';
+type DropdownMenuKey = 'curriculum' | 'pyqs' | 'notes' | 'tests' | 'about' | null;
 
-interface AcademicTile {
-  id: string;
-  title: string;
-  subtitle: string;
-  category: Exclude<TrackFilter, 'all'>;
-  icon: typeof GraduationCap;
-  view: AppView;
-  yearFilter?: BhmsProfYear;
+interface AyushCourseCardItem {
+  code: 'BHMS' | 'BAMS' | 'BUMS' | 'BSMS' | 'BNYS';
+  fullName: string;
+  active: boolean;
+  recommended?: boolean;
 }
 
-const ACADEMIC_TILES: AcademicTile[] = [
+const AYUSH_COURSES: AyushCourseCardItem[] = [
   {
-    id: 'first-prof',
-    title: 'First Prof. BHMS',
-    subtitle: 'Anatomy, Physiology, Pharmacy, Organon I & HMM I',
-    category: 'years',
-    icon: GraduationCap,
-    view: 'programs',
-    yearFilter: 'first_prof',
+    code: 'BHMS',
+    fullName: 'Bachelor of Homoeopathic Medicine and Surgery',
+    active: true,
+    recommended: true,
   },
   {
-    id: 'second-prof',
-    title: 'Second Prof. BHMS',
-    subtitle: 'Pathology, FMT, Organon II & Materia Medica II',
-    category: 'years',
-    icon: Microscope,
-    view: 'programs',
-    yearFilter: 'second_prof',
+    code: 'BAMS',
+    fullName: 'Bachelor of Ayurvedic Medicine and Surgery',
+    active: false,
   },
   {
-    id: 'third-prof',
-    title: 'Third Prof. BHMS',
-    subtitle: 'Surgery, Obs & Gynae, Community Med & Repertory I',
-    category: 'years',
-    icon: Stethoscope,
-    view: 'programs',
-    yearFilter: 'third_prof',
+    code: 'BUMS',
+    fullName: 'Bachelor of Unani Medicine and Surgery',
+    active: false,
   },
   {
-    id: 'final-prof',
-    title: 'Final Prof. BHMS',
-    subtitle: 'Practice of Medicine, Repertory II & Clinical Synthesis',
-    category: 'years',
-    icon: Award,
-    view: 'programs',
-    yearFilter: 'final_prof',
+    code: 'BSMS',
+    fullName: 'Bachelor of Siddha Medicine and Surgery',
+    active: false,
   },
   {
-    id: 'organon',
-    title: 'Organon of Medicine',
-    subtitle: 'Aphorisms, Philosophy, Chronic Diseases & Case-Taking',
-    category: 'subjects',
-    icon: Compass,
-    view: 'cbdc',
-  },
-  {
-    id: 'materia-medica',
-    title: 'Materia Medica (HMM)',
-    subtitle: 'Drug Pictures, Thermal Modals & Comparative Tables',
-    category: 'subjects',
-    icon: Library,
-    view: 'notes',
-  },
-  {
-    id: 'pharmacy',
-    title: 'Homoeopathic Pharmacy',
-    subtitle: 'HPI Monographs, Scales, Potentisation & Vehicles',
-    category: 'subjects',
-    icon: FlaskConical,
-    view: 'notes',
-  },
-  {
-    id: 'repertory',
-    title: 'Repertory & Clinical Cases',
-    subtitle: 'Kent, Boenninghausen, Boger & Repertorial Totality',
-    category: 'subjects',
-    icon: Layers,
-    view: 'clinical-cases',
-  },
-  {
-    id: 'aiapget-track',
-    title: 'AIAPGET Homoeopathy',
-    subtitle: '120 MCQs · 480 Marks · NTA Blueprint & Timed Tests',
-    category: 'tools',
-    icon: ClipboardCheck,
-    view: 'aiapget',
-  },
-  {
-    id: 'pyq-bank',
-    title: 'Previous Year Questions',
-    subtitle: 'Source-Labeled PYQs & University Descriptive Papers',
-    category: 'tools',
-    icon: FileCheck2,
-    view: 'pyq',
-  },
-  {
-    id: 'mcq-bank',
-    title: 'MCQ Practice Bank',
-    subtitle: '10 Practice Modes · Bookmarks, Filters & References',
-    category: 'tools',
-    icon: BookOpen,
-    view: 'mcq',
-  },
-  {
-    id: 'practical-viva',
-    title: 'Practical, OSPE & Viva',
-    subtitle: 'Spotters, Instruments, Viva Prompts & Logbooks',
-    category: 'tools',
-    icon: Sparkles,
-    view: 'practical-viva',
+    code: 'BNYS',
+    fullName: 'Bachelor of Naturopathy and Yogic Sciences',
+    active: false,
   },
 ];
 
-function ClayIllustration({
-  src,
-  alt,
-  className = '',
-}: {
-  src: string;
-  alt: string;
-  className?: string;
-}) {
-  const [failed, setFailed] = useState(false);
+interface QuickAccessItem {
+  label: string;
+  view: AppView;
+  icon: typeof BookOpen;
+}
 
-  if (failed) {
-    return (
-      <div
-        className={`w-full h-full min-h-[300px] rounded-[24px] bg-subtle border border-line flex flex-col items-center justify-center p-8 text-center ${className}`}
-      >
-        <BookOpen className="w-8 h-8 text-ink-secondary mb-3" />
-        <p className="text-sm text-ink-secondary max-w-xs">{alt}</p>
-      </div>
-    );
+const HERO_QUICK_CATEGORIES: QuickAccessItem[] = [
+  { label: 'Curriculum Resources', view: 'cbdc', icon: BookOpen },
+  { label: 'Previous Year Questions', view: 'university-pyqs', icon: MessageSquareText },
+  { label: 'Subject-wise Notes', view: 'notes', icon: FileText },
+  { label: 'CBT Practice Tests', view: 'tests', icon: MonitorPlay },
+  { label: 'Competitive Exam Preparation', view: 'aiapget', icon: Trophy },
+];
+
+const WHY_AYUSH_PILLARS = [
+  {
+    title: 'Expert-Curated Study Material',
+    description: 'NCH CBDC-aligned notes and classical homoeopathic textual references.',
+    icon: GraduationCap,
+  },
+  {
+    title: 'Exam-Oriented Preparation',
+    description: 'Authentic NTA-style CBT mock tests and year-wise PYQ archives.',
+    icon: Target,
+  },
+  {
+    title: 'Built for AYUSH Students',
+    description: 'Structured guidance from 1st BHMS through postgraduate entrance.',
+    icon: Users,
+  },
+  {
+    title: 'Your Success, Our Mission',
+    description: 'Calm, distraction-free revision tools and clear performance analytics.',
+    icon: TrendingUp,
+  },
+] as const;
+
+interface EcosystemItem {
+  title: string;
+  subtitle: string;
+  view: AppView;
+  icon: typeof BookOpen;
+}
+
+const LEARNING_ECOSYSTEM: EcosystemItem[] = [
+  {
+    title: 'Complete Curriculum',
+    subtitle: 'Official NCH Syllabus',
+    view: 'cbdc',
+    icon: BookOpen,
+  },
+  {
+    title: 'Subject-wise Notes',
+    subtitle: 'Concise & Exam-Oriented',
+    view: 'notes',
+    icon: BookText,
+  },
+  {
+    title: 'University Examination PYQs',
+    subtitle: 'Year-wise university question papers for BHMS professional examinations.',
+    view: 'university-pyqs',
+    icon: FileCheck2,
+  },
+  {
+    title: 'AIAPGET PYQs',
+    subtitle: 'Year-wise AIAPGET Papers',
+    view: 'aiapget-pyq',
+    icon: FileQuestion,
+  },
+  {
+    title: 'MCQ Practice',
+    subtitle: 'Test Your Knowledge',
+    view: 'mcq',
+    icon: ClipboardCheck,
+  },
+  {
+    title: 'Mock Test Series',
+    subtitle: 'Track Your Performance',
+    view: 'tests',
+    icon: Trophy,
+  },
+  {
+    title: 'AIAPGET Preparation',
+    subtitle: 'Crack the Exam',
+    view: 'aiapget',
+    icon: Target,
+  },
+];
+
+const NOTES_MENU_ITEMS: { label: string; description: string; view: AppView }[] = [
+  {
+    label: 'Subject-wise Digital Notes',
+    description: 'Concise CBDC monographs and revision summaries',
+    view: 'notes',
+  },
+  {
+    label: 'Clinical Cases & Repertory',
+    description: 'Case-taking synthesis and repertorial totality',
+    view: 'clinical-cases',
+  },
+  {
+    label: 'Practical, OSPE & Viva',
+    description: 'Spotters, checklists and viva preparation',
+    view: 'practical-viva',
+  },
+  {
+    label: 'Revision Centre & Planner',
+    description: 'Bookmarks, flashcards and study schedules',
+    view: 'revision',
+  },
+];
+
+const TESTS_MENU_ITEMS: { label: string; description: string; view: AppView }[] = [
+  {
+    label: 'CBT Practice Tests',
+    description: 'Full-length and subject-wise timed exam simulations',
+    view: 'tests',
+  },
+  {
+    label: 'AIAPGET CBT Mock Papers',
+    description: 'Year-wise AIAPGET papers in real NTA CBT exam mode',
+    view: 'aiapget-pyq',
+  },
+  {
+    label: 'MCQ Practice Bank',
+    description: 'Topic and difficulty-filtered practice questions',
+    view: 'mcq',
+  },
+  {
+    label: 'AIAPGET Preparation Hub',
+    description: 'Competitive entrance roadmap and strategy',
+    view: 'aiapget',
+  },
+];
+
+const ABOUT_MENU_ITEMS: { label: string; description: string; view: AppView }[] = [
+  {
+    label: 'Meet the Founder',
+    description: 'Dr. Harshika Singh — BHMS | MD (Hom.) Scholar',
+    view: 'founder',
+  },
+  {
+    label: 'About AYUSH UNIVERSE',
+    description: 'Academic vision, NCH alignment & platform mission',
+    view: 'about',
+  },
+  {
+    label: 'Faculty Editorial Panels',
+    description: 'Subject specialists & doubt resolution desk',
+    view: 'faculty-directory',
+  },
+];
+
+function AyushCourseEmblem({ code }: { code: AyushCourseCardItem['code'] }) {
+  switch (code) {
+    case 'BHMS':
+      return (
+        <svg viewBox="0 0 40 40" className="w-8 h-8" fill="none" aria-hidden="true">
+          <path
+            d="M20 7v26"
+            stroke="#103D30"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            className="dark:stroke-[#8CE0B3]"
+          />
+          <circle cx="20" cy="7.5" r="2.2" fill="#103D30" className="dark:fill-[#8CE0B3]" />
+          <path
+            d="M20 11.5c-4.5-2.8-9-2-10.5.5 3.5.3 6.2 1.2 10.5 3.2 4.3-2 7-2.9 10.5-3.2-1.5-2.5-6-3.3-10.5-.5Z"
+            fill="#4D8A38"
+            className="dark:fill-[#5FC27F]"
+          />
+          <path
+            d="M14.5 17.5c0 2.5 11 2.5 11 5.2 0 2.4-9.5 2.4-9.5 5 0 1.4 2 2.4 4 2.8"
+            stroke="#1E5B37"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            className="dark:stroke-[#9FEAC0]"
+          />
+          <path
+            d="M25.5 17.5c0 2.5-11 2.5-11 5.2 0 2.4 9.5 2.4 9.5 5 0 1.4-2 2.4-4 2.8"
+            stroke="#1E5B37"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            className="dark:stroke-[#9FEAC0]"
+          />
+        </svg>
+      );
+    case 'BAMS':
+      return (
+        <svg viewBox="0 0 40 40" className="w-8 h-8" fill="none" aria-hidden="true">
+          <path
+            d="M11 23h18c-.5 5.2-4.2 8.5-9 8.5s-8.5-3.3-9-8.5Z"
+            fill="#568C3B"
+            className="dark:fill-[#5DBB76]"
+          />
+          <path
+            d="M15 31.5h10"
+            stroke="#103D30"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            className="dark:stroke-[#8CE0B3]"
+          />
+          <path
+            d="M20 22.5c-4.2-2.2-7-6-6.8-10.5 4.4.8 7.2 4.4 6.8 10.5Z"
+            fill="#7EB54A"
+            className="dark:fill-[#7AD48F]"
+          />
+          <path
+            d="M20 22.5c4.2-2.2 7-6 6.8-10.5-4.4.8-7.2 4.4-6.8 10.5Z"
+            fill="#3B7A37"
+            className="dark:fill-[#49A566]"
+          />
+          <path
+            d="M20 22.5V9.5"
+            stroke="#103D30"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            className="dark:stroke-[#B9F2D0]"
+          />
+        </svg>
+      );
+    case 'BUMS':
+      return (
+        <svg viewBox="0 0 40 40" className="w-8 h-8" fill="none" aria-hidden="true">
+          <path
+            d="M24.5 11.5l4.2-3.5"
+            stroke="#4F8537"
+            strokeWidth="3"
+            strokeLinecap="round"
+            className="dark:stroke-[#8CE0B3]"
+          />
+          <path
+            d="M19.5 20.5l5.5-9.5"
+            stroke="#4F8537"
+            strokeWidth="2.6"
+            strokeLinecap="round"
+            className="dark:stroke-[#8CE0B3]"
+          />
+          <path
+            d="M16.8 19.8c-3.2-.6-5.6-3-6-6.2 3.2.2 5.8 2.4 6 6.2Z"
+            fill="#7DB44C"
+            className="dark:fill-[#68C778]"
+          />
+          <path
+            d="M10.5 21h19c-.4 5.5-3.8 9.2-9.5 9.2s-9.1-3.7-9.5-9.2Z"
+            fill="#568C3B"
+            className="dark:fill-[#4AA162]"
+          />
+          <path
+            d="M14.5 31.2h11"
+            stroke="#103D30"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            className="dark:stroke-[#9EE8BF]"
+          />
+        </svg>
+      );
+    case 'BSMS':
+      return (
+        <svg viewBox="0 0 40 40" className="w-8 h-8" fill="none" aria-hidden="true">
+          <path
+            d="M20 10.5c3 4.5 3.6 10 0 15.5-3.6-5.5-3-11 0-15.5Z"
+            fill="#4B8636"
+            className="dark:fill-[#5DBB76]"
+          />
+          <path
+            d="M19.2 26c-5.2-1.5-8.6-5.8-8.8-11 4.6 1.2 8 5.2 8.8 11Z"
+            fill="#7AB34B"
+            className="dark:fill-[#7ED692]"
+          />
+          <path
+            d="M20.8 26c5.2-1.5 8.6-5.8 8.8-11-4.6 1.2-8 5.2-8.8 11Z"
+            fill="#7AB34B"
+            className="dark:fill-[#7ED692]"
+          />
+          <path
+            d="M17.5 27.5c-4.5.3-8.2-1.2-10-4.2 3.8-.5 7.4.8 10 4.2Z"
+            fill="#95C567"
+            className="dark:fill-[#9AE5AA]"
+          />
+          <path
+            d="M22.5 27.5c4.5.3 8.2-1.2 10-4.2-3.8-.5-7.4.8-10 4.2Z"
+            fill="#95C567"
+            className="dark:fill-[#9AE5AA]"
+          />
+          <path
+            d="M12.5 30h15"
+            stroke="#103D30"
+            strokeWidth="2"
+            strokeLinecap="round"
+            className="dark:stroke-[#8CE0B3]"
+          />
+        </svg>
+      );
+    case 'BNYS':
+      return (
+        <svg viewBox="0 0 40 40" className="w-8 h-8" fill="none" aria-hidden="true">
+          <circle cx="20" cy="11.5" r="3" fill="#467E35" className="dark:fill-[#8CE0B3]" />
+          <path
+            d="M20 16c-3 0-5.2 2.4-6.2 5.4-.5 1.4-2.2 2.4-3.8 2.4M20 16c3 0 5.2 2.4 6.2 5.4.5 1.4 2.2 2.4 3.8 2.4"
+            stroke="#467E35"
+            strokeWidth="2.3"
+            strokeLinecap="round"
+            className="dark:stroke-[#78D19A]"
+          />
+          <path
+            d="M16.8 18.5h6.4l1.2 7.2H15.6l1.2-7.2Z"
+            fill="#568C3B"
+            className="dark:fill-[#55B372]"
+          />
+          <path
+            d="M11 29.5c2.2-2.2 5.5-3 9-3s6.8.8 9 3c-2.8 1.2-6 1.6-9 1.6s-6.2-.4-9-1.6Z"
+            fill="#3B7232"
+            className="dark:fill-[#3F945B]"
+          />
+        </svg>
+      );
   }
+}
 
+function SectionHeading({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
-    <img
-      src={src}
-      alt={alt}
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-      className={`w-full h-full object-cover rounded-[24px] ${className}`}
-    />
+    <div className="mb-8 sm:mb-10 text-center">
+      <div className="flex items-center justify-center gap-4 sm:gap-6">
+        <span
+          aria-hidden="true"
+          className="h-px flex-1 max-w-[120px] sm:max-w-[210px] bg-gradient-to-r from-transparent via-[#C5A45D]/70 to-[#C5A45D]"
+        />
+        <h2 className="font-serif text-[26px] sm:text-[34px] font-bold tracking-[-0.015em] text-[#103D30] dark:text-[#F4F2EC]">
+          {title}
+        </h2>
+        <span
+          aria-hidden="true"
+          className="h-px flex-1 max-w-[120px] sm:max-w-[210px] bg-gradient-to-l from-transparent via-[#C5A45D]/70 to-[#C5A45D]"
+        />
+      </div>
+      {subtitle && (
+        <p className="text-[11px] sm:text-[12px] font-semibold tracking-[0.22em] uppercase text-[#252A27]/75 dark:text-[#C5D5CD] mt-2">
+          {subtitle}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Official AYUSH UNIVERSE Emblem & Serif Wordmark (Navbar & Footer) */
+function HeaderBrandLogo({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group inline-flex items-center gap-2.5 sm:gap-3 text-left shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5A45D] rounded-lg"
+    >
+      <span className="relative flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#F7F4EA] ring-1 ring-[#C5A45D]/75 p-[3px] shrink-0 overflow-hidden transition-transform duration-200 group-hover:scale-[1.03]">
+        <img
+          src="/assets/ayush-universe-emblem.png"
+          alt="AYUSH UNIVERSE Emblem"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          className="w-full h-full object-contain"
+        />
+      </span>
+      <span aria-hidden="true" className="h-7 w-px bg-[#C5A45D]/45" />
+      <span className="leading-[1.06]">
+        <span className="block font-serif text-[15.5px] sm:text-[17px] font-bold tracking-[0.08em] text-[#F7F4EA] group-hover:text-[#DFC487] transition-colors">
+          AYUSH
+        </span>
+        <span className="block font-serif text-[14px] sm:text-[15.5px] font-semibold tracking-[0.11em] text-[#DFC487]">
+          UNIVERSE
+        </span>
+      </span>
+    </button>
   );
 }
 
@@ -182,270 +457,834 @@ export function LandingPage() {
     authLoading,
     signInWithGoogle,
     setActiveView,
-    setSelectedYearFilter,
     curriculumNodes,
     notes,
     questions,
     tests,
+    aiapgetPapers,
+    universityPyqPapers,
+    showToast,
   } = useAcademy();
 
-  const [trackFilter, setTrackFilter] = useState<TrackFilter>('all');
-  const [showBlueprint, setShowBlueprint] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
+  const [openMenu, setOpenMenu] = useState<DropdownMenuKey>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const navRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 40);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (navRef.current && !navRef.current.contains(event.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpenMenu(null);
+        setMobileMenuOpen(false);
+        setSearchOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
-  const visibleTiles =
-    trackFilter === 'all'
-      ? ACADEMIC_TILES
-      : ACADEMIC_TILES.filter((item) => item.category === trackFilter);
-
-  const handleTileClick = (tile: AcademicTile) => {
-    if (tile.yearFilter) {
-      setSelectedYearFilter(tile.yearFilter);
+  useEffect(() => {
+    if (searchOpen) {
+      const timer = window.setTimeout(() => searchInputRef.current?.focus(), 60);
+      return () => window.clearTimeout(timer);
     }
-    setActiveView(tile.view);
+  }, [searchOpen]);
+
+  const navigateTo = (view: AppView) => {
+    setOpenMenu(null);
+    setMobileMenuOpen(false);
+    setSearchOpen(false);
+    setSearchQuery('');
+    setActiveView(view);
   };
 
-  return (
-    <div className="min-h-screen bg-canvas text-ink flex flex-col">
-      {/* 59px Sticky Navbar: transparent over hero diorama, soft cream on scroll */}
-      <header
-        className={`fixed top-0 inset-x-0 z-40 h-[59px] transition-colors duration-200 ${
-          scrolled
-            ? 'bg-canvas/92 backdrop-blur-xl border-b border-line'
-            : 'bg-transparent border-b border-transparent'
-        }`}
-      >
-        <div className="max-w-[1280px] mx-auto px-5 sm:px-8 h-full flex items-center justify-between gap-8">
-          <BrandMark onClick={() => setActiveView('home')} forceDarkInk={!scrolled} />
+  const scrollToResources = () => {
+    const target = document.getElementById('learning-ecosystem');
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      navigateTo('cbdc');
+    }
+  };
 
-          <nav className="hidden lg:flex items-center gap-7 text-[14px] font-medium">
-            {(
-              [
-                { label: 'BHMS Programs', view: 'programs' as AppView },
-                { label: 'CBDC Syllabus', view: 'cbdc' as AppView },
-                { label: 'Digital Notes', view: 'notes' as AppView },
-                { label: 'Test Series', view: 'tests' as AppView },
-                { label: 'AIAPGET', view: 'aiapget' as AppView },
-              ] as const
-            ).map((item) => (
+  const handleCourseClick = (course: AyushCourseCardItem) => {
+    if (course.active) {
+      navigateTo('cbdc');
+      return;
+    }
+    setOpenMenu(null);
+    setMobileMenuOpen(false);
+    showToast(
+      `${course.code} (${course.fullName}) is scheduled for upcoming expansion. BHMS is currently active.`
+    );
+  };
+
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (q.length < 2) return [];
+
+    const items: { id: string; title: string; subtitle: string; badge: string; view: AppView }[] =
+      [];
+
+    for (const subject of BHMS_SUBJECTS) {
+      if (
+        subject.name.toLowerCase().includes(q) ||
+        subject.code.toLowerCase().includes(q)
+      ) {
+        items.push({
+          id: `sub-${subject.code}`,
+          title: subject.name,
+          subtitle: `${subject.code} · BHMS NCH Curriculum`,
+          badge: 'Curriculum',
+          view: 'cbdc',
+        });
+      }
+      if (items.length >= 3) break;
+    }
+
+    for (const note of notes) {
+      if (
+        note.title.toLowerCase().includes(q) ||
+        note.subjectName.toLowerCase().includes(q) ||
+        note.topic.toLowerCase().includes(q)
+      ) {
+        items.push({
+          id: `note-${note.id}`,
+          title: note.title,
+          subtitle: `${note.subjectName} · Digital Note`,
+          badge: 'Notes',
+          view: 'notes',
+        });
+      }
+      if (items.length >= 5) break;
+    }
+
+    for (const paper of universityPyqPapers) {
+      if (
+        paper.title.toLowerCase().includes(q) ||
+        paper.subjectName.toLowerCase().includes(q) ||
+        String(paper.examYear).includes(q)
+      ) {
+        items.push({
+          id: `upyq-${paper.id}`,
+          title: paper.title,
+          subtitle: `${paper.universityName} · ${paper.examYear}`,
+          badge: 'University PYQ',
+          view: 'university-pyqs',
+        });
+      }
+      if (items.length >= 7) break;
+    }
+
+    for (const paper of aiapgetPapers) {
+      if (paper.title.toLowerCase().includes(q) || String(paper.year).includes(q)) {
+        items.push({
+          id: `apyq-${paper.id}`,
+          title: paper.title,
+          subtitle: `AIAPGET ${paper.year} · Practice & CBT Exam`,
+          badge: 'AIAPGET PYQ',
+          view: 'aiapget-pyq',
+        });
+      }
+      if (items.length >= 9) break;
+    }
+
+    for (const test of tests) {
+      if (test.title.toLowerCase().includes(q) || test.category.toLowerCase().includes(q)) {
+        items.push({
+          id: `test-${test.id}`,
+          title: test.title,
+          subtitle: `${test.category} · ${test.durationMins} mins`,
+          badge: 'CBT Test',
+          view: 'tests',
+        });
+      }
+      if (items.length >= 11) break;
+    }
+
+    return items.slice(0, 8);
+  }, [searchQuery, notes, universityPyqPapers, aiapgetPapers, tests]);
+
+  const liveStudyModuleCount =
+    notes.length + tests.length + aiapgetPapers.length + universityPyqPapers.length;
+
+  return (
+    <div className="min-h-screen bg-[#F7F4EA] dark:bg-[#0A1612] text-[#252A27] dark:text-[#E8EDE9] flex flex-col overflow-x-hidden">
+      {/* REFINED DARK FOREST-GREEN NAVIGATION BAR */}
+      <header className="sticky top-0 z-30 bg-[#103D30] dark:bg-[#0A261E] text-white border-b border-[#C5A45D]/35 shadow-[0_6px_22px_-12px_rgba(8,30,24,0.48)]">
+        <div
+          ref={navRef}
+          className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-3"
+        >
+          {/* Left Logo */}
+          <HeaderBrandLogo onClick={() => navigateTo('home')} />
+
+          {/* Center Desktop Navigation */}
+          <nav
+            aria-label="Primary"
+            className="hidden lg:flex items-center gap-1 xl:gap-1.5 text-[14px] font-medium"
+          >
+            <button
+              type="button"
+              onClick={() => navigateTo('home')}
+              className="px-4 py-1.5 rounded-full bg-[#DFC487] text-[#103D30] font-semibold cursor-pointer transition-colors"
+            >
+              Home
+            </button>
+
+            {/* Curriculum Dropdown */}
+            <div className="relative">
               <button
-                key={item.view}
                 type="button"
-                onClick={() => setActiveView(item.view)}
-                className={`whitespace-nowrap shrink-0 cursor-pointer clay-btn-transition ${
-                  scrolled
-                    ? 'text-ink-secondary hover:text-ink'
-                    : 'text-[#1B1A18]/85 hover:text-[#000000]'
-                }`}
+                aria-expanded={openMenu === 'curriculum'}
+                onClick={() =>
+                  setOpenMenu((prev) => (prev === 'curriculum' ? null : 'curriculum'))
+                }
+                className="px-3 py-1.5 rounded-full text-white/90 hover:text-[#DFC487] inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
               >
-                {item.label}
+                Curriculum
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-[#DFC487]/80 transition-transform duration-200 ${
+                    openMenu === 'curriculum' ? 'rotate-180' : ''
+                  }`}
+                />
               </button>
-            ))}
+
+              {openMenu === 'curriculum' && (
+                <div className="absolute left-0 top-full mt-2.5 w-72 rounded-xl bg-white dark:bg-[#11221C] border border-[#C5A45D]/40 shadow-[0_18px_40px_-14px_rgba(11,41,35,0.28)] p-2 z-50 text-[#252A27] dark:text-[#EDF4F0]">
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('cbdc')}
+                    className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-[#F7F4EA] dark:hover:bg-[#172F27] transition-colors cursor-pointer block border-b border-[#103D30]/10 dark:border-white/10 mb-1"
+                  >
+                    <p className="text-[13.5px] font-semibold text-[#103D30] dark:text-[#DFC487]">
+                      BHMS NCH CBDC Explorer
+                    </p>
+                    <p className="text-[11.5px] text-ink-muted">
+                      1st to Final Professional Year official syllabus
+                    </p>
+                  </button>
+                  {AYUSH_COURSES.map((course) => (
+                    <button
+                      key={course.code}
+                      type="button"
+                      onClick={() => handleCourseClick(course)}
+                      className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#F7F4EA] dark:hover:bg-[#172F27] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-semibold text-ink">{course.code}</p>
+                        <p className="text-[11px] text-ink-muted truncate">{course.fullName}</p>
+                      </div>
+                      <span
+                        className={`text-[10.5px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                          course.active
+                            ? 'bg-[#E6F2EC] dark:bg-[#193B2F] text-[#103D30] dark:text-[#8CE0B3]'
+                            : 'bg-subtle text-ink-muted'
+                        }`}
+                      >
+                        {course.active ? 'Active' : 'Soon'}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* PYQs Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                aria-expanded={openMenu === 'pyqs'}
+                onClick={() => setOpenMenu((prev) => (prev === 'pyqs' ? null : 'pyqs'))}
+                className="px-3 py-1.5 rounded-full text-white/90 hover:text-[#DFC487] inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+              >
+                PYQs
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-[#DFC487]/80 transition-transform duration-200 ${
+                    openMenu === 'pyqs' ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {openMenu === 'pyqs' && (
+                <div className="absolute left-0 top-full mt-2.5 w-80 rounded-xl bg-white dark:bg-[#11221C] border border-[#C5A45D]/40 shadow-[0_18px_40px_-14px_rgba(11,41,35,0.28)] p-2 z-50 text-[#252A27] dark:text-[#EDF4F0]">
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('university-pyqs')}
+                    className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-[#F7F4EA] dark:hover:bg-[#172F27] transition-colors cursor-pointer block"
+                  >
+                    <p className="text-[13.5px] font-semibold text-ink">
+                      University Examination PYQs
+                    </p>
+                    <p className="text-[11.5px] text-ink-muted">
+                      Year-wise university question papers for BHMS professional examinations.
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('aiapget-pyq')}
+                    className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-[#F7F4EA] dark:hover:bg-[#172F27] transition-colors cursor-pointer block"
+                  >
+                    <p className="text-[13.5px] font-semibold text-ink">AIAPGET PYQs</p>
+                    <p className="text-[11.5px] text-ink-muted">
+                      Year-wise AIAPGET entrance papers &amp; NTA-style CBT exam mode.
+                    </p>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Notes Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                aria-expanded={openMenu === 'notes'}
+                onClick={() => setOpenMenu((prev) => (prev === 'notes' ? null : 'notes'))}
+                className="px-3 py-1.5 rounded-full text-white/90 hover:text-[#DFC487] inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+              >
+                Notes
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-[#DFC487]/80 transition-transform duration-200 ${
+                    openMenu === 'notes' ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {openMenu === 'notes' && (
+                <div className="absolute left-0 top-full mt-2.5 w-76 rounded-xl bg-white dark:bg-[#11221C] border border-[#C5A45D]/40 shadow-[0_18px_40px_-14px_rgba(11,41,35,0.28)] p-2 z-50 text-[#252A27] dark:text-[#EDF4F0]">
+                  {NOTES_MENU_ITEMS.map((item) => (
+                    <button
+                      key={item.view}
+                      type="button"
+                      onClick={() => navigateTo(item.view)}
+                      className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#F7F4EA] dark:hover:bg-[#172F27] transition-colors cursor-pointer block"
+                    >
+                      <p className="text-[13.5px] font-semibold text-ink">{item.label}</p>
+                      <p className="text-[11.5px] text-ink-muted">{item.description}</p>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Tests Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                aria-expanded={openMenu === 'tests'}
+                onClick={() => setOpenMenu((prev) => (prev === 'tests' ? null : 'tests'))}
+                className="px-3 py-1.5 rounded-full text-white/90 hover:text-[#DFC487] inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+              >
+                Tests
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-[#DFC487]/80 transition-transform duration-200 ${
+                    openMenu === 'tests' ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {openMenu === 'tests' && (
+                <div className="absolute left-0 top-full mt-2.5 w-76 rounded-xl bg-white dark:bg-[#11221C] border border-[#C5A45D]/40 shadow-[0_18px_40px_-14px_rgba(11,41,35,0.28)] p-2 z-50 text-[#252A27] dark:text-[#EDF4F0]">
+                  {TESTS_MENU_ITEMS.map((item) => (
+                    <button
+                      key={item.view}
+                      type="button"
+                      onClick={() => navigateTo(item.view)}
+                      className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#F7F4EA] dark:hover:bg-[#172F27] transition-colors cursor-pointer block"
+                    >
+                      <p className="text-[13.5px] font-semibold text-ink">{item.label}</p>
+                      <p className="text-[11.5px] text-ink-muted">{item.description}</p>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* About Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                aria-expanded={openMenu === 'about'}
+                onClick={() => setOpenMenu((prev) => (prev === 'about' ? null : 'about'))}
+                className="px-3 py-1.5 rounded-full text-white/90 hover:text-[#DFC487] inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+              >
+                About
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-[#DFC487]/80 transition-transform duration-200 ${
+                    openMenu === 'about' ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {openMenu === 'about' && (
+                <div className="absolute right-0 top-full mt-2.5 w-80 rounded-xl bg-white dark:bg-[#11221C] border border-[#C5A45D]/40 shadow-[0_18px_40px_-14px_rgba(11,41,35,0.28)] p-2 z-50 text-[#252A27] dark:text-[#EDF4F0]">
+                  {ABOUT_MENU_ITEMS.map((item) => (
+                    <button
+                      key={item.view}
+                      type="button"
+                      onClick={() => navigateTo(item.view)}
+                      className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#F7F4EA] dark:hover:bg-[#172F27] transition-colors cursor-pointer block"
+                    >
+                      <p className="text-[13.5px] font-semibold text-ink">{item.label}</p>
+                      <p className="text-[11.5px] text-ink-muted">{item.description}</p>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => navigateTo('contact')}
+              className="px-3 py-1.5 rounded-full text-white/90 hover:text-[#DFC487] cursor-pointer transition-colors whitespace-nowrap"
+            >
+              Contact
+            </button>
           </nav>
 
+          {/* Right Controls: Search Icon, Divider, Theme Toggle, Login Button */}
           <div className="flex items-center gap-2.5 shrink-0">
-            <ThemeToggleButton
-              className={!scrolled ? 'bg-white/75 border-black/10 text-[#1B1A18] backdrop-blur-md' : ''}
-            />
+            <button
+              type="button"
+              onClick={() => {
+                setSearchOpen((prev) => !prev);
+                setOpenMenu(null);
+              }}
+              aria-label={searchOpen ? 'Close search' : 'Search resources'}
+              aria-expanded={searchOpen}
+              className="w-9 h-9 rounded-full hover:bg-white/10 text-white/90 hover:text-[#DFC487] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5A45D]"
+            >
+              {searchOpen ? <X className="w-[18px] h-[18px]" /> : <Search className="w-[18px] h-[18px]" />}
+            </button>
+
+            <span aria-hidden="true" className="hidden sm:block h-5 w-px bg-white/20" />
+
+            <div className="hidden sm:flex items-center">
+              <ThemeToggleButton />
+            </div>
+
             {firebaseUser ? (
               <button
                 type="button"
-                onClick={() => setActiveView('dashboard')}
-                className="h-[39px] px-4 rounded-[12px] bg-[#000000] hover:bg-[#282C35] text-white text-[14px] font-medium whitespace-nowrap shrink-0 clay-btn-transition cursor-pointer"
+                onClick={() => navigateTo('dashboard')}
+                className="hidden sm:inline-flex items-center gap-2 h-[38px] px-4 rounded-full bg-[#154A3B] hover:bg-[#DFC487] text-[#F5E3B3] hover:text-[#103D30] border border-[#C5A45D] text-[13.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
               >
-                Open Dashboard
+                <User className="w-4 h-4" />
+                Dashboard
               </button>
             ) : (
               <button
                 type="button"
                 disabled={authLoading}
                 onClick={() => void signInWithGoogle()}
-                className="h-[39px] px-4 rounded-[12px] bg-[#000000] hover:bg-[#282C35] disabled:opacity-60 text-white text-[14px] font-medium whitespace-nowrap shrink-0 clay-btn-transition cursor-pointer"
+                className="hidden sm:inline-flex items-center gap-2 h-[38px] px-5 rounded-full bg-[#0D3328] hover:bg-[#DFC487] disabled:opacity-60 text-[#F5E3B3] hover:text-[#103D30] border border-[#C5A45D] text-[13.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
               >
-                {authLoading ? 'Signing In...' : 'Login / Register'}
+                <User className="w-4 h-4" />
+                {authLoading ? 'Signing In...' : 'Login'}
               </button>
             )}
+
+            <button
+              type="button"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+              onClick={() => {
+                setMobileMenuOpen((prev) => !prev);
+                setSearchOpen(false);
+              }}
+              className="lg:hidden w-9 h-9 rounded-full border border-[#C5A45D]/50 text-[#F5E3B3] hover:bg-white/10 flex items-center justify-center cursor-pointer transition-colors"
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
           </div>
         </div>
-      </header>
 
-      <main className="flex-1">
-        {/* 1. FULL-BLEED CLAYMATION DIORAMA HERO */}
-        <section className="relative w-full min-h-[640px] lg:min-h-[760px] flex flex-col justify-end overflow-hidden bg-[#2F5239]">
-          <img
-            src={VISUAL_ASSETS.heroStudy}
-            alt="Sculpted 3D matte clay diorama showing botanical herbs, apothecary mortar and pestle, stacked homoeopathy books, and rolling botanical hills under a morning sky"
-            referrerPolicy="no-referrer"
-            className="absolute inset-0 w-full h-full object-cover object-center"
-          />
-
-          {/* Lower-85% vertical contrast scrim per Claymation spec */}
-          <div className="absolute inset-x-0 bottom-0 h-[85%] clay-hero-scrim pointer-events-none" />
-
-          {/* Lower-third editorial headline + lime CTA cluster over dark-green hillside */}
-          <div className="relative z-10 max-w-[1280px] w-full mx-auto px-5 sm:px-8 pt-28 pb-24 lg:pb-28">
-            <div className="max-w-4xl">
-              <p className="text-[13px] font-mono text-white/85 mb-4 tracking-tight">
-                Homoeopathy Active · NCH CBDC Regulations 2022 · BHMS &amp; AIAPGET
-              </p>
-              <h1 className="clay-display-hero text-white mb-5">
-                Homoeopathy study, sculpted for mastery.
-              </h1>
-              <p className="text-base sm:text-[18px] text-white/90 max-w-[560px] leading-[1.5] mb-8">
-                Digital NCH CBDC syllabi, faculty-reviewed monographs, source-labeled PYQs, and
-                timed AIAPGET CBT mock exams—built strictly for reading and active recall, with zero
-                video clutter.
-              </p>
-
-              <div className="flex flex-wrap items-center gap-3.5">
-                <button
-                  type="button"
-                  onClick={() => setActiveView('tests')}
-                  className="h-[47px] px-[18px] rounded-[16px] bg-lime-deep hover:bg-lime-accent text-[#000000] text-[15px] font-semibold inline-flex items-center gap-2 clay-btn-transition cursor-pointer whitespace-nowrap"
-                >
-                  Start Free CBT Tests
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveView('cbdc')}
-                  className="h-[47px] px-[18px] rounded-[16px] bg-transparent hover:bg-white/12 text-white border border-white/40 text-[15px] font-medium inline-flex items-center gap-2 clay-btn-transition cursor-pointer whitespace-nowrap"
-                >
-                  Explore CBDC Curriculum
-                </button>
+        {/* Expandable Quick Search Bar */}
+        {searchOpen && (
+          <div className="border-t border-[#C5A45D]/30 bg-[#0D3227] dark:bg-[#081F18]">
+            <div className="max-w-[820px] mx-auto px-4 sm:px-6 py-4">
+              <div className="relative">
+                <Search className="w-4 h-4 text-[#DFC487] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search BHMS subjects, digital notes, University PYQs, AIAPGET papers, or mock tests..."
+                  className="w-full h-11 pl-11 pr-4 rounded-full bg-white/10 border border-[#C5A45D]/45 focus:border-[#DFC487] focus:outline-none text-[14px] text-white placeholder:text-white/60"
+                />
               </div>
+
+              {searchQuery.trim().length >= 2 && (
+                <div className="mt-3 rounded-xl bg-white dark:bg-[#11221C] border border-[#C5A45D]/35 overflow-hidden text-[#252A27] dark:text-[#EDF4F0] shadow-lg">
+                  {searchResults.length > 0 ? (
+                    <ul className="divide-y divide-[#103D30]/10 dark:divide-white/10">
+                      {searchResults.map((res) => (
+                        <li key={res.id}>
+                          <button
+                            type="button"
+                            onClick={() => navigateTo(res.view)}
+                            className="w-full px-4 py-3 hover:bg-[#F7F4EA] dark:hover:bg-[#183028] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-[13.5px] font-semibold text-[#103D30] dark:text-[#F4F2EC] truncate">
+                                {res.title}
+                              </p>
+                              <p className="text-[11.5px] text-ink-muted truncate">
+                                {res.subtitle}
+                              </p>
+                            </div>
+                            <span className="text-[10.5px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#F7F4EA] dark:bg-[#183028] text-[#103D30] dark:text-[#DFC487] border border-[#C5A45D]/40 shrink-0">
+                              {res.badge}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div className="px-4 py-4 text-[13px] text-ink-secondary">
+                      No matching resources found for &ldquo;{searchQuery.trim()}&rdquo;. Try
+                      searching &ldquo;Organon&rdquo;, &ldquo;Materia Medica&rdquo;, or
+                      &ldquo;2025&rdquo;.
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
+        )}
 
-          {/* Soft seam fade blending hero diorama into cream page below */}
-          <div className="absolute inset-x-0 bottom-0 h-14 clay-hero-seam pointer-events-none" />
-        </section>
-
-        {/* 2. OVERLAPPING CREAM PROOF & LIVE ACADEMIC CATALOG BAND */}
-        <section className="relative z-20 max-w-[1280px] mx-auto px-5 sm:px-8 -mt-10">
-          <div className="bg-canvas border border-line rounded-[24px] px-6 py-8 sm:px-10 sm:py-10">
-            <p className="text-center text-[15px] text-ink-secondary max-w-2xl mx-auto mb-7">
-              Structured around the official National Commission for Homoeopathy (NCH) Competency-Based
-              Dynamic Curriculum and NTA AIAPGET examination pattern.
-            </p>
-
-            {/* Uniform baseline-height academic track strip */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 pb-8 border-b border-line">
+        {/* Premium Dark Forest-Green Mobile Menu */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden border-t border-[#C5A45D]/30 bg-[#0D3227] dark:bg-[#081F18] px-4 py-5 space-y-4 shadow-xl">
+            <div className="grid grid-cols-2 gap-2">
               {(
                 [
-                  { label: 'First Prof. BHMS', meta: '6 NCH Subjects', view: 'programs' as AppView, yr: 'first_prof' as BhmsProfYear },
-                  { label: 'Second Prof. BHMS', meta: '4 NCH Subjects', view: 'programs' as AppView, yr: 'second_prof' as BhmsProfYear },
-                  { label: 'Third Prof. BHMS', meta: '5 NCH Subjects', view: 'programs' as AppView, yr: 'third_prof' as BhmsProfYear },
-                  { label: 'Final Prof. BHMS', meta: '4 NCH Subjects', view: 'programs' as AppView, yr: 'final_prof' as BhmsProfYear },
-                  { label: 'NTA AIAPGET', meta: '120 Q · +4 / -1', view: 'aiapget' as AppView },
+                  { label: 'Curriculum', view: 'cbdc' as AppView },
+                  { label: 'University PYQs', view: 'university-pyqs' as AppView },
+                  { label: 'AIAPGET PYQs', view: 'aiapget-pyq' as AppView },
+                  { label: 'Subject Notes', view: 'notes' as AppView },
+                  { label: 'CBT Mock Tests', view: 'tests' as AppView },
+                  { label: 'AIAPGET Prep', view: 'aiapget' as AppView },
+                  { label: 'Meet the Founder', view: 'founder' as AppView },
+                  { label: 'Contact Us', view: 'contact' as AppView },
                 ] as const
-              ).map((track) => (
+              ).map((item) => (
                 <button
-                  key={track.label}
+                  key={item.label}
                   type="button"
-                  onClick={() => {
-                    if ('yr' in track && track.yr) {
-                      setSelectedYearFilter(track.yr);
-                    }
-                    setActiveView(track.view);
-                  }}
-                  className="text-left sm:text-center px-3 py-2.5 rounded-[14px] hover:bg-subtle transition-colors cursor-pointer group"
+                  onClick={() => navigateTo(item.view)}
+                  className="px-3.5 py-2.5 rounded-lg bg-white/8 hover:bg-white/14 border border-white/12 text-left text-[13.5px] font-medium text-[#F7F4EA] cursor-pointer transition-colors"
                 >
-                  <p className="font-display text-[15px] font-semibold tracking-[-0.02em] text-ink group-hover:text-ink-secondary transition-colors">
-                    {track.label}
-                  </p>
-                  <p className="text-xs font-mono text-ink-muted tabular-nums mt-0.5">{track.meta}</p>
+                  {item.label}
                 </button>
               ))}
             </div>
 
-            {/* Live Catalog Counts (Honest, Zero Fabricated Metrics) */}
-            <div className="pt-6 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-[13px] text-ink-secondary font-mono tabular-nums">
-              <span>{BHMS_SUBJECTS.length} NCH Subjects</span>
-              <span aria-hidden="true" className="text-line-strong">·</span>
-              <span>{curriculumNodes.length} CBDC Competencies</span>
-              <span aria-hidden="true" className="text-line-strong">·</span>
-              <span>{notes.length} Published Notes</span>
-              <span aria-hidden="true" className="text-line-strong">·</span>
-              <span>{questions.length} Source-Labeled Questions</span>
-              <span aria-hidden="true" className="text-line-strong">·</span>
-              <span>{tests.length} Live CBT Test Series</span>
+            <div className="pt-3 border-t border-white/12 flex items-center justify-between gap-3">
+              <ThemeToggleButton />
+              {firebaseUser ? (
+                <button
+                  type="button"
+                  onClick={() => navigateTo('dashboard')}
+                  className="flex-1 h-[42px] rounded-full bg-[#DFC487] text-[#103D30] text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <User className="w-4 h-4" />
+                  Open Dashboard
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={authLoading}
+                  onClick={() => void signInWithGoogle()}
+                  className="flex-1 h-[42px] rounded-full bg-[#DFC487] disabled:opacity-60 text-[#103D30] text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <User className="w-4 h-4" />
+                  {authLoading ? 'Signing In...' : 'Login'}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </header>
+
+      <main className="flex-1">
+        {/* HERO SECTION — Unified Split Academic Editorial Layout */}
+        <section className="relative overflow-hidden bg-[#F7F4EA] dark:bg-[#0B1713] border-b border-[#C5A45D]/25 dark:border-[#1B332B]">
+          <div className="max-w-[1320px] mx-auto px-5 sm:px-8 lg:px-10 py-10 sm:py-12 md:py-14 lg:py-16 lg:pb-20">
+            <div className="grid grid-cols-1 md:grid-cols-[minmax(0,52fr)_minmax(0,48fr)] items-center gap-8 md:gap-8 lg:gap-12 xl:gap-14">
+              {/* Left Editorial Typography Column (~52%) */}
+              <div className="relative z-10 min-w-0 flex flex-col justify-center items-center md:items-start text-center md:text-left">
+                {/* Small Eyebrow Text with Champagne-Gold Rules */}
+                <div className="inline-flex items-center gap-3 mb-4">
+                  <span aria-hidden="true" className="w-8 sm:w-10 h-px bg-[#C5A45D]" />
+                  <p className="text-[11px] sm:text-[12px] font-semibold tracking-[0.26em] uppercase text-[#103D30] dark:text-[#DFC487]">
+                    LEARN &bull; PREPARE &bull; EXCEL
+                  </p>
+                  <span aria-hidden="true" className="w-8 sm:w-10 h-px bg-[#C5A45D]" />
+                </div>
+
+                {/* Main Heading */}
+                <h1 className="font-serif text-[46px] sm:text-[56px] md:text-[52px] lg:text-[62px] xl:text-[70px] font-bold leading-[0.98] tracking-[0.02em] text-[#103D30] dark:text-[#F7F4EA]">
+                  <span className="block">AYUSH</span>
+                  <span className="block">UNIVERSE</span>
+                </h1>
+
+                {/* Delicate Champagne-Gold Editorial Accent Arc */}
+                <svg
+                  viewBox="0 0 280 18"
+                  fill="none"
+                  aria-hidden="true"
+                  className="w-56 sm:w-64 h-4 my-3.5 text-[#C5A45D]"
+                >
+                  <path
+                    d="M4 13C82 4 176 3 266 11"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M254 9c6-5 14-6 21-4-3 6-10 9-18 8"
+                    fill="currentColor"
+                    opacity="0.85"
+                  />
+                </svg>
+
+                {/* Supporting Heading */}
+                <p className="font-serif italic text-[20px] sm:text-[23px] md:text-[21px] lg:text-[24px] xl:text-[26px] leading-[1.32] text-[#103D30] dark:text-[#E5D3A8] max-w-[30ch]">
+                  Your Ultimate Learning Platform for AYUSH Education
+                </p>
+
+                {/* Supporting Line */}
+                <p className="text-[14.5px] sm:text-[15.5px] font-medium text-[#252A27]/80 dark:text-[#B9CBC3] tracking-[0.02em] mt-3 mb-7">
+                  Study Smart. Prepare Better. Achieve More.
+                </p>
+
+                {/* Two CTA Buttons */}
+                <div className="flex flex-wrap items-center justify-center md:justify-start gap-3.5">
+                  <button
+                    type="button"
+                    onClick={scrollToResources}
+                    className="group h-[46px] px-7 rounded-full bg-[#103D30] hover:bg-[#0B2B22] dark:bg-[#1B5747] dark:hover:bg-[#144437] text-white text-[14px] font-semibold inline-flex items-center gap-2.5 border border-[#C5A45D]/80 shadow-[0_12px_26px_-14px_rgba(16,61,48,0.58)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  >
+                    <span>Explore Resources</span>
+                    <ArrowRight className="w-4 h-4 text-[#DFC487] transition-transform duration-200 group-hover:translate-x-0.5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('aiapget-pyq')}
+                    className="group h-[46px] px-7 rounded-full bg-[#FBF9F2] hover:bg-white dark:bg-[#12241E] dark:hover:bg-[#183028] text-[#103D30] dark:text-[#F4F2EC] text-[14px] font-semibold inline-flex items-center gap-2.5 border border-[#C5A45D] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  >
+                    <span>AIAPGET CBT Mock</span>
+                    <ArrowRight className="w-4 h-4 text-[#103D30] dark:text-[#DFC487] transition-transform duration-200 group-hover:translate-x-0.5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Right Editorial Still-Life Academic Photograph (~48%) */}
+              <div className="relative min-w-0 w-full overflow-hidden bg-[#F3EFE2] dark:bg-[#11231C]">
+                <img
+                  src={heroEditorialStudy}
+                  alt="Academic still life featuring deep forest-green Homoeopathy, Materia Medica, and Organon hardcover books, open medical study notebook with fountain pen, classic stethoscope, porcelain mortar and pestle, and subtle fresh botanical leaves on a warm ivory desk"
+                  loading="eager"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  className="block w-full h-auto aspect-[5/4] object-cover object-center"
+                />
+
+                {/* Very subtle left-edge fade on tablet/desktop to blend naturally with hero canvas */}
+                <div
+                  aria-hidden="true"
+                  className="hidden md:block pointer-events-none absolute inset-y-0 left-0 w-16 lg:w-24 bg-gradient-to-r from-[#F7F4EA] via-[#F7F4EA]/45 to-transparent dark:from-[#0B1713] dark:via-[#0B1713]/55 dark:to-transparent"
+                />
+                {/* Whisper-soft perimeter edge harmony so the ivory studio surface melts into the hero without frames */}
+                <div
+                  aria-hidden="true"
+                  className="hidden md:block pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[#F7F4EA]/70 to-transparent dark:from-[#0B1713]/65 dark:to-transparent"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-8 md:h-6 bg-gradient-to-b from-[#F7F4EA]/85 md:from-[#F7F4EA]/65 to-transparent dark:from-[#0B1713]/85 md:dark:from-[#0B1713]/65 dark:to-transparent"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-[#F7F4EA]/70 to-transparent dark:from-[#0B1713]/70 dark:to-transparent"
+                />
+              </div>
             </div>
           </div>
         </section>
 
-        {/* 3. MID-PAGE FILTER-CHIP RAIL & MINI ICON-TILE DIRECTORY */}
-        <section className="max-w-[1280px] mx-auto px-5 sm:px-8 pt-20 pb-16 lg:pt-24 lg:pb-20">
-          <div className="max-w-3xl mb-10">
-            <p className="text-[13px] font-mono text-ink-muted mb-3">Academic Directory</p>
-            <h2 className="clay-statement-lg text-ink mb-4">
-              Jump directly into any BHMS professional year, subject, or exam workbench.
-            </h2>
-            <p className="text-[16px] text-ink-secondary leading-[1.5]">
-              Filter the full study catalog below. Every module saves progress, bookmarks, and test
-              analytics to your account.
-            </p>
+        {/* QUICK ACCESS LEARNING CATEGORIES — 5 Clickable Items Immediately Below Hero */}
+        <section
+          aria-label="Quick access learning categories"
+          className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-2 relative z-20 lg:-mt-7"
+        >
+          <div className="rounded-[16px] bg-[#FBF9F2] dark:bg-[#11211B] border border-[#C5A45D]/40 dark:border-[#244036] shadow-[0_14px_34px_-22px_rgba(16,61,48,0.24)] px-3 py-3 sm:px-4 sm:py-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 lg:gap-0 lg:divide-x divide-[#103D30]/12 dark:divide-white/10">
+              {HERO_QUICK_CATEGORIES.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => navigateTo(item.view)}
+                    className="group flex items-center lg:justify-center gap-3 px-4 py-2.5 rounded-xl hover:bg-[#F1ECDC] dark:hover:bg-[#183028] transition-colors cursor-pointer text-left"
+                  >
+                    <span className="w-9 h-9 rounded-lg border border-[#103D30]/15 dark:border-[#C5A45D]/30 bg-white dark:bg-[#0D1C17] text-[#103D30] dark:text-[#DFC487] group-hover:bg-[#103D30] group-hover:text-[#DFC487] group-hover:border-[#103D30] flex items-center justify-center shrink-0 transition-colors">
+                      <Icon className="w-[18px] h-[18px]" strokeWidth={1.75} />
+                    </span>
+                    <span className="font-serif text-[14.5px] font-semibold text-[#103D30] dark:text-[#F4F2EC] leading-snug">
+                      {item.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
+        </section>
 
-          {/* Horizontal Filter-Chip Rail (active chip fills solid chartreuse-lime #EEF773) */}
-          <div className="flex flex-wrap items-center gap-2.5 mb-8">
-            {(
-              [
-                { key: 'all', label: 'All Study Tracks' },
-                { key: 'years', label: 'BHMS Years' },
-                { key: 'subjects', label: 'Core Subjects' },
-                { key: 'tools', label: 'Exam & Practical Tools' },
-              ] as const
-            ).map((chip) => {
-              const active = trackFilter === chip.key;
+        {/* FOUNDER INTRODUCTION STRIP — NO PHOTO */}
+        <HomepageFounderSection onReadFullStory={() => navigateTo('founder')} />
+
+        {/* WHY AYUSH UNIVERSE? */}
+        <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-12 sm:pt-8 sm:pb-14">
+          <SectionHeading
+            title="Why AYUSH UNIVERSE?"
+            subtitle="A Complete Learning Ecosystem for AYUSH Students"
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+            {WHY_AYUSH_PILLARS.map((pillar) => {
+              const Icon = pillar.icon;
               return (
-                <button
-                  key={chip.key}
-                  type="button"
-                  onClick={() => setTrackFilter(chip.key)}
-                  className={`px-4 py-2 rounded-full text-[14px] font-medium whitespace-nowrap clay-btn-transition cursor-pointer ${
-                    active
-                      ? 'bg-lime-accent text-[#1B1A18] font-semibold'
-                      : 'bg-subtle text-ink-secondary hover:text-ink hover:bg-elevated'
+                <div
+                  key={pillar.title}
+                  className="rounded-[14px] bg-white dark:bg-[#11211B] border border-[#C5A45D]/35 dark:border-[#213B32] px-6 py-7 text-center shadow-[0_12px_28px_-24px_rgba(16,61,48,0.22)] flex flex-col items-center"
+                >
+                  <span className="w-11 h-11 rounded-lg bg-[#F7F4EA] dark:bg-[#172E26] border border-[#C5A45D]/40 text-[#103D30] dark:text-[#DFC487] flex items-center justify-center mb-4">
+                    <Icon className="w-5 h-5" strokeWidth={1.75} />
+                  </span>
+                  <h3 className="font-serif text-[18px] font-bold text-[#103D30] dark:text-[#F4F2EC] leading-snug mb-2">
+                    {pillar.title}
+                  </h3>
+                  <p className="text-[13.5px] text-[#252A27]/78 dark:text-[#B9C9C1] leading-[1.55]">
+                    {pillar.description}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* EXPLORE AYUSH COURSES (Preserved) */}
+        <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-12 sm:pb-14">
+          <SectionHeading title="Explore AYUSH Courses" />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            {AYUSH_COURSES.map((course) => (
+              <div
+                key={course.code}
+                className={`relative rounded-[16px] px-5 py-6 flex flex-col items-center text-center overflow-hidden transition-colors duration-200 ${
+                  course.active
+                    ? 'bg-white dark:bg-[#132820] border-[1.5px] border-[#103D30] dark:border-[#C5A45D] shadow-[0_14px_30px_-20px_rgba(16,61,48,0.26)]'
+                    : 'bg-[#FBF9F2] dark:bg-[#101F1A] border border-[#C5A45D]/35 dark:border-[#203830] hover:border-[#C5A45D]'
+                }`}
+              >
+                {course.recommended && (
+                  <span className="absolute top-3 -right-8 rotate-45 bg-[#103D30] text-[#DFC487] text-[10px] font-semibold tracking-wider uppercase px-9 py-0.5">
+                    Active
+                  </span>
+                )}
+
+                <div
+                  className={`w-14 h-14 rounded-full flex items-center justify-center mb-3.5 ${
+                    course.active
+                      ? 'bg-[#EEF5F1] dark:bg-[#1A3B2F]'
+                      : 'bg-[#F1ECDC] dark:bg-[#172B24]'
                   }`}
                 >
-                  {chip.label}
-                </button>
-              );
-            })}
-          </div>
+                  <AyushCourseEmblem code={course.code} />
+                </div>
 
-          {/* Flat Hairline Mini Icon-Tile Grid (18px radius, 16px/20px padding) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {visibleTiles.map((tile) => {
-              const Icon = tile.icon;
+                <h3 className="font-serif text-[20px] font-bold tracking-[-0.01em] text-[#103D30] dark:text-[#F4F2EC] mb-1.5">
+                  {course.code}
+                </h3>
+
+                <p className="text-[12.5px] text-ink-secondary leading-[1.45] mb-5 flex-1 max-w-[190px]">
+                  {course.fullName}
+                </p>
+
+                {course.active ? (
+                  <button
+                    type="button"
+                    onClick={() => handleCourseClick(course)}
+                    className="w-full max-w-[144px] h-[38px] rounded-full bg-[#103D30] hover:bg-[#0B2B22] dark:bg-[#1D604E] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  >
+                    Explore
+                    <ArrowRight className="w-3.5 h-3.5 text-[#DFC487]" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleCourseClick(course)}
+                    className="w-full max-w-[144px] h-[36px] rounded-full bg-[#EFEAD8] hover:bg-[#E4DEC9] dark:bg-[#182B24] text-[#3F5246] dark:text-[#9DB4A8] text-[12.5px] font-medium inline-flex items-center justify-center cursor-pointer transition-colors"
+                  >
+                    Coming Soon
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* LEARNING ECOSYSTEM (Preserved & Anchor Target for Explore Resources CTA) */}
+        <section
+          id="learning-ecosystem"
+          className="scroll-mt-24 max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-12 sm:pb-14"
+        >
+          <SectionHeading title="Learning Ecosystem" />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+            {LEARNING_ECOSYSTEM.map((item) => {
+              const Icon = item.icon;
               return (
                 <button
-                  key={tile.id}
+                  key={item.title}
                   type="button"
-                  onClick={() => handleTileClick(tile)}
-                  className="clay-mini-tile text-left px-5 py-4 flex items-start gap-3.5 cursor-pointer group"
+                  onClick={() => navigateTo(item.view)}
+                  className="group text-left rounded-[14px] bg-white hover:bg-[#FBF9F2] dark:bg-[#11211B] dark:hover:bg-[#162B23] border border-[#C5A45D]/35 dark:border-[#213B32] hover:border-[#103D30] dark:hover:border-[#C5A45D] p-4 flex flex-col justify-between min-h-[112px] transition-all duration-200 hover:-translate-y-0.5 shadow-[0_8px_22px_-18px_rgba(16,61,48,0.2)] cursor-pointer"
                 >
-                  <span className="w-9 h-9 rounded-[10px] bg-subtle text-ink flex items-center justify-center shrink-0 mt-0.5">
-                    <Icon className="w-[18px] h-[18px]" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-display text-[15px] font-semibold tracking-[-0.015em] text-ink truncate">
-                        {tile.title}
+                  <div className="flex items-start gap-3">
+                    <span className="w-9 h-9 rounded-lg bg-[#F7F4EA] dark:bg-[#183028] border border-[#C5A45D]/35 text-[#103D30] dark:text-[#DFC487] flex items-center justify-center shrink-0 mt-0.5">
+                      <Icon className="w-[18px] h-[18px]" strokeWidth={1.75} />
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="font-serif text-[15.5px] font-bold leading-[1.25] text-[#103D30] dark:text-[#F4F2EC]">
+                        {item.title}
+                      </h3>
+                      <p className="text-[12px] text-ink-muted mt-1 leading-[1.4]">
+                        {item.subtitle}
                       </p>
-                      <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-ink shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
                     </div>
-                    <p className="text-[13px] text-ink-secondary leading-[1.45] mt-1">
-                      {tile.subtitle}
-                    </p>
+                  </div>
+
+                  <div className="flex justify-end mt-3">
+                    <span className="w-6 h-6 rounded-full bg-[#103D30] dark:bg-[#1F614E] text-[#DFC487] flex items-center justify-center transition-transform duration-200 group-hover:translate-x-0.5">
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </span>
                   </div>
                 </button>
               );
@@ -453,455 +1292,250 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* 4. FEATURE BAND 1 — PASTEL BLUE PANEL (#F0F8FF) · CBDC CURRICULUM */}
-        <section className="max-w-[1280px] mx-auto px-5 sm:px-8 py-10 lg:py-16">
-          <div className="clay-panel-blue border border-[#DCEBFB] dark:border-[#243242] p-7 sm:p-12 lg:p-16">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-stretch">
-              <div className="lg:col-span-6 flex flex-col justify-center">
-                <p className="text-[13px] font-mono font-medium text-[#1D5FA7] dark:text-[#7CB8FF] mb-4">
-                  01 · NCH CBDC Curriculum Explorer
-                </p>
-                <h2 className="clay-headline-band text-ink mb-6">
-                  Every BHMS competency,{' '}
-                  <span className="text-[#1D5FA7] dark:text-[#7CB8FF]">mapped year by year.</span>
-                </h2>
-                <p className="text-[16px] text-ink-secondary leading-[1.55] mb-6 max-w-[479px]">
-                  Navigate official <span className="font-mono text-[14px] text-ink">HomUG</span>{' '}
-                  modules from First through Final Professional BHMS. Inspect Miller’s Pyramid
-                  levels, teaching-learning methods, and mark every competency as Not Started, In
-                  Progress, or Completed.
-                </p>
-                <p className="text-[13px] text-ink-secondary font-mono tabular-nums mb-8">
-                  4 Professional Years · {BHMS_SUBJECTS.length} Subjects · {curriculumNodes.length}{' '}
-                  Structured Nodes
-                </p>
-
-                <div className="flex flex-wrap items-center gap-4">
-                  <button
-                    type="button"
-                    onClick={() => setActiveView('cbdc')}
-                    className="h-[44px] px-5 rounded-[12px] bg-[#1B1A18] hover:bg-[#282C35] dark:bg-surface dark:hover:bg-elevated text-[#FEFDFB] dark:text-ink text-[14px] font-medium inline-flex items-center gap-2 clay-btn-transition cursor-pointer"
-                  >
-                    Open CBDC Explorer
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveView('programs')}
-                    className="text-[14px] font-medium text-ink underline underline-offset-4 hover:text-[#1D5FA7] dark:hover:text-[#7CB8FF] inline-flex items-center gap-1.5 clay-btn-transition cursor-pointer"
-                  >
-                    Browse 4 BHMS Years
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+        {/* AIAPGET PREPARATION BANNER (Preserved) */}
+        <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pb-12 sm:pb-14">
+          <div className="relative rounded-[18px] overflow-hidden bg-[#103D30] dark:bg-[#0B2B22] border border-[#C5A45D]/45 shadow-[0_18px_38px_-20px_rgba(11,41,35,0.52)]">
+            <div className="relative z-10 px-6 sm:px-8 py-6 flex flex-col xl:flex-row xl:items-center justify-between gap-6">
+              <div className="flex items-center gap-4 shrink-0">
+                <div className="w-12 h-12 rounded-xl bg-white/8 border border-[#C5A45D]/45 flex items-center justify-center text-[#DFC487] shrink-0">
+                  <Stethoscope className="w-6 h-6" />
+                </div>
+                <div>
+                  <h2 className="font-serif text-[23px] sm:text-[26px] font-bold text-white leading-tight">
+                    AIAPGET Preparation
+                  </h2>
+                  <p className="text-[13.5px] text-white/80 mt-0.5">Your Success, Our Mission</p>
                 </div>
               </div>
 
-              <div className="lg:col-span-6 min-h-[320px] lg:min-h-[440px]">
-                <ClayIllustration
-                  src={VISUAL_ASSETS.cbdcDesk}
-                  alt="3D matte clay illustration of four ascending curriculum blocks with a chartreuse keystone, miniature compass, and syllabus map"
-                />
-              </div>
-            </div>
-          </div>
-        </section>
+              <div aria-hidden="true" className="hidden xl:block w-px h-11 bg-white/15 shrink-0" />
 
-        {/* 5. FEATURE BAND 2 — PASTEL CORAL PANEL (#FFF3ED) · DIGITAL NOTES & MATERIA MEDICA */}
-        <section className="max-w-[1280px] mx-auto px-5 sm:px-8 py-10 lg:py-16">
-          <div className="clay-panel-coral border border-[#F6DFD3] dark:border-[#3A2820] p-7 sm:p-12 lg:p-16">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-stretch">
-              <div className="lg:col-span-6 order-2 lg:order-1 min-h-[320px] lg:min-h-[440px]">
-                <ClayIllustration
-                  src={VISUAL_ASSETS.botanicalPlate}
-                  alt="3D matte clay illustration of an open monograph book with coral ribbon bookmarks, frosted globule phial, terracotta mortar and pestle, and chamomile"
-                />
-              </div>
-
-              <div className="lg:col-span-6 order-1 lg:order-2 flex flex-col justify-center">
-                <p className="text-[13px] font-mono font-medium text-[#C24E1E] dark:text-[#FF966B] mb-4">
-                  02 · Digital Notes &amp; Materia Medica Library
-                </p>
-                <h2 className="clay-headline-band text-ink mb-6">
-                  Notes crafted for deep reading{' '}
-                  <span className="text-[#C24E1E] dark:text-[#FF966B]">and rapid recall.</span>
-                </h2>
-                <p className="text-[16px] text-ink-secondary leading-[1.55] mb-6 max-w-[479px]">
-                  Read detailed Organon monographs, one-page revision sheets, thermal comparison
-                  tables, mnemonics, and handwritten sheet references. Bookmark key topics, track
-                  reading progress, and print cleanly in black-on-white.
-                </p>
-                <p className="text-[13px] text-ink-secondary font-mono tabular-nums mb-8">
-                  13 Note Categories · {notes.length} Published Monographs · Print-Safe Layout
-                </p>
-
-                <div className="flex flex-wrap items-center gap-4">
-                  {/* Single mid-page chartreuse-lime CTA per Claymation spec */}
-                  <button
-                    type="button"
-                    onClick={() => setActiveView('notes')}
-                    className="h-[44px] px-5 rounded-[12px] bg-lime-accent hover:bg-lime-deep text-[#1B1A18] text-[14px] font-semibold inline-flex items-center gap-2 clay-btn-transition cursor-pointer"
-                  >
-                    Open Digital Notes Library
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveView('ai-assistant')}
-                    className="text-[14px] font-medium text-ink underline underline-offset-4 hover:text-[#C24E1E] dark:hover:text-[#FF966B] inline-flex items-center gap-1.5 clay-btn-transition cursor-pointer"
-                  >
-                    Ask Note-Grounded AI
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 6. FEATURE BAND 3 — WARM SAND PANEL (#F4F3F0) · CBT ENGINE & AIAPGET TABLE SHOWCASE */}
-        <section className="max-w-[1280px] mx-auto px-5 sm:px-8 py-10 lg:py-16">
-          <div className="bg-band-sand border border-line rounded-[24px] p-7 sm:p-12 lg:p-16">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-stretch">
-              <div className="lg:col-span-6 flex flex-col justify-center">
-                <p className="text-[13px] font-mono font-medium text-[#166858] dark:text-[#5FD1B8] mb-4">
-                  03 · Online CBT Engine &amp; AIAPGET Track
-                </p>
-                <h2 className="clay-headline-band text-ink mb-6">
-                  Authentic exam pressure,{' '}
-                  <span className="text-[#166858] dark:text-[#5FD1B8]">transparent analytics.</span>
-                </h2>
-                <p className="text-[16px] text-ink-secondary leading-[1.55] mb-6 max-w-[479px]">
-                  Attempt {tests.length} timed CBT test series or generate custom exams from your
-                  missed questions—complete with NTA AIAPGET +4 / -1 marking, question palettes,
-                  mark-for-review controls, and strict PYQ provenance tags.
-                </p>
-
-                {/* Compact Data / Blueprint Showcase Panel */}
-                <div className="bg-canvas border border-line rounded-[18px] p-4 mb-8">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-xs font-mono text-ink-muted">
-                        FREE ACADEMIC ACCESS · ALL MODULES INCLUDED
-                      </p>
-                      <p className="text-sm font-semibold text-ink tabular-nums mt-0.5">
-                        {tests.length} CBT Test Series · {questions.length} Tagged Questions · 12
-                        AIAPGET Subjects
-                      </p>
-                    </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-5 flex-1">
+                {(
+                  [
+                    { label: 'Previous Year Papers', icon: FileSpreadsheet, view: 'aiapget-pyq' as AppView },
+                    { label: 'Subject-wise Practice', icon: ClipboardCheck, view: 'mcq' as AppView },
+                    { label: 'Mock Tests', icon: BarChart3, view: 'tests' as AppView },
+                    { label: 'Performance Tracking', icon: TrendingUp, view: 'revision' as AppView },
+                  ] as const
+                ).map((feature) => {
+                  const Icon = feature.icon;
+                  return (
                     <button
+                      key={feature.label}
                       type="button"
-                      onClick={() => setShowBlueprint((prev) => !prev)}
-                      className="text-xs font-semibold text-ink hover:text-ink-secondary inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                      onClick={() => navigateTo(feature.view)}
+                      className="flex items-center gap-2.5 text-left rounded-lg px-2.5 py-2 hover:bg-white/10 transition-colors cursor-pointer group"
                     >
-                      {showBlueprint ? 'Hide' : 'Blueprint'}
-                      <ChevronDown
-                        className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                          showBlueprint ? 'rotate-180' : ''
-                        }`}
-                      />
+                      <Icon className="w-5 h-5 text-[#DFC487] shrink-0" strokeWidth={1.75} />
+                      <span className="text-[13px] font-medium text-white/95 leading-snug">
+                        {feature.label}
+                      </span>
                     </button>
-                  </div>
-
-                  {showBlueprint && (
-                    <div className="mt-4 pt-3 border-t border-line overflow-x-auto">
-                      <table className="w-full text-xs text-left">
-                        <thead className="text-ink-muted font-mono">
-                          <tr>
-                            <th className="py-1.5 pr-3 font-medium">Subject</th>
-                            <th className="py-1.5 px-2 font-medium text-right">Questions</th>
-                            <th className="py-1.5 pl-2 font-medium text-right">Marks (+4)</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-line tabular-nums font-mono">
-                          {AIAPGET_SUBJECT_BLUEPRINT.map((row) => (
-                            <tr key={row.subject} className="hover:bg-subtle/70">
-                              <td className="py-1.5 pr-3 font-sans text-ink">{row.subject}</td>
-                              <td className="py-1.5 px-2 text-right text-ink-secondary">
-                                {row.questions}Q
-                              </td>
-                              <td className="py-1.5 pl-2 text-right text-ink">
-                                {row.questions * 4}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-4">
-                  <button
-                    type="button"
-                    onClick={() => setActiveView('tests')}
-                    className="h-[44px] px-5 rounded-[12px] bg-[#1B1A18] hover:bg-[#282C35] dark:bg-surface dark:hover:bg-elevated text-[#FEFDFB] dark:text-ink text-[14px] font-medium inline-flex items-center gap-2 clay-btn-transition cursor-pointer"
-                  >
-                    Launch CBT Test Engine
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveView('pyq')}
-                    className="text-[14px] font-medium text-ink underline underline-offset-4 hover:text-[#166858] dark:hover:text-[#5FD1B8] inline-flex items-center gap-1.5 clay-btn-transition cursor-pointer"
-                  >
-                    Inspect Source-Labeled PYQs
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                  );
+                })}
               </div>
 
-              <div className="lg:col-span-6 min-h-[320px] lg:min-h-[440px]">
-                <ClayIllustration
-                  src={VISUAL_ASSETS.readingRoom}
-                  alt="3D matte clay illustration of a desktop chronometer timer, stacked ivory and charcoal flashcards, chartreuse checkmark tile, and sculpted stethoscope"
-                />
+              <div className="shrink-0">
+                <button
+                  type="button"
+                  onClick={() => navigateTo('aiapget')}
+                  className="w-full xl:w-auto h-[44px] px-7 rounded-full bg-[#DFC487] hover:bg-[#C5A45D] text-[#103D30] text-[14px] font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors whitespace-nowrap"
+                >
+                  Start Now
+                  <ArrowRight className="w-4 h-4" />
+                </button>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 7. BOTTOM-OF-PAGE EDITORIAL LINK TILE ROW (Governance, Clinical, Revision) */}
-        <section className="max-w-[1280px] mx-auto px-5 sm:px-8 pt-10 pb-20 lg:pt-14 lg:pb-24">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
-            <div>
-              <p className="text-[13px] font-mono text-ink-muted mb-2">
-                Complete Clinical &amp; Institutional Toolkit
-              </p>
-              <h2 className="clay-statement-lg text-ink">
-                Built on four-stage academic review.
-              </h2>
+        {/* VERIFIED LIVE PLATFORM STATISTICS STRIP */}
+        <section className="border-t border-[#C5A45D]/25 dark:border-[#1B332B] bg-white dark:bg-[#0D1B16]">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-y-6 lg:gap-y-0 lg:divide-x divide-[#103D30]/12 dark:divide-white/10">
+              <div className="flex items-center justify-start sm:justify-center gap-3.5 px-3 sm:px-5">
+                <span className="w-11 h-11 rounded-xl bg-[#F7F4EA] dark:bg-[#162C24] border border-[#C5A45D]/35 text-[#103D30] dark:text-[#DFC487] flex items-center justify-center shrink-0">
+                  <Award className="w-5 h-5" />
+                </span>
+                <div>
+                  <p className="font-display text-[24px] sm:text-[26px] font-bold text-[#103D30] dark:text-[#F4F2EC] leading-none tabular-nums">
+                    {BHMS_SUBJECTS.length}
+                  </p>
+                  <p className="text-[12.5px] font-medium text-ink-secondary mt-1">
+                    Official NCH Subjects
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-start sm:justify-center gap-3.5 px-3 sm:px-5">
+                <span className="w-11 h-11 rounded-xl bg-[#F7F4EA] dark:bg-[#162C24] border border-[#C5A45D]/35 text-[#103D30] dark:text-[#DFC487] flex items-center justify-center shrink-0">
+                  <Layers className="w-5 h-5" />
+                </span>
+                <div>
+                  <p className="font-display text-[24px] sm:text-[26px] font-bold text-[#103D30] dark:text-[#F4F2EC] leading-none tabular-nums">
+                    {curriculumNodes.length}
+                  </p>
+                  <p className="text-[12.5px] font-medium text-ink-secondary mt-1">
+                    CBDC Competencies
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-start sm:justify-center gap-3.5 px-3 sm:px-5">
+                <span className="w-11 h-11 rounded-xl bg-[#F7F4EA] dark:bg-[#162C24] border border-[#C5A45D]/35 text-[#103D30] dark:text-[#DFC487] flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-5 h-5" />
+                </span>
+                <div>
+                  <p className="font-display text-[24px] sm:text-[26px] font-bold text-[#103D30] dark:text-[#F4F2EC] leading-none tabular-nums">
+                    {questions.length}
+                  </p>
+                  <p className="text-[12.5px] font-medium text-ink-secondary mt-1">
+                    Source-Labeled Qs
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-start sm:justify-center gap-3.5 px-3 sm:px-5">
+                <span className="w-11 h-11 rounded-xl bg-[#F7F4EA] dark:bg-[#162C24] border border-[#C5A45D]/35 text-[#103D30] dark:text-[#DFC487] flex items-center justify-center shrink-0">
+                  <FileCheck2 className="w-5 h-5" />
+                </span>
+                <div>
+                  <p className="font-display text-[24px] sm:text-[26px] font-bold text-[#103D30] dark:text-[#F4F2EC] leading-none tabular-nums">
+                    {liveStudyModuleCount}
+                  </p>
+                  <p className="text-[12.5px] font-medium text-ink-secondary mt-1">
+                    Notes, Tests &amp; PYQ Sets
+                  </p>
+                </div>
+              </div>
             </div>
-            <p className="text-[14px] text-ink-secondary max-w-md leading-[1.5]">
-              Every note and question passes Draft → Faculty Review → Admin Approval → Published.
-              Zero fabricated PYQs, synthetic ranks, or fake reviews.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            {/* Lead dark-accent sculptural card */}
-            <button
-              type="button"
-              onClick={() => setActiveView('clinical-cases')}
-              className="text-left rounded-[20px] bg-[#1B1A18] text-[#FEFDFB] p-7 flex flex-col justify-between min-h-[210px] hover:bg-[#282C35] clay-btn-transition cursor-pointer group"
-            >
-              <div className="flex items-center justify-between gap-3 mb-6">
-                <span className="text-xs font-mono text-lime-accent">Clinical &amp; Viva</span>
-                <Stethoscope className="w-5 h-5 text-lime-accent" />
-              </div>
-              <div>
-                <h3 className="font-display text-2xl font-medium tracking-[-0.025em] text-white mb-2">
-                  Clinical Cases, OSPE &amp; Viva Prep
-                </h3>
-                <p className="text-[14px] text-white/75 leading-[1.5] mb-4">
-                  Anonymized clinical cases with HPI, differentials, repertorial analysis, and
-                  university practical checklists.
-                </p>
-                <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-lime-accent">
-                  Open Clinical Modules
-                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-                </span>
-              </div>
-            </button>
-
-            {/* Cream tile 2 */}
-            <button
-              type="button"
-              onClick={() => setActiveView('revision')}
-              className="clay-mini-tile text-left p-7 flex flex-col justify-between min-h-[210px] cursor-pointer group"
-            >
-              <div className="flex items-center justify-between gap-3 mb-6">
-                <span className="text-xs font-mono text-ink-muted">Retention &amp; Schedule</span>
-                <BookMarked className="w-5 h-5 text-ink" />
-              </div>
-              <div>
-                <h3 className="font-display text-2xl font-medium tracking-[-0.025em] text-ink mb-2">
-                  Revision Centre &amp; Academic Planner
-                </h3>
-                <p className="text-[14px] text-ink-secondary leading-[1.5] mb-4">
-                  Flashcards, bookmarked MCQs, mistake re-practice decks, and daily, weekly, and
-                  exam-countdown targets.
-                </p>
-                <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink">
-                  Open Revision Centre
-                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-                </span>
-              </div>
-            </button>
-
-            {/* Cream tile 3 */}
-            <button
-              type="button"
-              onClick={() => setActiveView('faculty-directory')}
-              className="clay-mini-tile text-left p-7 flex flex-col justify-between min-h-[210px] cursor-pointer group"
-            >
-              <div className="flex items-center justify-between gap-3 mb-6">
-                <span className="text-xs font-mono text-ink-muted">Faculty &amp; Multi-AYUSH</span>
-                <FileText className="w-5 h-5 text-ink" />
-              </div>
-              <div>
-                <h3 className="font-display text-2xl font-medium tracking-[-0.025em] text-ink mb-2">
-                  Faculty Editorial Panels &amp; Doubt Desk
-                </h3>
-                <p className="text-[14px] text-ink-secondary leading-[1.5] mb-4">
-                  Subject review panels, faculty doubt resolution, and isolated registries ready for
-                  Ayurveda, Unani, and Siddha.
-                </p>
-                <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink">
-                  Meet Faculty Panels
-                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-                </span>
-              </div>
-            </button>
           </div>
         </section>
       </main>
 
-      {/* 8. FOOTER SITTING ON FULL-BLEED CLAY HILLS & BOTANICAL BEADS GRAPHIC */}
-      <footer className="relative bg-[#FFFDF9] dark:bg-surface border-t border-line overflow-hidden">
-        <div className="relative z-10 max-w-[1280px] mx-auto px-5 sm:px-8 pt-16 pb-40 sm:pb-52">
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-8 pb-12 border-b border-line">
-            <div className="col-span-2 sm:col-span-4 lg:col-span-2">
-              <BrandMark onClick={() => setActiveView('home')} compact />
-              <p className="text-[14px] text-ink-secondary max-w-sm leading-[1.55] mt-3.5">
-                Digital academic learning library, NCH CBDC syllabus explorer, and CBT test engine
-                for BHMS students and AIAPGET Homoeopathy aspirants.
-              </p>
-              <p className="mt-4 inline-flex items-center gap-1.5 text-xs font-mono text-ink-muted">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#166858] dark:text-[#5FD1B8]" />
-                NCH CBDC Regulations 2022 · Homoeopathy Active
-              </p>
+      {/* DEEP FOREST-GREEN & CHAMPAGNE GOLD FOOTER */}
+      <footer className="bg-[#0B2B22] text-white border-t border-[#C5A45D]/35">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
+            {/* Left Brand Identity */}
+            <div className="lg:col-span-4 flex flex-col items-center lg:items-start text-center lg:text-left">
+              <HeaderBrandLogo onClick={() => navigateTo('home')} />
             </div>
 
-            <div>
-              <p className="text-xs font-mono text-ink-muted mb-3.5">BHMS Programs</p>
-              <ul className="space-y-2.5 text-[14px] text-ink">
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedYearFilter('first_prof');
-                      setActiveView('programs');
-                    }}
-                    className="hover:text-ink-secondary cursor-pointer"
-                  >
-                    First Prof. BHMS
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedYearFilter('second_prof');
-                      setActiveView('programs');
-                    }}
-                    className="hover:text-ink-secondary cursor-pointer"
-                  >
-                    Second Prof. BHMS
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedYearFilter('third_prof');
-                      setActiveView('programs');
-                    }}
-                    className="hover:text-ink-secondary cursor-pointer"
-                  >
-                    Third Prof. BHMS
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedYearFilter('final_prof');
-                      setActiveView('programs');
-                    }}
-                    className="hover:text-ink-secondary cursor-pointer"
-                  >
-                    Final Prof. BHMS
-                  </button>
-                </li>
-              </ul>
+            {/* Center Links + Founded By Credit */}
+            <div className="lg:col-span-5 flex flex-col items-center space-y-3">
+              <nav
+                aria-label="Footer navigation"
+                className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[13px] text-white/85"
+              >
+                <button
+                  type="button"
+                  onClick={() => navigateTo('founder')}
+                  className="hover:text-[#DFC487] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  About Founder
+                </button>
+                <span aria-hidden="true" className="text-white/25">|</span>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('contact')}
+                  className="hover:text-[#DFC487] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Contact Us
+                </button>
+                <span aria-hidden="true" className="text-white/25">|</span>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('legal')}
+                  className="hover:text-[#DFC487] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Privacy Policy
+                </button>
+                <span aria-hidden="true" className="text-white/25">|</span>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('legal')}
+                  className="hover:text-[#DFC487] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Terms &amp; Conditions
+                </button>
+              </nav>
+
+              <div className="flex items-center gap-3 w-full max-w-[340px]">
+                <span
+                  aria-hidden="true"
+                  className="h-px flex-1 bg-gradient-to-r from-transparent to-[#C5A45D]/60"
+                />
+                <button
+                  type="button"
+                  onClick={() => navigateTo('founder')}
+                  className="font-serif italic text-[14.5px] text-[#DFC487] hover:underline underline-offset-4 cursor-pointer whitespace-nowrap"
+                >
+                  Founded by Dr. Harshika Singh
+                </button>
+                <span
+                  aria-hidden="true"
+                  className="h-px flex-1 bg-gradient-to-l from-transparent to-[#C5A45D]/60"
+                />
+              </div>
             </div>
 
-            <div>
-              <p className="text-xs font-mono text-ink-muted mb-3.5">Study &amp; Exams</p>
-              <ul className="space-y-2.5 text-[14px] text-ink">
-                <li>
-                  <button type="button" onClick={() => setActiveView('cbdc')} className="hover:text-ink-secondary cursor-pointer">
-                    CBDC Explorer
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={() => setActiveView('notes')} className="hover:text-ink-secondary cursor-pointer">
-                    Digital Notes
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={() => setActiveView('pyq')} className="hover:text-ink-secondary cursor-pointer">
-                    PYQ Bank
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={() => setActiveView('tests')} className="hover:text-ink-secondary cursor-pointer">
-                    CBT Test Engine
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={() => setActiveView('practical-viva')} className="hover:text-ink-secondary cursor-pointer">
-                    Practical &amp; Viva
-                  </button>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <p className="text-xs font-mono text-ink-muted mb-3.5">Institution</p>
-              <ul className="space-y-2.5 text-[14px] text-ink">
-                <li>
-                  <button type="button" onClick={() => setActiveView('faculty-directory')} className="hover:text-ink-secondary cursor-pointer">
-                    Faculty Panels
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={() => setActiveView('about')} className="hover:text-ink-secondary cursor-pointer">
-                    About AYUSH Universe
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={() => setActiveView('contact')} className="hover:text-ink-secondary cursor-pointer">
-                    Contact &amp; Support
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={() => setActiveView('legal')} className="hover:text-ink-secondary cursor-pointer">
-                    Privacy &amp; Policies
-                  </button>
-                </li>
-              </ul>
+            {/* Right Subtle, Professional Social Connections */}
+            <div className="lg:col-span-3 flex items-center justify-center lg:justify-end gap-2.5">
+              <a
+                href="https://wa.me/919258715490"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="WhatsApp direct chat with Dr. Harshika Singh"
+                title="WhatsApp"
+                className="w-9 h-9 border border-white/20 hover:border-[#C5A45D] text-white/80 hover:text-[#DFC487] flex items-center justify-center transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5A45D]"
+              >
+                <WhatsAppIcon className="w-4 h-4" />
+              </a>
+              <a
+                href="https://www.instagram.com/drharshikawellness/"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Dr. Harshika Singh on Instagram"
+                title="Instagram"
+                className="w-9 h-9 border border-white/20 hover:border-[#C5A45D] text-white/80 hover:text-[#DFC487] flex items-center justify-center transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5A45D]"
+              >
+                <InstagramIcon className="w-4 h-4" />
+              </a>
+              <a
+                href="https://www.facebook.com/drharshikawellness/"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Dr. Harshika Singh on Facebook"
+                title="Facebook"
+                className="w-9 h-9 border border-white/20 hover:border-[#C5A45D] text-white/80 hover:text-[#DFC487] flex items-center justify-center transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5A45D]"
+              >
+                <FacebookIcon className="w-4 h-4" />
+              </a>
+              <a
+                href="https://www.drharshika.in"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Visit Dr. Harshika Singh website drharshika.in"
+                title="drharshika.in"
+                className="h-9 px-3 border border-white/20 hover:border-[#C5A45D] text-white/80 hover:text-[#DFC487] inline-flex items-center gap-1.5 text-[12px] font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5A45D] whitespace-nowrap"
+              >
+                <Globe className="w-3.5 h-3.5" />
+                <span>drharshika.in</span>
+              </a>
             </div>
           </div>
 
-          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-ink-secondary">
-            <p>© {new Date().getFullYear()} AYUSH Universe. Pure digital academic study platform.</p>
-            <p className="font-mono text-ink-muted">No video lectures · Verified CBDC &amp; PYQ Provenance</p>
+          <div className="pt-4 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11.5px] text-white/60">
+            <p>
+              &copy; {new Date().getFullYear()} AYUSH UNIVERSE &middot; An Educational Initiative by
+              Dr. Harshika Singh
+            </p>
+            <p className="font-serif italic text-[#DFC487]/90">
+              Building a more accessible and connected future for AYUSH education.
+            </p>
           </div>
-        </div>
-
-        {/* Full-bleed illustrated clay hills & botanical pebbles graphic anchored at footer base */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-36 sm:h-48 overflow-hidden opacity-95 dark:opacity-30"
-        >
-          <img
-            src={VISUAL_ASSETS.footerHills}
-            alt=""
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-cover object-bottom"
-          />
-          <div className="absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-[#FFFDF9] dark:from-surface to-transparent" />
         </div>
       </footer>
     </div>

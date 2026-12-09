@@ -1,4 +1,5 @@
 import type {
+  AiapgetPaper,
   AyushStream,
   ClinicalCase,
   CurriculumNode,
@@ -8,13 +9,44 @@ import type {
   StudyNote,
   TestDefinition,
 } from '../types/academy';
+import {
+  OTHER_THIRD_PROF_CURRICULUM_NODES,
+  PHARMACOLOGY_CURRICULUM_NODES,
+  PHARMACOLOGY_OFFICIAL_NOTES,
+} from './thirdProfOfficialSyllabus';
+import {
+  AIAPGET_2025_PAPER_RECORD,
+  AIAPGET_2025_QUESTIONS,
+  AIAPGET_2025_TEST_DEFINITION,
+} from './aiapget2025Paper';
+import {
+  AIAPGET_2024_PAPER_RECORD,
+  AIAPGET_2024_QUESTIONS,
+  AIAPGET_2024_TEST_DEFINITION,
+} from './aiapget2024Paper';
+import {
+  AIAPGET_2023_PAPER_RECORD,
+  AIAPGET_2023_QUESTIONS,
+  AIAPGET_2023_TEST_DEFINITION,
+} from './aiapget2023Paper';
+import {
+  AIAPGET_2022_PAPER_RECORD,
+  AIAPGET_2022_QUESTIONS,
+  AIAPGET_2022_TEST_DEFINITION,
+} from './aiapget2022Paper';
+import {
+  AIAPGET_2021_PAPER_RECORD,
+  AIAPGET_2021_QUESTIONS,
+  AIAPGET_2021_TEST_DEFINITION,
+} from './aiapget2021Paper';
+import {
+  AIAPGET_2020_PAPER_RECORD,
+  AIAPGET_2020_QUESTIONS,
+  AIAPGET_2020_TEST_DEFINITION,
+} from './aiapget2020Paper';
 
 export const VISUAL_ASSETS = {
-  heroStudy: '/src/assets/images/clay_hero_diorama_1796732316101.jpg',
-  cbdcDesk: '/src/assets/images/clay_cbdc_curriculum_1796732315120.jpg',
-  botanicalPlate: '/src/assets/images/clay_notes_botanical_1796732318015.jpg',
   readingRoom: '/src/assets/images/clay_cbt_engine_1796732317750.jpg',
-  footerHills: '/src/assets/images/clay_footer_hills_1796732317659.jpg',
 };
 
 export const INITIAL_STREAMS: AyushStream[] = [
@@ -369,6 +401,8 @@ export const INITIAL_CURRICULUM_NODES: CurriculumNode[] = [
     approvalStatus: 'published',
     authorUid: 'academy_editorial',
   },
+  ...PHARMACOLOGY_CURRICULUM_NODES,
+  ...OTHER_THIRD_PROF_CURRICULUM_NODES,
 ];
 
 export const INITIAL_NOTES: StudyNote[] = [
@@ -631,6 +665,7 @@ Let **a** = True Positive, **b** = False Positive, **c** = False Negative, **d**
     authorName: 'AYUSH Universe Academic Editorial Board',
     updatedLabel: '2026-12-03',
   },
+  ...PHARMACOLOGY_OFFICIAL_NOTES,
 ];
 
 // Carefully verified, textbook-grounded MCQs and University Questions.
@@ -1093,9 +1128,21 @@ export const INITIAL_QUESTIONS: QuestionItem[] = [
     approvalStatus: 'published',
     authorUid: 'academy_editorial',
   },
+  ...AIAPGET_2025_QUESTIONS,
+  ...AIAPGET_2024_QUESTIONS,
+  ...AIAPGET_2023_QUESTIONS,
+  ...AIAPGET_2022_QUESTIONS,
+  ...AIAPGET_2021_QUESTIONS,
+  ...AIAPGET_2020_QUESTIONS,
 ];
 
 export const INITIAL_TESTS: TestDefinition[] = [
+  AIAPGET_2025_TEST_DEFINITION,
+  AIAPGET_2024_TEST_DEFINITION,
+  AIAPGET_2023_TEST_DEFINITION,
+  AIAPGET_2022_TEST_DEFINITION,
+  AIAPGET_2021_TEST_DEFINITION,
+  AIAPGET_2020_TEST_DEFINITION,
   {
     id: 'test_aiapget_mini_mock',
     streamId: 'homoeopathy',
@@ -1415,3 +1462,32 @@ export const FACULTY_EDITORIAL_PROFILES: FacultyProfile[] = [
     reviewScope: 'Standard biomedical textbook citations and 1st/2nd Prof CBDC learning outcomes.',
   },
 ];
+
+export const INITIAL_AIAPGET_PAPERS: AiapgetPaper[] = [
+  AIAPGET_2025_PAPER_RECORD,
+  AIAPGET_2024_PAPER_RECORD,
+  AIAPGET_2023_PAPER_RECORD,
+  AIAPGET_2022_PAPER_RECORD,
+  AIAPGET_2021_PAPER_RECORD,
+  AIAPGET_2020_PAPER_RECORD,
+  {
+    id: 'aiapget_2019',
+    streamId: 'homoeopathy',
+    year: 2019,
+    title: 'AIAPGET 2019 Homoeopathy Official Question Paper',
+    examBody: 'National Testing Agency (NTA)',
+    sourceLabel: 'Awaiting Official NTA / NDLI Homoeopathy PDF',
+    sourceUrl: '',
+    pdfUrl: '',
+    pdfFileName: '',
+    totalQuestions: 100,
+    durationMins: 90,
+    paperStatus: 'awaiting_pdf',
+    answerKeyStatus: 'unverified',
+    verificationNotes:
+      'Official AIAPGET 2019 Homoeopathy PDF (100 questions, 90 minutes, +4/−1) has not been uploaded yet. Upload the genuine Homoeopathy PDF in Admin Paper Manager to publish verbatim questions.',
+    approvalStatus: 'published',
+    authorUid: 'academy_editorial',
+  },
+];
+

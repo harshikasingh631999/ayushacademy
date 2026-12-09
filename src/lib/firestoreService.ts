@@ -14,6 +14,7 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType, sanitizeDocId } from './firebase';
 import type {
+  AiapgetPaper,
   ApprovalStatus,
   AuditLog,
   AyushStream,
@@ -25,10 +26,12 @@ import type {
   StudyNote,
   TestAttempt,
   TestDefinition,
+  UniversityPyqPaper,
   UserProfile,
   UserRole,
 } from '../types/academy';
 import {
+  INITIAL_AIAPGET_PAPERS,
   INITIAL_CLINICAL_CASES,
   INITIAL_CURRICULUM_NODES,
   INITIAL_NOTES,
@@ -67,6 +70,16 @@ export async function getOrCreateUserProfile(authUser: {
       role,
       studyStreak: 1,
       onboardingCompleted: role === 'super_admin',
+      course: 'BHMS',
+      academicStatus: role === 'super_admin' ? 'other' : 'first_prof',
+      admissionYear: '',
+      expectedCompletionYear: '',
+      learningGoals: [],
+      goalTrack: 'curriculum_only',
+      aiapgetTargetYear: '',
+      aiapgetPrepLevel: '',
+      aiapgetPreferredMode: '',
+      profileCompletionPct: role === 'super_admin' ? 100 : 25,
     };
 
     await setDoc(ref, {
@@ -85,7 +98,23 @@ export async function updateUserProfile(
   updates: Partial<
     Pick<
       UserProfile,
-      'fullName' | 'mobile' | 'profYear' | 'college' | 'session' | 'studyStreak' | 'onboardingCompleted'
+      | 'fullName'
+      | 'mobile'
+      | 'profYear'
+      | 'college'
+      | 'session'
+      | 'studyStreak'
+      | 'onboardingCompleted'
+      | 'course'
+      | 'academicStatus'
+      | 'admissionYear'
+      | 'expectedCompletionYear'
+      | 'learningGoals'
+      | 'goalTrack'
+      | 'aiapgetTargetYear'
+      | 'aiapgetPrepLevel'
+      | 'aiapgetPreferredMode'
+      | 'profileCompletionPct'
     >
   >
 ): Promise<void> {
@@ -100,6 +129,22 @@ export async function updateUserProfile(
     if (updates.session !== undefined) payload.session = updates.session.trim().slice(0, 40);
     if (updates.studyStreak !== undefined) payload.studyStreak = Math.max(0, Math.min(5000, updates.studyStreak));
     if (updates.onboardingCompleted !== undefined) payload.onboardingCompleted = updates.onboardingCompleted;
+    if (updates.course !== undefined) payload.course = updates.course;
+    if (updates.academicStatus !== undefined) payload.academicStatus = updates.academicStatus;
+    if (updates.admissionYear !== undefined) payload.admissionYear = updates.admissionYear.trim().slice(0, 10);
+    if (updates.expectedCompletionYear !== undefined) {
+      payload.expectedCompletionYear = updates.expectedCompletionYear.trim().slice(0, 10);
+    }
+    if (updates.learningGoals !== undefined) {
+      payload.learningGoals = Array.from(new Set(updates.learningGoals.map((g) => g.trim().slice(0, 60)).filter(Boolean))).slice(0, 20);
+    }
+    if (updates.goalTrack !== undefined) payload.goalTrack = updates.goalTrack;
+    if (updates.aiapgetTargetYear !== undefined) payload.aiapgetTargetYear = updates.aiapgetTargetYear.trim().slice(0, 10);
+    if (updates.aiapgetPrepLevel !== undefined) payload.aiapgetPrepLevel = updates.aiapgetPrepLevel;
+    if (updates.aiapgetPreferredMode !== undefined) payload.aiapgetPreferredMode = updates.aiapgetPreferredMode;
+    if (updates.profileCompletionPct !== undefined) {
+      payload.profileCompletionPct = Math.max(0, Math.min(100, Math.round(updates.profileCompletionPct)));
+    }
 
     await updateDoc(ref, payload);
   } catch (error) {
@@ -122,7 +167,7 @@ export async function updateUserRoleByAdmin(targetUid: string, role: UserRole): 
 export async function listAllUsersAdmin(): Promise<UserProfile[]> {
   const path = 'users';
   try {
-    const snap = await getDocs(query(collection(db, path), limit(100)));
+    const snap = await getDocs(query(collection(db, path), limit(500)));
     return snap.docs.map((d) => d.data() as UserProfile);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
@@ -170,8 +215,8 @@ export async function fetchCurriculumNodes(includeDrafts: boolean): Promise<Curr
   const path = 'curriculumNodes';
   try {
     const q = includeDrafts
-      ? query(collection(db, path), limit(120))
-      : query(collection(db, path), where('approvalStatus', '==', 'published'), limit(120));
+      ? query(collection(db, path), limit(300))
+      : query(collection(db, path), where('approvalStatus', '==', 'published'), limit(300));
     const snap = await getDocs(q);
     return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CurriculumNode, 'id'>) }));
   } catch (error) {
@@ -196,10 +241,36 @@ export async function fetchQuestions(includeDrafts: boolean): Promise<QuestionIt
   const path = 'questions';
   try {
     const q = includeDrafts
-      ? query(collection(db, path), limit(200))
-      : query(collection(db, path), where('approvalStatus', '==', 'published'), limit(200));
+      ? query(collection(db, path), limit(600))
+      : query(collection(db, path), where('approvalStatus', '==', 'published'), limit(600));
     const snap = await getDocs(q);
     return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<QuestionItem, 'id'>) }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchAiapgetPapers(includeDrafts: boolean): Promise<AiapgetPaper[]> {
+  const path = 'aiapgetPapers';
+  try {
+    const q = includeDrafts
+      ? query(collection(db, path), limit(60))
+      : query(collection(db, path), where('approvalStatus', '==', 'published'), limit(60));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AiapgetPaper, 'id'>) }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchUniversityPyqPapers(includeDrafts: boolean): Promise<UniversityPyqPaper[]> {
+  const path = 'universityPyqPapers';
+  try {
+    const q = includeDrafts
+      ? query(collection(db, path), limit(400))
+      : query(collection(db, path), where('approvalStatus', '==', 'published'), limit(400));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<UniversityPyqPaper, 'id'>) }));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -594,7 +665,7 @@ export async function createTestDocument(
 
 export async function updateContentApprovalStatus(
   actor: { uid: string; email: string },
-  collectionName: 'curriculumNodes' | 'notes' | 'questions' | 'tests' | 'clinicalCases',
+  collectionName: 'curriculumNodes' | 'notes' | 'questions' | 'tests' | 'clinicalCases' | 'aiapgetPapers',
   docId: string,
   nextStatus: ApprovalStatus
 ): Promise<void> {
@@ -608,6 +679,302 @@ export async function updateContentApprovalStatus(
     await logAuditEvent(actor, `SET_STATUS_${nextStatus.toUpperCase()}`, collectionName, id, `Updated ${collectionName}/${id} to ${nextStatus}`);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function upsertAiapgetPaper(
+  actor: { uid: string; email: string },
+  paper: Omit<AiapgetPaper, 'authorUid' | 'createdAt' | 'updatedAt'>
+): Promise<string> {
+  const id = sanitizeDocId(paper.id || `aiapget_${paper.year}`);
+  const path = `aiapgetPapers/${id}`;
+  try {
+    const ref = doc(db, 'aiapgetPapers', id);
+    const snap = await getDoc(ref);
+    const baseFields = {
+      year: Math.max(2015, Math.min(2035, Math.round(Number(paper.year) || 2024))),
+      title: paper.title.trim().slice(0, 200),
+      examBody: paper.examBody.trim().slice(0, 120) || 'National Testing Agency (NTA)',
+      sourceLabel: paper.sourceLabel.trim().slice(0, 160),
+      sourceUrl: paper.sourceUrl.trim().slice(0, 500),
+      pdfUrl: paper.pdfUrl.trim().slice(0, 500),
+      pdfFileName: paper.pdfFileName.trim().slice(0, 160),
+      totalQuestions: Math.max(0, Math.min(250, Math.round(Number(paper.totalQuestions) || 120))),
+      durationMins: Math.max(15, Math.min(300, Math.round(Number(paper.durationMins) || 120))),
+      paperStatus: paper.paperStatus,
+      answerKeyStatus: paper.answerKeyStatus,
+      verificationNotes: paper.verificationNotes.trim().slice(0, 1000),
+      approvalStatus: paper.approvalStatus,
+      updatedAt: serverTimestamp(),
+    };
+
+    if (snap.exists()) {
+      await updateDoc(ref, baseFields);
+      await logAuditEvent(actor, 'UPDATE_AIAPGET_PAPER', 'aiapgetPapers', id, `Updated AIAPGET ${baseFields.year} paper (${baseFields.paperStatus}, key: ${baseFields.answerKeyStatus})`);
+    } else {
+      await setDoc(ref, {
+        streamId: sanitizeDocId(paper.streamId || 'homoeopathy'),
+        ...baseFields,
+        authorUid: actor.uid,
+        createdAt: serverTimestamp(),
+      });
+      await logAuditEvent(actor, 'CREATE_AIAPGET_PAPER', 'aiapgetPapers', id, `Created AIAPGET ${baseFields.year} paper record`);
+    }
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteAiapgetPaper(
+  actor: { uid: string; email: string },
+  paperId: string
+): Promise<void> {
+  const id = sanitizeDocId(paperId);
+  const path = `aiapgetPapers/${id}`;
+  try {
+    await deleteDoc(doc(db, 'aiapgetPapers', id));
+    await logAuditEvent(actor, 'DELETE_AIAPGET_PAPER', 'aiapgetPapers', id, `Deleted AIAPGET paper ${id}`);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function createUniversityPyqPaper(
+  actor: { uid: string; email: string },
+  paper: Omit<UniversityPyqPaper, 'id' | 'authorUid' | 'createdAt' | 'updatedAt'>
+): Promise<string> {
+  const id = sanitizeDocId(
+    `uni_${paper.profYear}_${paper.examYear}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`
+  );
+  const path = `universityPyqPapers/${id}`;
+  try {
+    const payload = {
+      streamId: sanitizeDocId(paper.streamId || 'homoeopathy'),
+      course: paper.course || 'BHMS',
+      profYear: paper.profYear,
+      universityName: paper.universityName.trim().slice(0, 160),
+      examYear: Math.max(1990, Math.min(2035, Math.round(Number(paper.examYear)))),
+      examType: paper.examType || 'Regular',
+      paperNumber: (paper.paperNumber || '').trim().slice(0, 40),
+      subjectCode: paper.subjectCode.trim().slice(0, 40),
+      subjectName: paper.subjectName.trim().slice(0, 160),
+      title: paper.title.trim().slice(0, 220),
+      pdfUrl: paper.pdfUrl.trim().slice(0, 500),
+      pdfFileName: paper.pdfFileName.trim().slice(0, 200),
+      fileSizeBytes: Math.max(0, Math.min(20000000, Math.round(Number(paper.fileSizeBytes) || 0))),
+      notes: (paper.notes || '').trim().slice(0, 500),
+      approvalStatus: paper.approvalStatus,
+      authorUid: actor.uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    await setDoc(doc(db, 'universityPyqPapers', id), payload);
+    await logAuditEvent(
+      actor,
+      'UPLOAD_UNIVERSITY_PYQ',
+      'universityPyqPapers',
+      id,
+      `Uploaded ${payload.universityName} ${payload.examYear} ${payload.subjectName} (${payload.profYear})`
+    );
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateUniversityPyqPaper(
+  actor: { uid: string; email: string },
+  paperId: string,
+  updates: Partial<
+    Pick<
+      UniversityPyqPaper,
+      | 'profYear'
+      | 'universityName'
+      | 'examYear'
+      | 'examType'
+      | 'paperNumber'
+      | 'subjectCode'
+      | 'subjectName'
+      | 'title'
+      | 'pdfUrl'
+      | 'pdfFileName'
+      | 'fileSizeBytes'
+      | 'notes'
+      | 'approvalStatus'
+    >
+  >
+): Promise<void> {
+  const id = sanitizeDocId(paperId);
+  const path = `universityPyqPapers/${id}`;
+  try {
+    const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+    if (updates.profYear !== undefined) payload.profYear = updates.profYear;
+    if (updates.universityName !== undefined) payload.universityName = updates.universityName.trim().slice(0, 160);
+    if (updates.examYear !== undefined) {
+      payload.examYear = Math.max(1990, Math.min(2035, Math.round(Number(updates.examYear))));
+    }
+    if (updates.examType !== undefined) payload.examType = updates.examType;
+    if (updates.paperNumber !== undefined) payload.paperNumber = updates.paperNumber.trim().slice(0, 40);
+    if (updates.subjectCode !== undefined) payload.subjectCode = updates.subjectCode.trim().slice(0, 40);
+    if (updates.subjectName !== undefined) payload.subjectName = updates.subjectName.trim().slice(0, 160);
+    if (updates.title !== undefined) payload.title = updates.title.trim().slice(0, 220);
+    if (updates.pdfUrl !== undefined) payload.pdfUrl = updates.pdfUrl.trim().slice(0, 500);
+    if (updates.pdfFileName !== undefined) payload.pdfFileName = updates.pdfFileName.trim().slice(0, 200);
+    if (updates.fileSizeBytes !== undefined) {
+      payload.fileSizeBytes = Math.max(0, Math.min(20000000, Math.round(Number(updates.fileSizeBytes) || 0)));
+    }
+    if (updates.notes !== undefined) payload.notes = updates.notes.trim().slice(0, 500);
+    if (updates.approvalStatus !== undefined) payload.approvalStatus = updates.approvalStatus;
+
+    await updateDoc(doc(db, 'universityPyqPapers', id), payload);
+    await logAuditEvent(
+      actor,
+      'UPDATE_UNIVERSITY_PYQ',
+      'universityPyqPapers',
+      id,
+      `Updated university exam paper ${id}`
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteUniversityPyqPaper(
+  actor: { uid: string; email: string },
+  paperId: string
+): Promise<void> {
+  const id = sanitizeDocId(paperId);
+  const path = `universityPyqPapers/${id}`;
+  try {
+    await deleteDoc(doc(db, 'universityPyqPapers', id));
+    await logAuditEvent(
+      actor,
+      'DELETE_UNIVERSITY_PYQ',
+      'universityPyqPapers',
+      id,
+      `Deleted university exam paper ${id}`
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function updateQuestionDocument(
+  actor: { uid: string; email: string },
+  questionId: string,
+  updates: Partial<
+    Pick<
+      QuestionItem,
+      | 'subjectCode'
+      | 'subjectName'
+      | 'topic'
+      | 'sourceType'
+      | 'difficulty'
+      | 'prompt'
+      | 'options'
+      | 'correctIndex'
+      | 'explanation'
+      | 'reference'
+      | 'approvalStatus'
+    >
+  >
+): Promise<void> {
+  const id = sanitizeDocId(questionId);
+  const path = `questions/${id}`;
+  try {
+    const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+    if (updates.subjectCode !== undefined) payload.subjectCode = updates.subjectCode.slice(0, 40);
+    if (updates.subjectName !== undefined) payload.subjectName = updates.subjectName.slice(0, 160);
+    if (updates.topic !== undefined) payload.topic = updates.topic.trim().slice(0, 200) || 'General';
+    if (updates.sourceType !== undefined) payload.sourceType = updates.sourceType;
+    if (updates.difficulty !== undefined) payload.difficulty = updates.difficulty;
+    if (updates.prompt !== undefined) payload.prompt = updates.prompt.trim().slice(0, 2000);
+    if (updates.options !== undefined) payload.options = updates.options.slice(0, 4).map((o) => o.trim().slice(0, 480));
+    if (updates.correctIndex !== undefined) {
+      payload.correctIndex = Math.max(-1, Math.min(3, Math.round(Number(updates.correctIndex))));
+    }
+    if (updates.explanation !== undefined) {
+      const exp = updates.explanation.trim().slice(0, 3000);
+      payload.explanation = exp.length >= 5 ? exp : 'Answer verification pending official NTA final answer key review.';
+    }
+    if (updates.reference !== undefined) {
+      const ref = updates.reference.trim().slice(0, 400);
+      payload.reference = ref.length >= 2 ? ref : 'NTA AIAPGET Official Paper';
+    }
+    if (updates.approvalStatus !== undefined) payload.approvalStatus = updates.approvalStatus;
+
+    await updateDoc(doc(db, 'questions', id), payload);
+    await logAuditEvent(actor, 'UPDATE_QUESTION', 'questions', id, `Updated question ${id} verification/details`);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function bulkCreateAiapgetQuestions(
+  author: { uid: string; email: string },
+  year: number,
+  items: Array<Omit<QuestionItem, 'id' | 'authorUid' | 'createdAt' | 'updatedAt'>>
+): Promise<number> {
+  const path = `questions/aiapget_${year}_batch`;
+  try {
+    let savedCount = 0;
+    const chunkSize = 40;
+    for (let i = 0; i < items.length; i += chunkSize) {
+      const slice = items.slice(i, i + chunkSize);
+      const batch = writeBatch(db);
+      for (let j = 0; j < slice.length; j++) {
+        const q = slice[j];
+        const id = sanitizeDocId(`aiapget_${year}_q${i + j + 1}_${Date.now().toString(36)}_${j}`);
+        const safeExplanation =
+          q.explanation.trim().length >= 5
+            ? q.explanation.trim().slice(0, 3000)
+            : 'Answer key and detailed explanation pending official NTA final answer key verification.';
+        const safeRef =
+          q.reference.trim().length >= 2
+            ? q.reference.trim().slice(0, 400)
+            : `AIAPGET ${year} Homoeopathy Question Paper`;
+
+        batch.set(doc(db, 'questions', id), {
+          streamId: sanitizeDocId(q.streamId || 'homoeopathy'),
+          examTrack: 'aiapget',
+          profYear: 'aiapget',
+          subjectCode: q.subjectCode.slice(0, 40),
+          subjectName: q.subjectName.slice(0, 160),
+          unit: (q.unit || `AIAPGET ${year} Homoeopathy`).slice(0, 160),
+          chapter: (q.chapter || `AIAPGET ${year}`).slice(0, 160),
+          topic: (q.topic || `AIAPGET ${year} Question`).slice(0, 200),
+          competencyCode: (q.competencyCode || q.subjectCode).slice(0, 60),
+          questionFormat: 'mcq',
+          sourceType: q.sourceType,
+          examName: (q.examName || `AIAPGET ${year} Homoeopathy`).slice(0, 120),
+          pyqYear: Math.max(2015, Math.min(2035, Math.round(year))),
+          difficulty: q.difficulty || 'Moderate',
+          prompt: q.prompt.trim().slice(0, 2000),
+          options: q.options.slice(0, 4).map((o) => o.trim().slice(0, 480)),
+          correctIndex: Math.max(-1, Math.min(3, Math.round(Number(q.correctIndex)))),
+          modelAnswer: '',
+          explanation: safeExplanation,
+          reference: safeRef,
+          approvalStatus: q.approvalStatus,
+          authorUid: author.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        savedCount++;
+      }
+      await batch.commit();
+    }
+    await logAuditEvent(
+      author,
+      'BULK_IMPORT_AIAPGET_PYQ',
+      'questions',
+      `aiapget_${year}`,
+      `Saved ${savedCount} extracted AIAPGET ${year} Homoeopathy questions`
+    );
+    return savedCount;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
 
@@ -632,156 +999,216 @@ export async function submitContactInquiry(
   }
 }
 
-// Controlled Admin Action: Sync Official Starter Catalog into Firestore
+// Controlled Admin Action: Sync Official Starter Catalog into Firestore (chunked batches)
 export async function syncStarterCatalogToFirestore(adminActor: { uid: string; email: string }): Promise<number> {
   let count = 0;
   try {
-    const batch = writeBatch(db);
+    const ops: Array<{ col: string; id: string; data: Record<string, unknown> }> = [];
 
     for (const s of INITIAL_STREAMS) {
-      batch.set(doc(db, 'ayushStreams', sanitizeDocId(s.id)), {
-        code: s.code,
-        name: s.name,
-        description: s.description,
-        active: s.active,
-        updatedAt: serverTimestamp(),
+      ops.push({
+        col: 'ayushStreams',
+        id: sanitizeDocId(s.id),
+        data: {
+          code: s.code,
+          name: s.name,
+          description: s.description,
+          active: s.active,
+          updatedAt: serverTimestamp(),
+        },
       });
-      count++;
     }
 
-    for (const n of INITIAL_CURRICULUM_NODES.slice(0, 10)) {
-      batch.set(doc(db, 'curriculumNodes', sanitizeDocId(n.id)), {
-        streamId: n.streamId,
-        profYear: n.profYear,
-        subjectCode: n.subjectCode,
-        subjectName: n.subjectName,
-        unit: n.unit,
-        chapter: n.chapter,
-        topic: n.topic,
-        competencyCode: n.competencyCode,
-        description: n.description,
-        learningObjectives: n.learningObjectives,
-        expectedOutcomes: n.expectedOutcomes,
-        millerLevel: n.millerLevel,
-        tlMethods: n.tlMethods,
-        assessmentMethods: n.assessmentMethods,
-        curriculumVersion: n.curriculumVersion,
-        approvalStatus: 'published',
-        authorUid: adminActor.uid,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+    for (const n of INITIAL_CURRICULUM_NODES) {
+      ops.push({
+        col: 'curriculumNodes',
+        id: sanitizeDocId(n.id),
+        data: {
+          streamId: n.streamId,
+          profYear: n.profYear,
+          subjectCode: n.subjectCode,
+          subjectName: n.subjectName,
+          unit: n.unit,
+          chapter: n.chapter,
+          topic: n.topic,
+          competencyCode: n.competencyCode,
+          description: n.description,
+          learningObjectives: n.learningObjectives,
+          expectedOutcomes: n.expectedOutcomes,
+          millerLevel: n.millerLevel,
+          tlMethods: n.tlMethods,
+          assessmentMethods: n.assessmentMethods,
+          curriculumVersion: n.curriculumVersion,
+          approvalStatus: 'published',
+          authorUid: adminActor.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        },
       });
-      count++;
     }
 
     for (const note of INITIAL_NOTES) {
-      batch.set(doc(db, 'notes', sanitizeDocId(note.id)), {
-        streamId: note.streamId,
-        profYear: note.profYear,
-        subjectCode: note.subjectCode,
-        subjectName: note.subjectName,
-        unit: note.unit,
-        chapter: note.chapter,
-        topic: note.topic,
-        competencyCode: note.competencyCode,
-        title: note.title,
-        category: note.category,
-        format: note.format,
-        accessTier: note.accessTier,
-        summary: note.summary,
-        content: note.content,
-        handwrittenRef: note.handwrittenRef,
-        bibliography: note.bibliography,
-        version: note.version,
-        allowPrint: note.allowPrint,
-        approvalStatus: 'published',
-        authorUid: adminActor.uid,
-        authorName: note.authorName,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+      ops.push({
+        col: 'notes',
+        id: sanitizeDocId(note.id),
+        data: {
+          streamId: note.streamId,
+          profYear: note.profYear,
+          subjectCode: note.subjectCode,
+          subjectName: note.subjectName,
+          unit: note.unit,
+          chapter: note.chapter,
+          topic: note.topic,
+          competencyCode: note.competencyCode,
+          title: note.title,
+          category: note.category,
+          format: note.format,
+          accessTier: note.accessTier,
+          summary: note.summary,
+          content: note.content,
+          handwrittenRef: note.handwrittenRef,
+          bibliography: note.bibliography,
+          version: note.version,
+          allowPrint: note.allowPrint,
+          approvalStatus: 'published',
+          authorUid: adminActor.uid,
+          authorName: note.authorName,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        },
       });
-      count++;
     }
 
     for (const q of INITIAL_QUESTIONS) {
-      batch.set(doc(db, 'questions', sanitizeDocId(q.id)), {
-        streamId: q.streamId,
-        examTrack: q.examTrack,
-        profYear: q.profYear,
-        subjectCode: q.subjectCode,
-        subjectName: q.subjectName,
-        unit: q.unit,
-        chapter: q.chapter,
-        topic: q.topic,
-        competencyCode: q.competencyCode,
-        questionFormat: q.questionFormat,
-        sourceType: q.sourceType,
-        examName: q.examName,
-        pyqYear: q.pyqYear,
-        difficulty: q.difficulty,
-        prompt: q.prompt,
-        options: q.options,
-        correctIndex: q.correctIndex,
-        modelAnswer: q.modelAnswer,
-        explanation: q.explanation,
-        reference: q.reference,
-        approvalStatus: 'published',
-        authorUid: adminActor.uid,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+      ops.push({
+        col: 'questions',
+        id: sanitizeDocId(q.id),
+        data: {
+          streamId: q.streamId,
+          examTrack: q.examTrack,
+          profYear: q.profYear,
+          subjectCode: q.subjectCode,
+          subjectName: q.subjectName,
+          unit: q.unit,
+          chapter: q.chapter,
+          topic: q.topic,
+          competencyCode: q.competencyCode,
+          questionFormat: q.questionFormat,
+          sourceType: q.sourceType,
+          examName: q.examName,
+          pyqYear: q.pyqYear,
+          difficulty: q.difficulty,
+          prompt: q.prompt,
+          options: q.options,
+          correctIndex: q.correctIndex,
+          modelAnswer: q.modelAnswer,
+          explanation: q.explanation,
+          reference: q.reference,
+          approvalStatus: 'published',
+          authorUid: adminActor.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        },
       });
-      count++;
     }
 
     for (const t of INITIAL_TESTS) {
-      batch.set(doc(db, 'tests', sanitizeDocId(t.id)), {
-        streamId: t.streamId,
-        title: t.title,
-        category: t.category,
-        examTrack: t.examTrack,
-        profYear: t.profYear,
-        subjectCode: t.subjectCode,
-        durationMins: t.durationMins,
-        positiveMarks: t.positiveMarks,
-        negativeMarks: t.negativeMarks,
-        randomize: t.randomize,
-        questionIds: t.questionIds,
-        description: t.description,
-        approvalStatus: 'published',
-        authorUid: adminActor.uid,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+      ops.push({
+        col: 'tests',
+        id: sanitizeDocId(t.id),
+        data: {
+          streamId: t.streamId,
+          title: t.title,
+          category: t.category,
+          examTrack: t.examTrack,
+          profYear: t.profYear,
+          subjectCode: t.subjectCode,
+          durationMins: t.durationMins,
+          positiveMarks: t.positiveMarks,
+          negativeMarks: t.negativeMarks,
+          randomize: t.randomize,
+          questionIds: t.questionIds,
+          description: t.description,
+          approvalStatus: 'published',
+          authorUid: adminActor.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        },
       });
-      count++;
     }
 
     for (const c of INITIAL_CLINICAL_CASES) {
-      batch.set(doc(db, 'clinicalCases', sanitizeDocId(c.id)), {
-        streamId: c.streamId,
-        profYear: c.profYear,
-        subjectCode: c.subjectCode,
-        subjectName: c.subjectName,
-        title: c.title,
-        patientProfile: c.patientProfile,
-        chiefComplaints: c.chiefComplaints,
-        hpi: c.hpi,
-        pastHistory: c.pastHistory,
-        clinicalExam: c.clinicalExam,
-        investigations: c.investigations,
-        differentials: c.differentials,
-        caseAnalysis: c.caseAnalysis,
-        learningQuestions: c.learningQuestions,
-        discussion: c.discussion,
-        approvalStatus: 'published',
-        authorUid: adminActor.uid,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+      ops.push({
+        col: 'clinicalCases',
+        id: sanitizeDocId(c.id),
+        data: {
+          streamId: c.streamId,
+          profYear: c.profYear,
+          subjectCode: c.subjectCode,
+          subjectName: c.subjectName,
+          title: c.title,
+          patientProfile: c.patientProfile,
+          chiefComplaints: c.chiefComplaints,
+          hpi: c.hpi,
+          pastHistory: c.pastHistory,
+          clinicalExam: c.clinicalExam,
+          investigations: c.investigations,
+          differentials: c.differentials,
+          caseAnalysis: c.caseAnalysis,
+          learningQuestions: c.learningQuestions,
+          discussion: c.discussion,
+          approvalStatus: 'published',
+          authorUid: adminActor.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        },
       });
-      count++;
     }
 
-    await batch.commit();
-    await logAuditEvent(adminActor, 'SYNC_STARTER_CATALOG', 'catalog', 'starter_v1', `Synced ${count} verified starter documents to Firestore.`);
+    for (const p of INITIAL_AIAPGET_PAPERS) {
+      ops.push({
+        col: 'aiapgetPapers',
+        id: sanitizeDocId(p.id),
+        data: {
+          streamId: p.streamId,
+          year: p.year,
+          title: p.title,
+          examBody: p.examBody,
+          sourceLabel: p.sourceLabel,
+          sourceUrl: p.sourceUrl,
+          pdfUrl: p.pdfUrl,
+          pdfFileName: p.pdfFileName,
+          totalQuestions: p.totalQuestions,
+          durationMins: p.durationMins,
+          paperStatus: p.paperStatus,
+          answerKeyStatus: p.answerKeyStatus,
+          verificationNotes: p.verificationNotes,
+          approvalStatus: 'published',
+          authorUid: adminActor.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        },
+      });
+    }
+
+    const chunkSize = 350;
+    for (let i = 0; i < ops.length; i += chunkSize) {
+      const batch = writeBatch(db);
+      const slice = ops.slice(i, i + chunkSize);
+      for (const op of slice) {
+        batch.set(doc(db, op.col, op.id), op.data);
+        count++;
+      }
+      await batch.commit();
+    }
+
+    await logAuditEvent(
+      adminActor,
+      'SYNC_STARTER_CATALOG',
+      'catalog',
+      'starter_v2_pharmacology',
+      `Synced ${count} verified NCH CBDC & starter catalog documents (including Essentials of Pharmacology) to Firestore.`
+    );
     return count;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'batch_starter_sync');

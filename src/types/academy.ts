@@ -1,5 +1,22 @@
 export type AyushStreamId = 'homoeopathy' | 'ayurveda' | 'unani' | 'siddha';
 
+export type AyushCourseId = 'BHMS' | 'BAMS' | 'BUMS' | 'BSMS' | 'BNYS' | 'Other';
+
+export type AcademicStatusId =
+  | 'first_prof'
+  | 'second_prof'
+  | 'third_prof'
+  | 'final_prof'
+  | 'intern'
+  | 'passout'
+  | 'other';
+
+export type GoalTrackId = 'curriculum_only' | 'aiapget_only' | 'both' | 'other';
+
+export type AiapgetPrepLevel = 'beginner' | 'intermediate' | 'advanced' | '';
+
+export type AiapgetPreferredMode = 'subject_wise' | 'full_syllabus' | 'both' | '';
+
 export type UserRole = 'student' | 'faculty' | 'content_manager' | 'super_admin';
 
 export type ProfYearId =
@@ -82,17 +99,33 @@ export interface UserProfile {
   role: UserRole;
   studyStreak: number;
   onboardingCompleted: boolean;
+  // Smart Student Onboarding & Personalised Learning Profile fields
+  course?: AyushCourseId;
+  academicStatus?: AcademicStatusId;
+  admissionYear?: string;
+  expectedCompletionYear?: string;
+  learningGoals?: string[];
+  goalTrack?: GoalTrackId;
+  aiapgetTargetYear?: string;
+  aiapgetPrepLevel?: AiapgetPrepLevel;
+  aiapgetPreferredMode?: AiapgetPreferredMode;
+  profileCompletionPct?: number;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
 
 export interface BhmsSubjectMeta {
   code: string;
+  urlSlug?: string;
+  officialCode?: string;
   name: string;
   shortName: string;
   profYear: BhmsProfYear;
   streamId: AyushStreamId;
   nchPaperStructure: string;
+  teachingHours?: string;
+  assessmentType?: 'FUE' | 'IA_ONLY' | 'NON_EXAM';
+  officialPdfUrl?: string;
   practicalComponent: boolean;
   aiapgetWeightage: number;
 }
@@ -305,14 +338,76 @@ export interface FacultyProfile {
   reviewScope: string;
 }
 
+export type PaperPipelineStatus =
+  | 'awaiting_pdf'
+  | 'pdf_uploaded'
+  | 'extracted_review'
+  | 'published';
+
+export type AnswerKeyStatus =
+  | 'unverified'
+  | 'partial_verified'
+  | 'official_verified'
+  | 'faculty_verified';
+
+export interface AiapgetPaper {
+  id: string;
+  streamId: string;
+  year: number;
+  title: string;
+  examBody: string;
+  sourceLabel: string;
+  sourceUrl: string;
+  pdfUrl: string;
+  pdfFileName: string;
+  totalQuestions: number;
+  durationMins: number;
+  paperStatus: PaperPipelineStatus;
+  answerKeyStatus: AnswerKeyStatus;
+  verificationNotes: string;
+  approvalStatus: ApprovalStatus;
+  authorUid: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type UniversityExamType = 'Regular' | 'Supplementary' | 'Annual' | 'Other' | 'Not Specified';
+
+export interface UniversityPyqPaper {
+  id: string;
+  streamId: string;
+  course: 'BHMS' | 'BAMS' | 'BUMS' | 'BSMS' | 'BNYS';
+  profYear: BhmsProfYear;
+  universityName: string;
+  examYear: number;
+  examSession?: string;
+  examType: UniversityExamType;
+  paperNumber: string;
+  subjectCode: string;
+  subjectName: string;
+  title: string;
+  pdfUrl: string;
+  pdfFileName: string;
+  fileSizeBytes: number;
+  notes: string;
+  incompleteNotice?: string;
+  approvalStatus: ApprovalStatus;
+  authorUid: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export type AppView =
   | 'home'
   | 'dashboard'
+  | 'profile'
   | 'programs'
   | 'cbdc'
   | 'notes'
   | 'mcq'
   | 'pyq'
+  | 'university-pyqs'
+  | 'aiapget-pyq'
   | 'tests'
   | 'university-exam'
   | 'practical-viva'
@@ -325,6 +420,7 @@ export type AppView =
   | 'faculty-directory'
   | 'faculty-studio'
   | 'admin'
+  | 'founder'
   | 'about'
   | 'contact'
   | 'legal';
@@ -507,56 +603,129 @@ export const BHMS_SUBJECTS: BhmsSubjectMeta[] = [
     aiapgetWeightage: 4,
   },
 
-  // Third Professional BHMS
+  // Third Professional BHMS (Official NCH CBDC — 9 Subjects: https://nch.org.in/Third-bhms)
+  {
+    code: 'HomUG-HMM-III',
+    name: 'Homoeopathic Materia Medica',
+    shortName: 'Materia Medica III',
+    profYear: 'third_prof',
+    streamId: 'homoeopathy',
+    nchPaperStructure: '1 Theory Paper + Practical/Viva & Internal Assessment (FUE)',
+    teachingHours: '200 hrs (150L + 50NL)',
+    assessmentType: 'FUE',
+    officialPdfUrl: 'https://nch.org.in/upload/Homoeopathic%20Materia%20Medica.pdf',
+    practicalComponent: true,
+    aiapgetWeightage: 4,
+  },
+  {
+    code: 'HomUG-OM-III',
+    name: 'Organon of Medicine and Homoeopathic Philosophy',
+    shortName: 'Organon III',
+    profYear: 'third_prof',
+    streamId: 'homoeopathy',
+    nchPaperStructure: '1 Theory Paper + Practical/Clinical Case Discussion & Viva (FUE)',
+    teachingHours: '200 hrs (150L + 50NL)',
+    assessmentType: 'FUE',
+    officialPdfUrl:
+      'https://nch.org.in/upload/Organon%20of%20Medicine%20and%20Homeopathic%20Philosophy.pdf',
+    practicalComponent: true,
+    aiapgetWeightage: 4,
+  },
+  {
+    code: 'HomUG-R-III',
+    name: 'Homoeopathic Repertory and Case Taking',
+    shortName: 'Repertory III',
+    profYear: 'third_prof',
+    streamId: 'homoeopathy',
+    nchPaperStructure: '1 Theory Paper + Repertorisation Practical/Viva & IA (FUE)',
+    teachingHours: '150 hrs (100L + 50NL)',
+    assessmentType: 'FUE',
+    officialPdfUrl:
+      'https://nch.org.in/upload/Homoeopathic%20Repertory%20and%20case%20taking.pdf',
+    practicalComponent: true,
+    aiapgetWeightage: 4,
+  },
+  {
+    code: 'HomUG-PM-II',
+    name: 'Practice of Medicine',
+    shortName: 'Practice of Medicine',
+    profYear: 'third_prof',
+    streamId: 'homoeopathy',
+    nchPaperStructure:
+      'Internal Assessment in III BHMS (PA I/II + TT I/II Clinical/Viva; carried forward to IV BHMS FUE)',
+    teachingHours: '220 hrs (120L + 100NL)',
+    assessmentType: 'IA_ONLY',
+    officialPdfUrl: 'https://nch.org.in/upload/Practice%20of%20Medicine.pdf',
+    practicalComponent: true,
+    aiapgetWeightage: 6,
+  },
+  {
+    code: 'HomUG-Mod.Phar',
+    urlSlug: 'essentials-of-pharmacology',
+    name: 'Essentials of Pharmacology',
+    shortName: 'Pharmacology',
+    profYear: 'third_prof',
+    streamId: 'homoeopathy',
+    nchPaperStructure:
+      'FUE: 1 Theory Paper (50 Marks: 5 MCQs, 3 SAQs, 3 LAQs) + Viva-Voce (40 Marks) + IA (10 Marks) = 100 Marks',
+    teachingHours: '45 Lecture Hours (Term I: 26 hrs · Term II: 19 hrs)',
+    assessmentType: 'FUE',
+    officialPdfUrl: 'https://nch.org.in/upload/Essentials%20of%20Pharmacology.pdf',
+    practicalComponent: false,
+    aiapgetWeightage: 0,
+  },
   {
     code: 'HomUG-SUR',
-    name: 'Surgery (General Surgery, ENT, Ophthalmology, Dentistry & Therapeutics)',
+    officialCode: 'HomUG-Sur-II',
+    name: 'Surgery',
     shortName: 'Surgery',
     profYear: 'third_prof',
     streamId: 'homoeopathy',
-    nchPaperStructure: '2 Theory Papers + Clinical Surgical Examination & Instruments',
+    nchPaperStructure: '2 Theory Papers + Clinical Surgical Examination & Instruments (FUE)',
+    assessmentType: 'FUE',
+    officialPdfUrl: 'https://nch.org.in/upload/Surgery.pdf',
     practicalComponent: true,
     aiapgetWeightage: 8,
   },
   {
     code: 'HomUG-OG',
-    name: 'Obstetrics & Gynaecology (including Infant Care & Homoeopathic Therapeutics)',
-    shortName: 'Obs & Gynae',
+    officialCode: 'HomUG-ObGy-II',
+    name: 'Gynecology and Obstetrics',
+    shortName: 'Gynecology & Obstetrics',
     profYear: 'third_prof',
     streamId: 'homoeopathy',
-    nchPaperStructure: '2 Theory Papers + Clinical OSCE & Instruments Viva',
+    nchPaperStructure: '2 Theory Papers + Clinical OSCE & Instruments Viva (FUE)',
+    assessmentType: 'FUE',
+    officialPdfUrl: 'https://nch.org.in/upload/Gynecology%20and%20Obstetrics.pdf',
     practicalComponent: true,
     aiapgetWeightage: 8,
   },
   {
     code: 'HomUG-CM-I',
-    name: 'Community Medicine (Preventive & Social Medicine)',
+    name: 'Community Medicine',
     shortName: 'Community Medicine',
     profYear: 'third_prof',
     streamId: 'homoeopathy',
-    nchPaperStructure: '1 Theory Paper + Epidemiological Spotters & Field Viva',
+    nchPaperStructure: '1 Theory Paper + Epidemiological Spotters & Field Viva (FUE)',
+    teachingHours: '160 hrs (100L + 60NL)',
+    assessmentType: 'FUE',
+    officialPdfUrl: 'https://nch.org.in/upload/Community%20Medicine.pdf',
     practicalComponent: true,
     aiapgetWeightage: 9,
   },
   {
-    code: 'HomUG-OM-III',
-    name: 'Organon of Medicine & Homoeopathic Philosophy — III',
-    shortName: 'Organon III',
+    code: 'HomUG-YOGA-III',
+    officialCode: 'Hom UG-YOGA III',
+    name: 'Yoga for Health Promotion',
+    shortName: 'Yoga for Health Promotion',
     profYear: 'third_prof',
     streamId: 'homoeopathy',
-    nchPaperStructure: '1 Theory Paper + Clinical Case Discussion',
+    nchPaperStructure: 'Mandatory Non-Exam / Internal Practical Assessment (20 Hours)',
+    teachingHours: '20 hrs (Theory & Practical)',
+    assessmentType: 'NON_EXAM',
+    officialPdfUrl: 'https://nch.org.in/upload/NCH%203rd%20year%20yoga.pdf',
     practicalComponent: true,
-    aiapgetWeightage: 4,
-  },
-  {
-    code: 'HomUG-HMM-III',
-    name: 'Homoeopathic Materia Medica — III',
-    shortName: 'Materia Medica III',
-    profYear: 'third_prof',
-    streamId: 'homoeopathy',
-    nchPaperStructure: '1 Theory Paper + Viva-Voce',
-    practicalComponent: true,
-    aiapgetWeightage: 4,
+    aiapgetWeightage: 0,
   },
 
   // Final Professional BHMS
@@ -606,8 +775,8 @@ export const BHMS_SUBJECTS: BhmsSubjectMeta[] = [
 export const AIAPGET_SUBJECT_BLUEPRINT = [
   { subject: 'Homoeopathic Materia Medica', subjectCodes: ['HomUG-HMM-I', 'HomUG-HMM-II', 'HomUG-HMM-III', 'HomUG-HMM-IV'], questions: 16, marks: 64 },
   { subject: 'Organon of Medicine & Philosophy', subjectCodes: ['HomUG-OM-I', 'HomUG-OM-II', 'HomUG-OM-III', 'HomUG-OM-IV'], questions: 16, marks: 64 },
-  { subject: 'Homoeopathic Repertory', subjectCodes: ['HomUG-R-I', 'HomUG-R-II'], questions: 16, marks: 64 },
-  { subject: 'Practice of Medicine', subjectCodes: ['HomUG-PM-III'], questions: 16, marks: 64 },
+  { subject: 'Homoeopathic Repertory', subjectCodes: ['HomUG-R-I', 'HomUG-R-II', 'HomUG-R-III'], questions: 16, marks: 64 },
+  { subject: 'Practice of Medicine', subjectCodes: ['HomUG-PM-II', 'HomUG-PM-III'], questions: 16, marks: 64 },
   { subject: 'Homoeopathic Pharmacy', subjectCodes: ['HomUG-HP'], questions: 12, marks: 48 },
   { subject: 'Community Medicine (PSM)', subjectCodes: ['HomUG-CM-I'], questions: 9, marks: 36 },
   { subject: 'Surgery', subjectCodes: ['HomUG-SUR'], questions: 8, marks: 32 },
@@ -617,3 +786,338 @@ export const AIAPGET_SUBJECT_BLUEPRINT = [
   { subject: 'Human Physiology & Biochemistry', subjectCodes: ['HomUG-PHY'], questions: 5, marks: 20 },
   { subject: 'Forensic Medicine & Toxicology', subjectCodes: ['HomUG-FMT'], questions: 4, marks: 16 },
 ];
+
+export const AIAPGET_ARCHIVE_YEARS = [2025, 2024, 2023, 2022, 2021, 2020, 2019] as const;
+
+export const ANSWER_KEY_STATUS_META: Record<
+  AnswerKeyStatus,
+  { label: string; toneClass: string; description: string }
+> = {
+  official_verified: {
+    label: 'Official NTA Key Verified',
+    toneClass: 'text-emerald-700 dark:text-emerald-400 font-semibold',
+    description: 'Matched directly against the official NTA Final Answer Key.',
+  },
+  faculty_verified: {
+    label: 'Faculty Textbook Verified',
+    toneClass: 'text-brand-ink font-semibold',
+    description: 'Verified by MD (Hom) subject faculty against standard prescribed textbooks.',
+  },
+  partial_verified: {
+    label: 'Partially Verified Key',
+    toneClass: 'text-amber-700 dark:text-amber-400 font-semibold',
+    description: 'Only verified items show answers and count toward test scoring; unverified items remain unmarked.',
+  },
+  unverified: {
+    label: 'Answer Key Pending Verification',
+    toneClass: 'text-ink-secondary font-medium',
+    description: 'No official answer key has been verified yet. Answers are never assumed or guessed.',
+  },
+};
+
+export const AYUSH_COURSES: Array<{
+  id: AyushCourseId;
+  name: string;
+  fullName: string;
+  curriculumReady: boolean;
+  summary: string;
+}> = [
+  {
+    id: 'BHMS',
+    name: 'BHMS',
+    fullName: 'Bachelor of Homoeopathic Medicine & Surgery',
+    curriculumReady: true,
+    summary: 'Full NCH CBDC curriculum, digital notes, clinical cases, university PYQs & AIAPGET Homoeopathy.',
+  },
+  {
+    id: 'BAMS',
+    name: 'BAMS',
+    fullName: 'Bachelor of Ayurvedic Medicine & Surgery',
+    curriculumReady: false,
+    summary: 'NCISM Ayurveda curriculum architecture ready—full subject modules expanding soon.',
+  },
+  {
+    id: 'BUMS',
+    name: 'BUMS',
+    fullName: 'Bachelor of Unani Medicine & Surgery',
+    curriculumReady: false,
+    summary: 'Unani academic pathway expandable—register your profile for upcoming modules.',
+  },
+  {
+    id: 'BSMS',
+    name: 'BSMS',
+    fullName: 'Bachelor of Siddha Medicine & Surgery',
+    curriculumReady: false,
+    summary: 'Siddha academic pathway expandable—register your profile for upcoming modules.',
+  },
+  {
+    id: 'BNYS',
+    name: 'BNYS',
+    fullName: 'Bachelor of Naturopathy & Yogic Sciences',
+    curriculumReady: false,
+    summary: 'Naturopathy & Yogic Sciences track planned for upcoming releases.',
+  },
+  {
+    id: 'Other',
+    name: 'Other',
+    fullName: 'Other AYUSH / Allied Medical Track',
+    curriculumReady: false,
+    summary: 'General medical entrance, postgraduate, or interdisciplinary learner.',
+  },
+];
+
+export const BHMS_ACADEMIC_STATUS_OPTIONS: Array<{
+  id: AcademicStatusId;
+  label: string;
+  shortLabel: string;
+  description: string;
+}> = [
+  {
+    id: 'first_prof',
+    label: '1st Professional',
+    shortLabel: '1st Prof',
+    description: 'Anatomy, Physiology, Homoeopathic Pharmacy, Organon I & Materia Medica I',
+  },
+  {
+    id: 'second_prof',
+    label: '2nd Professional',
+    shortLabel: '2nd Prof',
+    description: 'Pathology & Microbiology, FMT, Organon II & Materia Medica II',
+  },
+  {
+    id: 'third_prof',
+    label: '3rd Professional',
+    shortLabel: '3rd Prof',
+    description: 'Surgery, Obs & Gynae, Community Medicine, Organon III & Materia Medica III',
+  },
+  {
+    id: 'final_prof',
+    label: 'Final Professional',
+    shortLabel: 'Final Prof',
+    description: 'Practice of Medicine, Repertory II, Organon IV & Materia Medica IV',
+  },
+  {
+    id: 'intern',
+    label: 'Intern',
+    shortLabel: 'Intern',
+    description: 'Compulsory rotating internship—clinical case practice + AIAPGET preparation',
+  },
+  {
+    id: 'passout',
+    label: 'Passout / Graduate',
+    shortLabel: 'Passout',
+    description: 'BHMS graduate focusing on AIAPGET PG entrance, revision & full mock tests',
+  },
+  {
+    id: 'other',
+    label: 'Other',
+    shortLabel: 'Other',
+    description: 'Postgraduate scholar, practitioner, or general academic learner',
+  },
+];
+
+export const GENERAL_ACADEMIC_STATUS_OPTIONS: Array<{
+  id: AcademicStatusId;
+  label: string;
+  shortLabel: string;
+  description: string;
+}> = [
+  {
+    id: 'intern',
+    label: 'Intern',
+    shortLabel: 'Intern',
+    description: 'Completing clinical internship while preparing for postgraduate entrance',
+  },
+  {
+    id: 'passout',
+    label: 'Passout / Graduate',
+    shortLabel: 'Passout',
+    description: 'Graduate preparing for AYUSH postgraduate entrance or competitive exams',
+  },
+  {
+    id: 'other',
+    label: 'Undergraduate / Other',
+    shortLabel: 'Student / Other',
+    description: 'Year-wise syllabus unlocks automatically as this course curriculum is launched',
+  },
+];
+
+export const CURRICULUM_SUBGOALS: Array<{ id: string; label: string }> = [
+  { id: 'cbdc_curriculum', label: 'CBDC-based curriculum' },
+  { id: 'competency_learning', label: 'Competency-wise learning' },
+  { id: 'subject_notes', label: 'Subject-wise notes' },
+  { id: 'university_pyqs', label: 'University PYQs' },
+  { id: 'internal_exam', label: 'Internal examination preparation' },
+  { id: 'prof_exam', label: 'Professional examination preparation' },
+  { id: 'practical_viva', label: 'Practical and viva' },
+];
+
+export const AIAPGET_SUBGOALS: Array<{ id: string; label: string }> = [
+  { id: 'aiapget_pyqs', label: 'Previous year papers' },
+  { id: 'aiapget_mcqs', label: 'Subject-wise MCQs' },
+  { id: 'aiapget_mocks', label: 'Mock tests' },
+  { id: 'aiapget_full_tests', label: 'Full-length tests' },
+  { id: 'aiapget_explanations', label: 'Explanations' },
+  { id: 'aiapget_revision', label: 'Revision and performance analysis' },
+];
+
+export const AIAPGET_TARGET_YEARS = ['2026', '2027', '2028', '2029', '2030'] as const;
+
+export function calculateProfileCompletion(profile: Partial<UserProfile>): {
+  pct: number;
+  completedFields: number;
+  totalFields: number;
+  missingLabels: string[];
+} {
+  const isAiapgetTrack =
+    profile.goalTrack === 'aiapget_only' || profile.goalTrack === 'both';
+
+  const checks: Array<{ label: string; filled: boolean }> = [
+    { label: 'Full Name', filled: Boolean(profile.fullName && profile.fullName.trim().length >= 2) },
+    { label: 'Course', filled: Boolean(profile.course) },
+    { label: 'Academic Status', filled: Boolean(profile.academicStatus) },
+    { label: 'Learning Goal', filled: Boolean(profile.goalTrack && (profile.learningGoals?.length || 0) > 0) },
+    { label: 'College / University', filled: Boolean(profile.college && profile.college.trim().length >= 2) },
+    { label: 'Current Academic Session', filled: Boolean(profile.session && profile.session.trim().length >= 2) },
+    { label: 'Admission Year', filled: Boolean(profile.admissionYear && profile.admissionYear.trim().length >= 4) },
+    {
+      label: 'Expected Completion Year',
+      filled: Boolean(profile.expectedCompletionYear && profile.expectedCompletionYear.trim().length >= 4),
+    },
+  ];
+
+  if (isAiapgetTrack) {
+    checks.push(
+      { label: 'AIAPGET Target Year', filled: Boolean(profile.aiapgetTargetYear) },
+      { label: 'AIAPGET Preparation Level', filled: Boolean(profile.aiapgetPrepLevel) },
+      { label: 'AIAPGET Study Mode', filled: Boolean(profile.aiapgetPreferredMode) }
+    );
+  }
+
+  const completedFields = checks.filter((c) => c.filled).length;
+  const totalFields = checks.length;
+  const pct = Math.round((completedFields / totalFields) * 100);
+  const missingLabels = checks.filter((c) => !c.filled).map((c) => c.label);
+  return { pct, completedFields, totalFields, missingLabels };
+}
+
+export function deriveLegacyProfYear(
+  status: AcademicStatusId | undefined,
+  goalTrack: GoalTrackId | undefined,
+  currentRole?: UserRole
+): ProfYearId {
+  if (currentRole === 'faculty') return 'faculty';
+  if (status === 'first_prof' || status === 'second_prof' || status === 'third_prof' || status === 'final_prof') {
+    return status;
+  }
+  if (goalTrack === 'aiapget_only' || status === 'passout' || status === 'intern') {
+    return 'aiapget';
+  }
+  return 'final_prof';
+}
+
+export function getEffectiveAcademicStatus(profile: UserProfile): AcademicStatusId {
+  if (profile.academicStatus) return profile.academicStatus;
+  if (
+    profile.profYear === 'first_prof' ||
+    profile.profYear === 'second_prof' ||
+    profile.profYear === 'third_prof' ||
+    profile.profYear === 'final_prof'
+  ) {
+    return profile.profYear;
+  }
+  if (profile.profYear === 'aiapget') return 'passout';
+  return 'other';
+}
+
+export function getEffectiveGoalTrack(profile: UserProfile): GoalTrackId {
+  if (profile.goalTrack) return profile.goalTrack;
+  if (profile.profYear === 'aiapget') return 'aiapget_only';
+  return 'curriculum_only';
+}
+
+export type CurriculumAccessMode =
+  | 'student_locked'
+  | 'revision_library'
+  | 'admin_all'
+  | 'public_preview';
+
+export interface CurriculumAccessPolicy {
+  mode: CurriculumAccessMode;
+  lockedProfYear: BhmsProfYear | null;
+  defaultProfYear: BhmsProfYear | null;
+  canSwitchYears: boolean;
+  label: string;
+}
+
+function isBhmsProfYearStatus(status: AcademicStatusId): status is BhmsProfYear {
+  return (
+    status === 'first_prof' ||
+    status === 'second_prof' ||
+    status === 'third_prof' ||
+    status === 'final_prof'
+  );
+}
+
+export function getCurriculumAccessPolicy(
+  profile: UserProfile | null,
+  isFacultyOrAdmin: boolean
+): CurriculumAccessPolicy {
+  if (isFacultyOrAdmin) {
+    const profileStatus = profile ? getEffectiveAcademicStatus(profile) : 'other';
+    const preferredYear = isBhmsProfYearStatus(profileStatus) ? profileStatus : null;
+    return {
+      mode: 'admin_all',
+      lockedProfYear: null,
+      defaultProfYear: preferredYear,
+      canSwitchYears: true,
+      label: 'Admin & Editorial View · All Professional Years',
+    };
+  }
+
+  if (!profile) {
+    return {
+      mode: 'public_preview',
+      lockedProfYear: null,
+      defaultProfYear: null,
+      canSwitchYears: true,
+      label: 'Public Curriculum Preview',
+    };
+  }
+
+  const effectiveStatus = getEffectiveAcademicStatus(profile);
+
+  if (isBhmsProfYearStatus(effectiveStatus)) {
+    return {
+      mode: 'student_locked',
+      lockedProfYear: effectiveStatus,
+      defaultProfYear: effectiveStatus,
+      canSwitchYears: false,
+      label: PROF_YEAR_LABELS[effectiveStatus].title,
+    };
+  }
+
+  if (effectiveStatus === 'intern' || effectiveStatus === 'passout') {
+    return {
+      mode: 'revision_library',
+      lockedProfYear: null,
+      defaultProfYear: null,
+      canSwitchYears: true,
+      label:
+        effectiveStatus === 'intern'
+          ? 'Intern Revision & Curriculum Library · All 4 Professional Years'
+          : 'Graduate / AIAPGET Revision Library · All 4 Professional Years',
+    };
+  }
+
+  return {
+    mode: 'public_preview',
+    lockedProfYear: null,
+    defaultProfYear: null,
+    canSwitchYears: true,
+    label: 'BHMS Curriculum Library',
+  };
+}
+
+
+

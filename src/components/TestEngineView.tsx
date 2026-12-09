@@ -1,67 +1,159 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  AlertTriangle,
-  Bookmark,
-  CheckCircle2,
-  Clock,
-  Play,
-  RotateCcw,
-  Sliders,
-  XCircle,
-} from 'lucide-react';
+import { Clock, FileCheck2, Play, ShieldCheck, Sliders } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
+import {
+  AIAPGET_2025_EXAM_META,
+  AIAPGET_2025_QUESTIONS,
+  AIAPGET_2025_TEST_DEFINITION,
+} from '../data/aiapget2025Paper';
+import {
+  AIAPGET_2024_EXAM_META,
+  AIAPGET_2024_QUESTIONS,
+  AIAPGET_2024_TEST_DEFINITION,
+} from '../data/aiapget2024Paper';
+import {
+  AIAPGET_2023_EXAM_META,
+  AIAPGET_2023_QUESTIONS,
+  AIAPGET_2023_TEST_DEFINITION,
+} from '../data/aiapget2023Paper';
+import {
+  AIAPGET_2022_EXAM_META,
+  AIAPGET_2022_QUESTIONS,
+  AIAPGET_2022_TEST_DEFINITION,
+} from '../data/aiapget2022Paper';
+import {
+  AIAPGET_2021_EXAM_META,
+  AIAPGET_2021_QUESTIONS,
+  AIAPGET_2021_TEST_DEFINITION,
+} from '../data/aiapget2021Paper';
+import {
+  AIAPGET_2020_EXAM_META,
+  AIAPGET_2020_QUESTIONS,
+  AIAPGET_2020_TEST_DEFINITION,
+} from '../data/aiapget2020Paper';
 import { BHMS_SUBJECTS, type QuestionItem, type TestDefinition } from '../types/academy';
+import {
+  formatExamClock,
+  getActiveCbtTestId,
+  getSavedCbtSessionSummary,
+  NtaCbtExamEngine,
+} from './NtaCbtExamEngine';
 
-interface ActiveExamSession {
+interface OfficialPyqCbtConfig {
+  year: number;
   test: TestDefinition;
   questions: QuestionItem[];
-  startedAt: number;
-  durationSec: number;
-  answers: Record<string, number>;
-  reviewFlags: Record<string, boolean>;
-  visited: Record<string, boolean>;
-  currentIndex: number;
+  title: string;
+  examDate: string;
+  examBatch: string;
+  dateLabel: string;
+  keyBadge: string;
+  summary: string;
 }
 
-interface GradedResult {
+const OFFICIAL_PYQ_CBT_EXAMS: OfficialPyqCbtConfig[] = [
+  {
+    year: 2025,
+    test: AIAPGET_2025_TEST_DEFINITION,
+    questions: AIAPGET_2025_QUESTIONS,
+    title: AIAPGET_2025_EXAM_META.title,
+    examDate: AIAPGET_2025_EXAM_META.examDate,
+    examBatch: AIAPGET_2025_EXAM_META.examBatch,
+    dateLabel: `Exam Date: ${AIAPGET_2025_EXAM_META.examDate} · Batch ${AIAPGET_2025_EXAM_META.examBatch}`,
+    keyBadge: 'Official PDF Keys',
+    summary:
+      'Attempt all original AIAPGET 2025 Homoeopathy questions in exact NTA paper order with a continuous countdown timer, 5-status Question Palette, Mark for Review, auto-submit on expiry, and post-submission analytics with official keys.',
+  },
+  {
+    year: 2024,
+    test: AIAPGET_2024_TEST_DEFINITION,
+    questions: AIAPGET_2024_QUESTIONS,
+    title: AIAPGET_2024_EXAM_META.title,
+    examDate: AIAPGET_2024_EXAM_META.examDate,
+    examBatch: AIAPGET_2024_EXAM_META.examBatch,
+    dateLabel: `Exam Date: ${AIAPGET_2024_EXAM_META.examDate} · ${AIAPGET_2024_EXAM_META.examBatch}`,
+    keyBadge: 'NTA Final Key (1 Dropped)',
+    summary:
+      'All 120 verbatim AIAPGET 2024 Homoeopathy MCQs (Q1–Q120, NTA IDs 1333271–133327120) in exact original sequence with 120-minute countdown timer, full Question Palette, and verified NTA Final Answer Keys.',
+  },
+  {
+    year: 2023,
+    test: AIAPGET_2023_TEST_DEFINITION,
+    questions: AIAPGET_2023_QUESTIONS,
+    title: AIAPGET_2023_EXAM_META.title,
+    examDate: AIAPGET_2023_EXAM_META.examDate,
+    examBatch: AIAPGET_2023_EXAM_META.examBatch,
+    dateLabel: `Exam Date: ${AIAPGET_2023_EXAM_META.examDate} · ${AIAPGET_2023_EXAM_META.examBatch}`,
+    keyBadge: 'NTA Final Key (1 Dropped)',
+    summary:
+      'All 120 verbatim AIAPGET 2023 Homoeopathy MCQs (Q1–Q120, NTA IDs 479548601–479548720) in exact original sequence with 120-minute countdown timer, full Question Palette, and verified NTA Final Answer Keys.',
+  },
+  {
+    year: 2022,
+    test: AIAPGET_2022_TEST_DEFINITION,
+    questions: AIAPGET_2022_QUESTIONS,
+    title: AIAPGET_2022_EXAM_META.title,
+    examDate: AIAPGET_2022_EXAM_META.examDate,
+    examBatch: AIAPGET_2022_EXAM_META.examBatch,
+    dateLabel: `Exam Date: ${AIAPGET_2022_EXAM_META.examDate} · ${AIAPGET_2022_EXAM_META.examBatch}`,
+    keyBadge: 'NTA Final Key (7 Dropped)',
+    summary:
+      'All 120 verbatim AIAPGET 2022 Homoeopathy MCQs (Q1–Q120, NTA IDs 121–240) in exact original sequence with 120-minute countdown timer, full Question Palette, and verified NTA Final Answer Keys.',
+  },
+  {
+    year: 2021,
+    test: AIAPGET_2021_TEST_DEFINITION,
+    questions: AIAPGET_2021_QUESTIONS,
+    title: AIAPGET_2021_EXAM_META.title,
+    examDate: AIAPGET_2021_EXAM_META.examDate,
+    examBatch: AIAPGET_2021_EXAM_META.examBatch,
+    dateLabel: `Exam Date: ${AIAPGET_2021_EXAM_META.examDate} · ${AIAPGET_2021_EXAM_META.examBatch}`,
+    keyBadge: 'NTA Final Key (1 Dropped)',
+    summary:
+      'All 120 verbatim AIAPGET 2021 Homoeopathy MCQs (Q1–Q120, NTA IDs 121–240) in exact original sequence with 120-minute countdown timer, full Question Palette, and verified NTA Final Answer Keys.',
+  },
+  {
+    year: 2020,
+    test: AIAPGET_2020_TEST_DEFINITION,
+    questions: AIAPGET_2020_QUESTIONS,
+    title: AIAPGET_2020_EXAM_META.title,
+    examDate: AIAPGET_2020_EXAM_META.examDate,
+    examBatch: AIAPGET_2020_EXAM_META.examBatch,
+    dateLabel: `Exam Date: ${AIAPGET_2020_EXAM_META.examDate} · ${AIAPGET_2020_EXAM_META.examBatch}`,
+    keyBadge: 'NTA Final Key (1 Dropped)',
+    summary:
+      'All 120 verbatim AIAPGET 2020 Homoeopathy MCQs (Q1–Q120, NTA IDs 9–128) in exact original sequence with 120-minute countdown timer, full Question Palette, and verified NTA Final Answer Keys.',
+  },
+];
+
+const OFFICIAL_PYQ_BY_TEST_ID = new Map<string, OfficialPyqCbtConfig>(
+  OFFICIAL_PYQ_CBT_EXAMS.map((cfg) => [cfg.test.id, cfg])
+);
+
+interface LaunchedExam {
   test: TestDefinition;
   questions: QuestionItem[];
-  answers: Record<string, number>;
-  score: number;
-  maxScore: number;
-  accuracy: number;
-  correctCount: number;
-  incorrectCount: number;
-  unansweredCount: number;
-  timeSpentSec: number;
-  subjectBreakdown: { subjectCode: string; correct: number; total: number; accuracy: number }[];
+  examName?: string;
+  examYear?: number;
+  examModeLabel?: string;
+  examSubtitle?: string;
+  examDateLabel?: string;
 }
 
 export function TestEngineView() {
-  const {
-    tests,
-    questions,
-    progressItems,
-    testAttempts,
-    recordTestAttempt,
-    recordIncorrectQuestion,
-    showToast,
-  } = useAcademy();
+  const { tests, questions, progressItems, testAttempts, showToast } = useAcademy();
 
-  const [session, setSession] = useState<ActiveExamSession | null>(null);
-  const [secondsLeft, setSecondsLeft] = useState(0);
-  const [confirmSubmit, setConfirmSubmit] = useState(false);
-  const [result, setResult] = useState<GradedResult | null>(null);
+  const [launched, setLaunched] = useState<LaunchedExam | null>(null);
 
   // Custom Test Builder state
   const [showBuilder, setShowBuilder] = useState(false);
   const [customTitle, setCustomTitle] = useState('Custom BHMS Subject Drill');
   const [customTrack, setCustomTrack] = useState<'bhms_ug' | 'aiapget'>('aiapget');
   const [customSubject, setCustomSubject] = useState('all');
-  const [customDuration, setCustomDuration] = useState(10);
+  const [customDuration, setCustomDuration] = useState(15);
   const [customPositive, setCustomPositive] = useState(4);
   const [customNegative, setCustomNegative] = useState(1);
-  const [customCount, setCustomCount] = useState(8);
+  const [customCount, setCustomCount] = useState(15);
   const [customRandomize, setCustomRandomize] = useState(true);
   const [onlyIncorrect, setOnlyIncorrect] = useState(false);
 
@@ -80,43 +172,92 @@ export function TestEngineView() {
     [progressItems]
   );
 
-  const launchTest = (test: TestDefinition, overridePool?: QuestionItem[]) => {
-    let pool = overridePool
-      ? [...overridePool]
-      : test.questionIds
-          .map((id) => mcqBank.find((q) => q.id === id))
-          .filter((q): q is QuestionItem => Boolean(q));
+  const resolvePoolForTest = (test: TestDefinition): QuestionItem[] => {
+    const officialCfg = OFFICIAL_PYQ_BY_TEST_ID.get(test.id);
+    if (officialCfg) {
+      return [...officialCfg.questions];
+    }
+    let pool = test.questionIds
+      .map((id) => mcqBank.find((q) => q.id === id))
+      .filter((q): q is QuestionItem => Boolean(q));
 
     if (pool.length === 0) {
-      pool = mcqBank.filter((q) =>
-        test.subjectCode ? q.subjectCode === test.subjectCode : true
-      );
+      pool = mcqBank.filter((q) => (test.subjectCode ? q.subjectCode === test.subjectCode : true));
     }
+    if (test.randomize) {
+      pool = [...pool].sort(() => Math.random() - 0.5);
+    }
+    return pool;
+  };
 
+  const launchTest = (
+    test: TestDefinition,
+    overridePool?: QuestionItem[],
+    meta?: {
+      examName?: string;
+      examYear?: number;
+      examModeLabel?: string;
+      subtitle?: string;
+      dateLabel?: string;
+    }
+  ) => {
+    const pool = overridePool ? [...overridePool] : resolvePoolForTest(test);
     if (pool.length === 0) {
       showToast('No MCQ questions are available for this test configuration.');
       return;
     }
-
-    if (test.randomize) {
-      pool.sort(() => Math.random() - 0.5);
-    }
-
-    const durSec = Math.max(60, test.durationMins * 60);
-    setResult(null);
-    setConfirmSubmit(false);
-    setSecondsLeft(durSec);
-    setSession({
+    const officialCfg = OFFICIAL_PYQ_BY_TEST_ID.get(test.id);
+    setLaunched({
       test,
       questions: pool,
-      startedAt: Date.now(),
-      durationSec: durSec,
-      answers: {},
-      reviewFlags: {},
-      visited: { [pool[0].id]: true },
-      currentIndex: 0,
+      examName: meta?.examName || (test.examTrack === 'aiapget' ? 'AIAPGET Homoeopathy' : test.title),
+      examYear: meta?.examYear ?? officialCfg?.year,
+      examModeLabel: meta?.examModeLabel || (officialCfg ? 'Full-Length Test' : test.category),
+      examSubtitle: meta?.subtitle || test.description,
+      examDateLabel: meta?.dateLabel || officialCfg?.dateLabel,
     });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  // Auto-restore in-progress CBT test seamlessly after browser refresh
+  useEffect(() => {
+    if (launched) return;
+    const activeId = getActiveCbtTestId();
+    if (!activeId) return;
+    const savedSummary = getSavedCbtSessionSummary(activeId);
+    if (!savedSummary) return;
+
+    const officialCfg = OFFICIAL_PYQ_BY_TEST_ID.get(activeId);
+    if (officialCfg) {
+      setLaunched({
+        test: officialCfg.test,
+        questions: [...officialCfg.questions],
+        examName: 'AIAPGET Homoeopathy',
+        examYear: officialCfg.year,
+        examModeLabel: 'Full-Length Test',
+        examSubtitle: officialCfg.test.description,
+        examDateLabel: officialCfg.dateLabel,
+      });
+      return;
+    }
+
+    const matchingTest = tests.find((t) => t.id === activeId);
+    if (matchingTest) {
+      const pool = resolvePoolForTest(matchingTest);
+      if (pool.length > 0) {
+        setLaunched({
+          test: matchingTest,
+          questions: pool,
+          examName:
+            matchingTest.examTrack === 'aiapget' ? 'AIAPGET Homoeopathy' : matchingTest.title,
+          examYear: savedSummary.examYear,
+          examModeLabel: matchingTest.category,
+          examSubtitle: matchingTest.description,
+        });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tests.length, mcqBank.length]);
 
   const launchCustomTest = () => {
     let pool = [...mcqBank];
@@ -159,538 +300,207 @@ export function TestEngineView() {
     launchTest(customDef, chosen);
   };
 
-  const finalizeExam = (active: ActiveExamSession) => {
-    let correctCount = 0;
-    let incorrectCount = 0;
-    let unansweredCount = 0;
-    const missedIds: string[] = [];
-    const bySubject = new Map<string, { correct: number; total: number }>();
+  const flagshipExam = OFFICIAL_PYQ_CBT_EXAMS[0];
+  const secondaryOfficialExams = OFFICIAL_PYQ_CBT_EXAMS.slice(1);
+  const flagshipSaved = getSavedCbtSessionSummary(flagshipExam.test.id);
 
-    active.questions.forEach((q) => {
-      const sEntry = bySubject.get(q.subjectCode) || { correct: 0, total: 0 };
-      sEntry.total += 1;
-
-      const ans = active.answers[q.id];
-      if (ans === undefined) {
-        unansweredCount += 1;
-      } else if (ans === q.correctIndex) {
-        correctCount += 1;
-        sEntry.correct += 1;
-      } else {
-        incorrectCount += 1;
-        missedIds.push(q.id);
-        void recordIncorrectQuestion(q);
-      }
-      bySubject.set(q.subjectCode, sEntry);
-    });
-
-    const score = Number(
-      (
-        correctCount * active.test.positiveMarks -
-        incorrectCount * active.test.negativeMarks
-      ).toFixed(2)
-    );
-    const maxScore = active.questions.length * active.test.positiveMarks;
-    const attempted = correctCount + incorrectCount;
-    const accuracy = attempted > 0 ? Math.round((correctCount / attempted) * 100) : 0;
-    const timeSpentSec = Math.min(
-      active.durationSec,
-      Math.max(1, Math.round((Date.now() - active.startedAt) / 1000))
-    );
-
-    const subjectBreakdown = Array.from(bySubject.entries()).map(([subjectCode, v]) => ({
-      subjectCode,
-      correct: v.correct,
-      total: v.total,
-      accuracy: Math.round((v.correct / v.total) * 100),
-    }));
-
-    const graded: GradedResult = {
-      test: active.test,
-      questions: active.questions,
-      answers: active.answers,
-      score,
-      maxScore,
-      accuracy,
-      correctCount,
-      incorrectCount,
-      unansweredCount,
-      timeSpentSec,
-      subjectBreakdown,
-    };
-
-    setSession(null);
-    setConfirmSubmit(false);
-    setResult(graded);
-
-    void recordTestAttempt({
-      testId: active.test.id,
-      testTitle: active.test.title,
-      examTrack: active.test.examTrack,
-      score,
-      maxScore,
-      accuracy,
-      correctCount,
-      incorrectCount,
-      unansweredCount,
-      timeSpentSec,
-      incorrectQuestionIds: missedIds,
-    });
-  };
-
-  useEffect(() => {
-    if (!session) return;
-    const interval = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          finalizeExam(session);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session]);
-
-  const formatTimer = (sec: number) => {
-    const mins = Math.floor(sec / 60);
-    const rem = sec % 60;
-    return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
-  };
-
-  // -------------------------------------------------------------------------
-  // LIVE CBT EXAM RUNNER
-  // -------------------------------------------------------------------------
-  if (session) {
-    const currentQ = session.questions[session.currentIndex];
-    const selectedOpt = session.answers[currentQ.id];
-    const isMarked = Boolean(session.reviewFlags[currentQ.id]);
-    const answeredTotal = Object.keys(session.answers).length;
-    const markedTotal = Object.values(session.reviewFlags).filter(Boolean).length;
-
-    const goTo = (idx: number) => {
-      const target = session.questions[idx];
-      if (!target) return;
-      setSession((prev) =>
-        prev
-          ? {
-              ...prev,
-              currentIndex: idx,
-              visited: { ...prev.visited, [target.id]: true },
-            }
-          : prev
-      );
-    };
-
+  // Active NTA CBT Exam Runner
+  if (launched) {
     return (
-      <div className="space-y-6">
-        {/* Sticky CBT Top Control Strip */}
-        <div className="bg-surface border border-line rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 shadow-xs dark:shadow-none">
-          <div>
-            <p className="text-xs font-mono font-semibold text-brand-ink">
-              {session.test.category} · +{session.test.positiveMarks} / -{session.test.negativeMarks}
-            </p>
-            <h2 className="font-display text-lg font-bold text-ink">{session.test.title}</h2>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <div
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl border font-mono text-sm font-semibold tabular-nums ${
-                secondsLeft < 60
-                  ? 'bg-red-50 dark:bg-red-950/50 border-red-300 dark:border-red-700 text-red-700 dark:text-red-300'
-                  : 'bg-subtle border-line text-ink'
-              }`}
-            >
-              <Clock className="w-4 h-4 text-brand-ink" />
-              {formatTimer(secondsLeft)}
-            </div>
-            <button
-              type="button"
-              onClick={() => setConfirmSubmit(true)}
-              className="px-4 py-2 text-xs font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl cursor-pointer transition-colors"
-            >
-              Submit Test
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Active Question Panel */}
-          <div className="lg:col-span-8 bg-surface border border-line rounded-2xl p-6 sm:p-8 space-y-6">
-            <div className="flex items-center justify-between text-xs text-ink-secondary border-b border-line pb-3">
-              <span className="font-mono font-semibold text-ink tabular-nums">
-                Question {session.currentIndex + 1} of {session.questions.length}
-              </span>
-              <span className="font-mono font-semibold text-brand-ink">
-                {currentQ.subjectCode} · {currentQ.topic}
-              </span>
-            </div>
-
-            <p className="text-base sm:text-lg font-medium text-ink leading-relaxed">
-              {currentQ.prompt}
-            </p>
-
-            <div className="space-y-3">
-              {currentQ.options.map((opt, idx) => {
-                const active = selectedOpt === idx;
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() =>
-                      setSession((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              answers: { ...prev.answers, [currentQ.id]: idx },
-                            }
-                          : prev
-                      )
-                    }
-                    className={`w-full text-left px-4 py-3.5 rounded-xl border text-sm transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-brand-soft border-brand text-brand-ink font-semibold'
-                        : 'bg-subtle border-line text-ink hover:border-brand/60'
-                    }`}
-                  >
-                    <span className="font-mono text-xs mr-3">
-                      {String.fromCharCode(65 + idx)}.
-                    </span>
-                    {opt}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="pt-4 border-t border-line flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSession((prev) =>
-                      prev
-                        ? {
-                            ...prev,
-                            reviewFlags: {
-                              ...prev.reviewFlags,
-                              [currentQ.id]: !prev.reviewFlags[currentQ.id],
-                            },
-                          }
-                        : prev
-                    )
-                  }
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border cursor-pointer transition-colors ${
-                    isMarked
-                      ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-500 text-amber-800 dark:text-amber-300'
-                      : 'bg-surface border-line text-ink hover:border-brand/50'
-                  }`}
-                >
-                  <Bookmark className="w-3.5 h-3.5" />
-                  {isMarked ? 'Marked for Review' : 'Mark for Review'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSession((prev) => {
-                      if (!prev) return prev;
-                      const copy = { ...prev.answers };
-                      delete copy[currentQ.id];
-                      return { ...prev, answers: copy };
-                    })
-                  }
-                  className="px-3 py-2 text-xs font-semibold text-ink-secondary hover:text-ink cursor-pointer"
-                >
-                  Clear Response
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={session.currentIndex === 0}
-                  onClick={() => goTo(session.currentIndex - 1)}
-                  className="px-4 py-2 text-xs font-semibold text-ink bg-surface border border-line disabled:opacity-40 rounded-xl cursor-pointer hover:border-brand/50"
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (session.currentIndex < session.questions.length - 1) {
-                      goTo(session.currentIndex + 1);
-                    } else {
-                      setConfirmSubmit(true);
-                    }
-                  }}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl cursor-pointer transition-colors"
-                >
-                  {session.currentIndex < session.questions.length - 1
-                    ? 'Save & Next'
-                    : 'Review & Submit'}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Question Palette */}
-          <div className="lg:col-span-4 bg-surface border border-line rounded-2xl p-5 space-y-4">
-            <h3 className="font-display text-base font-bold text-ink">Question Palette</h3>
-            <div className="grid grid-cols-5 gap-2">
-              {session.questions.map((q, idx) => {
-                const isAns = session.answers[q.id] !== undefined;
-                const isRev = Boolean(session.reviewFlags[q.id]);
-                const isCur = idx === session.currentIndex;
-
-                let cellStyle = 'bg-subtle border-line text-ink-secondary';
-                if (isRev)
-                  cellStyle =
-                    'bg-amber-100 dark:bg-amber-950/70 border-amber-500 text-amber-900 dark:text-amber-200 font-semibold';
-                else if (isAns) cellStyle = 'bg-brand border-brand text-white font-semibold';
-
-                return (
-                  <button
-                    key={q.id}
-                    type="button"
-                    onClick={() => goTo(idx)}
-                    className={`h-10 rounded-xl border text-xs font-mono tabular-nums cursor-pointer transition-colors ${cellStyle} ${
-                      isCur ? 'ring-2 ring-ink ring-offset-1 ring-offset-surface' : ''
-                    }`}
-                  >
-                    {idx + 1}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="pt-3 border-t border-line space-y-1.5 text-xs text-ink-secondary tabular-nums">
-              <div className="flex justify-between">
-                <span>Answered</span>
-                <span className="font-mono text-brand-ink font-semibold">{answeredTotal}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Marked for Review</span>
-                <span className="font-mono text-amber-600 dark:text-amber-400 font-semibold">
-                  {markedTotal}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span>Unanswered</span>
-                <span className="font-mono text-ink">
-                  {session.questions.length - answeredTotal}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Submit Confirmation Modal */}
-        {confirmSubmit && (
-          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-            <div className="bg-surface border border-line rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
-              <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
-                <AlertTriangle className="w-5 h-5" />
-                <h3 className="font-display text-xl font-bold text-ink">
-                  Submit Examination?
-                </h3>
-              </div>
-              <p className="text-sm text-ink-secondary leading-relaxed">
-                You have answered <strong className="text-ink">{answeredTotal}</strong> of{' '}
-                <strong className="text-ink">{session.questions.length}</strong> questions (
-                {markedTotal} marked for review). Once submitted, answers are permanently scored.
-              </p>
-              <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setConfirmSubmit(false)}
-                  className="px-4 py-2 text-xs font-semibold text-ink bg-subtle border border-line rounded-xl cursor-pointer"
-                >
-                  Continue Exam
-                </button>
-                <button
-                  type="button"
-                  onClick={() => finalizeExam(session)}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl cursor-pointer"
-                >
-                  Confirm &amp; Grade Now
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
+      <NtaCbtExamEngine
+        test={launched.test}
+        questions={launched.questions}
+        examName={launched.examName}
+        examYear={launched.examYear}
+        examModeLabel={launched.examModeLabel}
+        examSubtitle={launched.examSubtitle}
+        examDateLabel={launched.examDateLabel}
+        onExit={() => setLaunched(null)}
+        autoResumeIfSaved
+      />
     );
   }
 
-  // -------------------------------------------------------------------------
-  // POST-SUBMISSION RESULT & EXPLANATIONS
-  // -------------------------------------------------------------------------
-  if (result) {
-    return (
-      <div className="space-y-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-line pb-5">
-          <div>
-            <p className="text-xs font-mono font-semibold text-brand-ink mb-1">
-              Assessment Report · +{result.test.positiveMarks} / -{result.test.negativeMarks} Scheme
-            </p>
-            <h2 className="font-display text-3xl font-bold text-ink">{result.test.title}</h2>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => launchTest(result.test, result.questions)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-ink bg-surface border border-line hover:border-brand/50 rounded-xl cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Reattempt
-            </button>
-            <button
-              type="button"
-              onClick={() => setResult(null)}
-              className="px-4 py-2 text-xs font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl cursor-pointer"
-            >
-              Back to Test Series
-            </button>
-          </div>
-        </div>
+  const otherTests = tests.filter((t) => !OFFICIAL_PYQ_BY_TEST_ID.has(t.id));
 
-        {/* Genuine Quantitative KPI Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-          <div className="bg-surface border border-line rounded-2xl p-5">
-            <p className="text-xs text-ink-secondary mb-1">Final Score</p>
-            <p className="font-mono text-2xl font-semibold text-ink tabular-nums">
-              {result.score} <span className="text-sm text-ink-secondary">/ {result.maxScore}</span>
-            </p>
-          </div>
-          <div className="bg-surface border border-line rounded-2xl p-5">
-            <p className="text-xs text-ink-secondary mb-1">Accuracy</p>
-            <p className="font-mono text-2xl font-semibold text-brand-ink tabular-nums">
-              {result.accuracy}%
-            </p>
-          </div>
-          <div className="bg-surface border border-line rounded-2xl p-5">
-            <p className="text-xs text-ink-secondary mb-1">Correct</p>
-            <p className="font-mono text-2xl font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
-              {result.correctCount}
-            </p>
-          </div>
-          <div className="bg-surface border border-line rounded-2xl p-5">
-            <p className="text-xs text-ink-secondary mb-1">Incorrect</p>
-            <p className="font-mono text-2xl font-semibold text-red-600 dark:text-red-400 tabular-nums">
-              {result.incorrectCount}
-            </p>
-          </div>
-          <div className="bg-surface border border-line rounded-2xl p-5">
-            <p className="text-xs text-ink-secondary mb-1">Time Taken</p>
-            <p className="font-mono text-2xl font-semibold text-ink tabular-nums">
-              {formatTimer(result.timeSpentSec)}
-            </p>
-          </div>
-        </div>
-
-        {/* Subject-Wise Performance Table */}
-        <div className="bg-surface border border-line rounded-2xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-line">
-            <h3 className="font-display text-lg font-bold text-ink">
-              Subject-Wise Performance Breakdown
-            </h3>
-          </div>
-          <table className="w-full text-sm text-left">
-            <thead className="bg-subtle text-xs font-mono text-ink-secondary">
-              <tr>
-                <th className="px-6 py-3">Subject Code</th>
-                <th className="px-6 py-3 text-right">Correct / Total</th>
-                <th className="px-6 py-3 text-right">Accuracy</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {result.subjectBreakdown.map((row) => (
-                <tr key={row.subjectCode}>
-                  <td className="px-6 py-3 font-mono text-xs text-ink">{row.subjectCode}</td>
-                  <td className="px-6 py-3 text-right font-mono tabular-nums text-ink">
-                    {row.correct} / {row.total}
-                  </td>
-                  <td className="px-6 py-3 text-right font-mono tabular-nums font-semibold text-brand-ink">
-                    {row.accuracy}%
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Detailed Answer Key */}
-        <div className="space-y-4">
-          <h3 className="font-display text-xl font-bold text-ink">
-            Answer Key &amp; Referenced Explanations
-          </h3>
-          {result.questions.map((q, idx) => {
-            const picked = result.answers[q.id];
-            const isCorrect = picked === q.correctIndex;
-            const isSkipped = picked === undefined;
-            return (
-              <div key={q.id} className="bg-surface border border-line rounded-2xl p-6 space-y-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-mono text-ink-secondary">
-                    Q{idx + 1} · {q.subjectCode} · {q.topic}
-                  </span>
-                  <span
-                    className={`inline-flex items-center gap-1 font-semibold ${
-                      isSkipped
-                        ? 'text-ink-secondary'
-                        : isCorrect
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-red-600 dark:text-red-400'
-                    }`}
-                  >
-                    {isCorrect && <CheckCircle2 className="w-3.5 h-3.5" />}
-                    {!isCorrect && !isSkipped && <XCircle className="w-3.5 h-3.5" />}
-                    {isSkipped
-                      ? 'Unattempted (0)'
-                      : isCorrect
-                        ? `Correct (+${result.test.positiveMarks})`
-                        : `Incorrect (-${result.test.negativeMarks})`}
-                  </span>
-                </div>
-                <p className="text-sm font-medium text-ink">{q.prompt}</p>
-                <p className="text-xs text-emerald-700 dark:text-emerald-400 font-mono">
-                  Correct: {String.fromCharCode(65 + q.correctIndex)}. {q.options[q.correctIndex]}
-                  {!isSkipped && !isCorrect && (
-                    <span className="text-red-600 dark:text-red-400 ml-3">
-                      Your choice: {String.fromCharCode(65 + picked)}. {q.options[picked]}
-                    </span>
-                  )}
-                </p>
-                <p className="text-sm text-ink-secondary leading-relaxed">{q.explanation}</p>
-                <p className="text-xs text-ink-muted">Reference: {q.reference}</p>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    );
-  }
-
-  // -------------------------------------------------------------------------
-  // TEST SERIES LOBBY & CUSTOM TEST BUILDER
-  // -------------------------------------------------------------------------
   return (
     <div className="space-y-8">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-line pb-5">
         <div>
           <p className="text-xs font-mono font-medium text-brand-ink mb-1">
-            Configurable Marking Schemes · Negative Marking · Auto-Submit CBT
+            NTA Computer-Based Examination Interface · Refresh-Safe Timer · +4 / -1 Marking
           </p>
-          <h2 className="font-display text-3xl font-bold text-ink">Online Test Engine</h2>
+          <h2 className="font-display text-3xl font-bold text-ink">Online Mock Test Engine</h2>
         </div>
         <button
           type="button"
           onClick={() => setShowBuilder(!showBuilder)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl cursor-pointer self-start sm:self-auto transition-colors"
+          className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-ink bg-surface border border-line hover:border-brand/50 rounded-xl cursor-pointer self-start sm:self-auto transition-colors"
         >
-          <Sliders className="w-3.5 h-3.5" />
+          <Sliders className="w-3.5 h-3.5 text-brand-ink" />
           {showBuilder ? 'Close Custom Test Builder' : 'Build Custom Test'}
         </button>
+      </div>
+
+      {/* Flagship Featured Card: Official AIAPGET 2025 Full-Length 120-MCQ NTA CBT Mock Test */}
+      <div className="space-y-4">
+        <div className="bg-[#0F2C1F] text-white rounded-2xl p-6 sm:p-7 border border-emerald-900/60 space-y-5">
+          <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
+            <div className="space-y-2.5 max-w-3xl">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-emerald-200">
+                <span>Official Previous Year Paper · Live CBT</span>
+                <span aria-hidden="true">·</span>
+                <span>Exam Date: {flagshipExam.examDate}</span>
+                <span aria-hidden="true">·</span>
+                <span>Batch {flagshipExam.examBatch}</span>
+              </div>
+              <h3 className="font-display text-2xl sm:text-3xl font-bold text-white">
+                {flagshipExam.title}
+              </h3>
+              <p className="text-sm text-emerald-100/85 leading-relaxed">{flagshipExam.summary}</p>
+            </div>
+
+            <div className="flex flex-col gap-2.5 lg:min-w-[235px] shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  launchTest(flagshipExam.test, flagshipExam.questions, {
+                    examYear: flagshipExam.year,
+                    examModeLabel: 'Full-Length Test',
+                    subtitle: flagshipExam.test.description,
+                    dateLabel: flagshipExam.dateLabel,
+                  })
+                }
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-[#0F2C1F] bg-[#D8F3DC] hover:bg-white rounded-xl cursor-pointer transition-colors"
+              >
+                <Play className="w-4 h-4" />
+                {flagshipSaved && !flagshipSaved.expired
+                  ? `Resume AIAPGET ${flagshipExam.year} Test`
+                  : `Start AIAPGET ${flagshipExam.year} Test`}
+              </button>
+              {flagshipSaved && !flagshipSaved.expired && (
+                <p className="text-[11px] font-mono text-amber-200 text-center tabular-nums">
+                  In progress · {formatExamClock(flagshipSaved.remainingSec)} left ·{' '}
+                  {flagshipSaved.answeredCount}/{flagshipSaved.questionCount} saved
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-5 border-t border-white/15">
+            <div>
+              <p className="text-[11px] font-mono text-emerald-200/80">Questions</p>
+              <p className="font-mono text-lg font-bold tabular-nums text-white">
+                {flagshipExam.questions.length} Verbatim MCQs
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] font-mono text-emerald-200/80">Exam Duration</p>
+              <p className="font-mono text-lg font-bold tabular-nums text-white inline-flex items-center gap-1.5">
+                <Clock className="w-4 h-4 text-emerald-300" />
+                {flagshipExam.test.durationMins} Minutes
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] font-mono text-emerald-200/80">Marking Scheme</p>
+              <p className="font-mono text-lg font-bold tabular-nums text-emerald-300">
+                +{flagshipExam.test.positiveMarks} / −{flagshipExam.test.negativeMarks} (Max{' '}
+                {flagshipExam.questions.length * flagshipExam.test.positiveMarks})
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] font-mono text-emerald-200/80">Answer Key Integrity</p>
+              <p className="font-mono text-sm font-semibold text-white inline-flex items-center gap-1.5 mt-0.5">
+                <ShieldCheck className="w-4 h-4 text-emerald-300 shrink-0" />
+                {flagshipExam.keyBadge}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Official AIAPGET 2024 & 2023 Full-Length 120-MCQ NTA CBT Mock Tests */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {secondaryOfficialExams.map((examCfg) => {
+            const saved = getSavedCbtSessionSummary(examCfg.test.id);
+            return (
+              <div
+                key={examCfg.test.id}
+                className="bg-[#143928] text-white rounded-2xl p-6 border border-emerald-900/60 flex flex-col justify-between gap-5"
+              >
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-emerald-200">
+                    <span>Official Previous Year Paper · Live CBT</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{examCfg.examDate}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{examCfg.examBatch}</span>
+                  </div>
+                  <h3 className="font-display text-xl sm:text-2xl font-bold text-white">
+                    {examCfg.title}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-emerald-100/85 leading-relaxed">
+                    {examCfg.summary}
+                  </p>
+                </div>
+
+                <div className="space-y-4 pt-4 border-t border-white/15">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono tabular-nums">
+                    <div>
+                      <span className="block text-[10px] text-emerald-200/75">Questions</span>
+                      <span className="font-bold text-white">{examCfg.questions.length} MCQs</span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] text-emerald-200/75">Duration</span>
+                      <span className="font-bold text-white">{examCfg.test.durationMins} Min</span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] text-emerald-200/75">Marking</span>
+                      <span className="font-bold text-emerald-300">
+                        +{examCfg.test.positiveMarks} / −{examCfg.test.negativeMarks}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] text-emerald-200/75">Key Status</span>
+                      <span className="font-semibold text-white">NTA Final</span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        launchTest(examCfg.test, examCfg.questions, {
+                          examYear: examCfg.year,
+                          examModeLabel: 'Full-Length Test',
+                          subtitle: examCfg.test.description,
+                          dateLabel: examCfg.dateLabel,
+                        })
+                      }
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-semibold text-[#0F2C1F] bg-[#D8F3DC] hover:bg-white rounded-xl cursor-pointer transition-colors"
+                    >
+                      <Play className="w-4 h-4" />
+                      {saved && !saved.expired
+                        ? `Resume AIAPGET ${examCfg.year} Test`
+                        : `Start AIAPGET ${examCfg.year} Test`}
+                    </button>
+                    {saved && !saved.expired ? (
+                      <p className="text-[11px] font-mono text-amber-200 tabular-nums">
+                        {formatExamClock(saved.remainingSec)} left · {saved.answeredCount}/
+                        {saved.questionCount} saved
+                      </p>
+                    ) : (
+                      <p className="text-[11px] font-mono text-emerald-200/80 inline-flex items-center gap-1.5">
+                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                        {examCfg.keyBadge}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Custom Test Builder */}
@@ -699,7 +509,8 @@ export function TestEngineView() {
           <div>
             <h3 className="font-display text-xl font-bold text-ink">Custom CBT Test Builder</h3>
             <p className="text-xs text-ink-secondary">
-              Configure your own duration, marking scheme, subject scope, or generate a targeted retest from previously missed MCQs.
+              Configure your own duration, marking scheme, subject scope, or generate a targeted
+              retest from previously missed MCQs.
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -760,7 +571,9 @@ export function TestEngineView() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-ink mb-1">Duration (Minutes)</label>
+              <label className="block text-xs font-semibold text-ink mb-1">
+                Duration (Minutes)
+              </label>
               <input
                 type="number"
                 min={1}
@@ -829,63 +642,84 @@ export function TestEngineView() {
         </div>
       )}
 
-      {/* Published Curated Tests */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {tests.map((test) => (
-          <div
-            key={test.id}
-            className="bg-surface border border-line hover:border-brand/40 rounded-2xl p-6 flex flex-col justify-between transition-colors"
-          >
-            <div>
-              <p className="text-xs font-mono font-semibold text-brand-ink mb-2">
-                {test.category} · {test.examTrack === 'aiapget' ? 'AIAPGET Track' : 'BHMS UG'}
-              </p>
-              <h3 className="font-display text-lg font-bold text-ink mb-2">{test.title}</h3>
-              <p className="text-xs text-ink-secondary leading-relaxed mb-5">{test.description}</p>
-            </div>
-            <div className="space-y-4 pt-4 border-t border-line">
-              <div className="grid grid-cols-3 gap-2 text-xs font-mono tabular-nums text-ink-secondary">
+      {/* Additional Curated Practice Tests */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="font-display text-xl font-bold text-ink">
+            Additional Practice &amp; Diagnostic Tests
+          </h3>
+          <span className="text-xs font-mono text-ink-secondary">
+            {otherTests.length} Curated Sets
+          </span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {otherTests.map((test) => {
+            const saved = getSavedCbtSessionSummary(test.id);
+            return (
+              <div
+                key={test.id}
+                className="bg-surface border border-line hover:border-brand/40 rounded-2xl p-6 flex flex-col justify-between transition-colors"
+              >
                 <div>
-                  <span className="block text-ink font-semibold">{test.questionIds.length}</span>
-                  <span>MCQs</span>
+                  <p className="text-xs font-mono font-semibold text-brand-ink mb-2">
+                    {test.category} · {test.examTrack === 'aiapget' ? 'AIAPGET Track' : 'BHMS UG'}
+                  </p>
+                  <h4 className="font-display text-lg font-bold text-ink mb-2">{test.title}</h4>
+                  <p className="text-xs text-ink-secondary leading-relaxed mb-5">
+                    {test.description}
+                  </p>
                 </div>
-                <div>
-                  <span className="block text-ink font-semibold">{test.durationMins}m</span>
-                  <span>Duration</span>
-                </div>
-                <div>
-                  <span className="block text-ink font-semibold">
-                    +{test.positiveMarks}/-{test.negativeMarks}
-                  </span>
-                  <span>Marking</span>
+                <div className="space-y-4 pt-4 border-t border-line">
+                  <div className="grid grid-cols-3 gap-2 text-xs font-mono tabular-nums text-ink-secondary">
+                    <div>
+                      <span className="block text-ink font-semibold">
+                        {test.questionIds.length}
+                      </span>
+                      <span>MCQs</span>
+                    </div>
+                    <div>
+                      <span className="block text-ink font-semibold">{test.durationMins}m</span>
+                      <span>Duration</span>
+                    </div>
+                    <div>
+                      <span className="block text-ink font-semibold">
+                        +{test.positiveMarks}/-{test.negativeMarks}
+                      </span>
+                      <span>Marking</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => launchTest(test)}
+                    className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl cursor-pointer transition-colors"
+                  >
+                    <Play className="w-3.5 h-3.5" />
+                    {saved && !saved.expired ? 'Resume CBT Test' : 'Begin CBT Test'}
+                  </button>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => launchTest(test)}
-                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl cursor-pointer transition-colors"
-              >
-                <Play className="w-3.5 h-3.5" />
-                Begin CBT Test
-              </button>
-            </div>
-          </div>
-        ))}
+            );
+          })}
+        </div>
       </div>
 
       {/* Attempt History */}
       <div className="bg-surface border border-line rounded-2xl overflow-hidden">
         <div className="px-6 py-4 border-b border-line flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-display text-lg font-bold text-ink">
-            Your Completed Test Attempts ({testAttempts.length})
-          </h3>
+          <div className="flex items-center gap-2">
+            <FileCheck2 className="w-4 h-4 text-brand-ink" />
+            <h3 className="font-display text-lg font-bold text-ink">
+              Your Completed Test Attempts ({testAttempts.length})
+            </h3>
+          </div>
           <span className="text-xs text-ink-secondary">
-            All-India percentile unlocks only with statistically significant participant cohorts.
+            Synced automatically to your analytics when signed in.
           </span>
         </div>
         {testAttempts.length === 0 ? (
           <div className="p-8 text-center text-sm text-ink-secondary">
-            No completed attempts recorded yet. Start any curated test above to track genuine score progression.
+            No completed attempts recorded yet. Start the AIAPGET 2025 Official CBT Mock Test above
+            to benchmark your score and accuracy.
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -917,7 +751,7 @@ export function TestEngineView() {
                       {att.correctCount} / {att.incorrectCount} / {att.unansweredCount}
                     </td>
                     <td className="px-6 py-3 text-right font-mono tabular-nums text-xs text-ink-secondary">
-                      {formatTimer(att.timeSpentSec)}
+                      {formatExamClock(att.timeSpentSec)}
                     </td>
                   </tr>
                 ))}

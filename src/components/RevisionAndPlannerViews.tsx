@@ -9,20 +9,29 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
-import { BHMS_SUBJECTS, type StudentProgressItem } from '../types/academy';
+import {
+  BHMS_SUBJECTS,
+  getCurriculumAccessPolicy,
+  type StudentProgressItem,
+} from '../types/academy';
 
 // ---------------------------------------------------------------------------
 // 1. REVISION CENTRE VIEW
 // ---------------------------------------------------------------------------
 export function RevisionCentreView() {
   const {
+    profile,
+    isFacultyOrAdmin,
     progressItems,
     notes,
     questions,
     addFlashcard,
     removeProgressItem,
     setActiveView,
+    navigateCurriculum,
   } = useAcademy();
+
+  const curriculumAccess = getCurriculumAccessPolicy(profile, isFacultyOrAdmin);
 
   const [tab, setTab] = useState<'flashcards' | 'bookmarks' | 'incorrect' | 'quick'>('flashcards');
   const [front, setFront] = useState('');
@@ -93,6 +102,30 @@ export function RevisionCentreView() {
           ))}
         </div>
       </div>
+
+      {curriculumAccess.mode === 'revision_library' && (
+        <div className="rounded-2xl bg-[#ECF7F1] dark:bg-[#172B23] border border-[#CFE6D8] dark:border-[#243E33] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold text-[#146548] dark:text-[#6EE7B7]">
+              Intern &amp; Passout Full Revision Access
+            </p>
+            <h3 className="font-display text-base font-bold text-[#112A22] dark:text-[#ECF5F0] mt-0.5">
+              All-Years BHMS Curriculum Library (1st to Final Professional)
+            </h3>
+            <p className="text-xs text-[#4F6B5F] dark:text-[#98B4A7] mt-0.5">
+              Revise subjects, units, chapters, and NCH CBDC competencies across all four BHMS
+              professional years for clinical practice and AIAPGET.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigateCurriculum({ level: 'select' })}
+            className="px-4 py-2.5 text-xs font-semibold text-white bg-[#145C42] hover:bg-[#0F4934] rounded-xl transition-colors whitespace-nowrap self-start sm:self-center cursor-pointer"
+          >
+            Open Revision Library →
+          </button>
+        </div>
+      )}
 
       {tab === 'flashcards' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

@@ -1,6 +1,267 @@
-import { ArrowRight, BookMarked, CalendarDays, CheckCircle2, ClipboardCheck, Flame, Target } from 'lucide-react';
+import {
+  ArrowRight,
+  BarChart3,
+  BookOpen,
+  Calendar,
+  ClipboardCheck,
+  Compass,
+  FileText,
+  GraduationCap,
+  Play,
+  SlidersHorizontal,
+  Stethoscope,
+  Target,
+  Trophy,
+  Zap,
+} from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
-import { BHMS_SUBJECTS, PROF_YEAR_LABELS, type BhmsProfYear } from '../types/academy';
+import { AyushLogoEmblem } from './ThemeControls';
+import {
+  AIAPGET_SUBJECT_BLUEPRINT,
+  AYUSH_COURSES,
+  BHMS_ACADEMIC_STATUS_OPTIONS,
+  BHMS_SUBJECTS,
+  PROF_YEAR_LABELS,
+  calculateProfileCompletion,
+  getEffectiveAcademicStatus,
+  getEffectiveGoalTrack,
+  type AppView,
+  type BhmsProfYear,
+} from '../types/academy';
+
+function WelcomeAvatarIllustration() {
+  return (
+    <svg
+      viewBox="0 0 96 96"
+      className="w-16 h-16 sm:w-[78px] sm:h-[78px] shrink-0"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <circle cx="48" cy="48" r="46" fill="#C7E4D1" />
+      <clipPath id="student-avatar-clip">
+        <circle cx="48" cy="48" r="44" />
+      </clipPath>
+      <g clipPath="url(#student-avatar-clip)">
+        {/* Hair Back */}
+        <path
+          d="M28 40C28 24 37 18 48 18C59 18 68 26 68 42C68 58 64 70 60 76H36C31 70 28 56 28 40Z"
+          fill="#262326"
+        />
+        {/* White Coat Shoulders */}
+        <path d="M18 96C20 75 31 67 48 67C65 67 76 75 78 96H18Z" fill="#FFFFFF" />
+        <path d="M39 67L48 80L57 67H39Z" fill="#D5ECE0" />
+        {/* Stethoscope */}
+        <path
+          d="M39 69C35 76 37 86 44 88C51 90 58 84 58 74"
+          stroke="#2E4A40"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+        />
+        <circle cx="44" cy="88" r="3.4" fill="#9BB6AB" stroke="#233B32" strokeWidth="1.4" />
+        {/* Neck & Face */}
+        <rect x="43" y="57" width="10" height="12" rx="5" fill="#F2C6A7" />
+        <ellipse cx="48" cy="45" rx="14" ry="16" fill="#F9D5BA" />
+        {/* Bangs */}
+        <path d="M34 42C36 33 42 29 50 30C57 31 62 36 62 44C57 38 49 36 34 42Z" fill="#262326" />
+        {/* Eyes & Smile */}
+        <circle cx="43" cy="45" r="1.5" fill="#1F2421" />
+        <circle cx="53" cy="45" r="1.5" fill="#1F2421" />
+        <path d="M44.5 52C46.5 54 49.5 54 51.5 52" stroke="#9F604D" strokeWidth="1.5" strokeLinecap="round" />
+        {/* Graduation Cap */}
+        <path d="M48 13L26 22L48 31L70 22L48 13Z" fill="#132520" />
+        <path d="M34 25.5V31.5C34 34 40 36 48 36C56 36 62 34 62 31.5V25.5L48 31L34 25.5Z" fill="#1F3630" />
+        <path d="M67 23V35" stroke="#EAB84B" strokeWidth="1.8" strokeLinecap="round" />
+        <circle cx="67" cy="36" r="1.8" fill="#EAB84B" />
+      </g>
+    </svg>
+  );
+}
+
+function BooksStethoscopeIllustration() {
+  return (
+    <svg
+      viewBox="0 0 210 112"
+      className="w-[170px] sm:w-[196px] h-auto shrink-0"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      {/* Botanical Leaves Behind Books */}
+      <path d="M40 94C22 76 16 54 22 32C38 44 46 66 44 92" fill="#9ED0B0" opacity="0.65" />
+      <path d="M22 92C8 82 4 68 8 54C21 62 28 76 26 92" fill="#B5DFC4" opacity="0.8" />
+      <path d="M56 88C46 70 46 48 58 32C68 48 68 70 58 90" fill="#82C29B" opacity="0.55" />
+
+      {/* Bottom Stacked Textbook */}
+      <path d="M44 82L134 62L196 80L108 104L44 82Z" fill="#1F654B" />
+      <path d="M44 82L108 104V111L44 89V82Z" fill="#144935" />
+      <path d="M108 104L196 80V88L108 111V104Z" fill="#E6F2EB" />
+      <path d="M108 107.5L194 84" stroke="#B7D2C2" strokeWidth="1.2" />
+
+      {/* Top Stacked Textbook */}
+      <path d="M58 63L144 45L194 61L110 82L58 63Z" fill="#3B8466" />
+      <path d="M58 63L110 82V90L58 71V63Z" fill="#23644B" />
+      <path d="M110 82L194 61V69L110 90V82Z" fill="#F2F8F4" />
+      <path d="M110 86L192 65" stroke="#C5DDD0" strokeWidth="1.2" />
+
+      {/* Stethoscope Resting on Top Book */}
+      <path
+        d="M112 52C112 34 134 26 156 30C176 34 184 50 170 60C156 70 132 68 122 58"
+        stroke="#222F2B"
+        strokeWidth="4.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M115 53C124 44 142 40 162 45"
+        stroke="#364640"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+      />
+      {/* Chestpiece */}
+      <ellipse cx="114" cy="54" rx="11" ry="6.5" fill="#CFDAD5" stroke="#2D3E38" strokeWidth="1.8" />
+      <ellipse cx="114" cy="52.5" rx="7" ry="4" fill="#EEF4F1" stroke="#536860" strokeWidth="1.2" />
+    </svg>
+  );
+}
+
+function OpenBookTileIllustration() {
+  return (
+    <svg viewBox="0 0 88 88" className="w-16 h-16" fill="none" aria-hidden="true">
+      <ellipse cx="44" cy="70" rx="28" ry="6" fill="#C9E2D2" />
+      <path
+        d="M14 48L44 64L74 48V55L44 71L14 55V48Z"
+        fill="#196A4D"
+      />
+      <path
+        d="M14 44C24 38 35 40 44 50C53 40 64 38 74 44L44 61L14 44Z"
+        fill="#FFFFFF"
+        stroke="#CBE2D4"
+        strokeWidth="1.5"
+      />
+      <path d="M44 50V61" stroke="#B7D4C3" strokeWidth="1.4" />
+      <path d="M24 45L36 51M64 45L52 51" stroke="#DCECE2" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function TargetTileIllustration() {
+  return (
+    <svg viewBox="0 0 88 88" className="w-16 h-16" fill="none" aria-hidden="true">
+      <ellipse cx="42" cy="72" rx="22" ry="5" fill="#C9E2D2" />
+      <circle cx="42" cy="44" r="24" fill="#6F8C7E" />
+      <circle cx="42" cy="44" r="18" fill="#FFFFFF" />
+      <circle cx="42" cy="44" r="12" fill="#467A62" />
+      <circle cx="42" cy="44" r="6" fill="#FFFFFF" />
+      <circle cx="42" cy="44" r="2.8" fill="#176D4D" />
+      <path d="M68 20L44 43" stroke="#1E4B3A" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M63 17L70 18L69 25L63 23V17Z" fill="#238860" />
+    </svg>
+  );
+}
+
+function TrophyIllustration() {
+  return (
+    <svg viewBox="0 0 118 118" className="w-24 h-24 sm:w-[104px] sm:h-[104px] shrink-0" fill="none" aria-hidden="true">
+      {/* Laurel Wreath Left */}
+      <path
+        d="M34 92C20 82 15 64 20 44"
+        stroke="#EAB949"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+      <ellipse cx="18" cy="54" rx="5.5" ry="3" transform="rotate(-25 18 54)" fill="#F4CE65" />
+      <ellipse cx="18" cy="66" rx="5.5" ry="3" transform="rotate(-10 18 66)" fill="#EAB949" />
+      <ellipse cx="22" cy="78" rx="5.5" ry="3" transform="rotate(15 22 78)" fill="#F4CE65" />
+      <ellipse cx="29" cy="87" rx="5.5" ry="3" transform="rotate(30 29 87)" fill="#EAB949" />
+
+      {/* Laurel Wreath Right */}
+      <path
+        d="M84 92C98 82 103 64 98 44"
+        stroke="#EAB949"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+      <ellipse cx="100" cy="54" rx="5.5" ry="3" transform="rotate(25 100 54)" fill="#F4CE65" />
+      <ellipse cx="100" cy="66" rx="5.5" ry="3" transform="rotate(10 100 66)" fill="#EAB949" />
+      <ellipse cx="96" cy="78" rx="5.5" ry="3" transform="rotate(-15 96 78)" fill="#F4CE65" />
+      <ellipse cx="89" cy="87" rx="5.5" ry="3" transform="rotate(-30 89 87)" fill="#EAB949" />
+
+      {/* Trophy Handles */}
+      <path
+        d="M40 33H31C29 44 33 54 43 56"
+        stroke="#E8B43C"
+        strokeWidth="4.2"
+        strokeLinecap="round"
+      />
+      <path
+        d="M78 33H87C89 44 85 54 75 56"
+        stroke="#E8B43C"
+        strokeWidth="4.2"
+        strokeLinecap="round"
+      />
+
+      {/* Trophy Cup */}
+      <path
+        d="M38 24H80V44C80 58 71 68 59 68C47 68 38 58 38 44V24Z"
+        fill="url(#trophy-gold)"
+      />
+      <rect x="35" y="21" width="48" height="6" rx="3" fill="#FAD977" />
+      <path d="M46 31V47C46 53 49 58 53 60" stroke="#FFF1B8" strokeWidth="2.5" strokeLinecap="round" opacity="0.65" />
+
+      {/* Stem & Pedestal */}
+      <rect x="54" y="67" width="10" height="14" rx="2" fill="#D99F27" />
+      <rect x="44" y="80" width="30" height="6" rx="2" fill="#F2C34F" />
+      <path d="M40 86H78L81 101H37L40 86Z" fill="#23302B" />
+      <rect x="48" y="91" width="22" height="5" rx="1.5" fill="#E8B43C" />
+
+      <defs>
+        <linearGradient id="trophy-gold" x1="38" y1="24" x2="80" y2="68" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#FCE083" />
+          <stop offset="0.55" stopColor="#F0BC42" />
+          <stop offset="1" stopColor="#D4951F" />
+        </linearGradient>
+      </defs>
+    </svg>
+  );
+}
+
+function CircularProgressRing({ pct }: { pct: number }) {
+  const clamped = Math.max(0, Math.min(100, pct));
+  const radius = 26;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (clamped / 100) * circumference;
+
+  return (
+    <div className="relative w-16 h-16 shrink-0 flex items-center justify-center">
+      <svg viewBox="0 0 64 64" className="w-16 h-16 -rotate-90" aria-hidden="true">
+        <circle
+          cx="32"
+          cy="32"
+          r={radius}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="6"
+          className="text-[#DDEEE4] dark:text-[#21382E]"
+        />
+        <circle
+          cx="32"
+          cy="32"
+          r={radius}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="6"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          className="text-[#167350] dark:text-[#34D399] transition-all duration-500"
+        />
+      </svg>
+      <span className="absolute font-display text-sm font-bold text-[#112A22] dark:text-[#ECF5F0] tabular-nums">
+        {clamped}%
+      </span>
+    </div>
+  );
+}
 
 export function StudentDashboardView() {
   const {
@@ -10,37 +271,39 @@ export function StudentDashboardView() {
     authLoading,
     curriculumNodes,
     notes,
+    tests,
+    aiapgetPapers,
     progressItems,
     testAttempts,
-    doubts,
     setActiveView,
+    navigateCurriculum,
+    setSelectedYearFilter,
   } = useAcademy();
 
   if (!firebaseUser || !profile) {
     return (
-      <div className="bg-surface border border-line rounded-2xl p-8 sm:p-12 max-w-2xl mx-auto text-center space-y-5 shadow-xs dark:shadow-none">
-        <p className="text-xs font-mono font-medium text-brand-ink">Personal Academic Workspace</p>
-        <h2 className="font-display text-3xl font-bold text-ink">
-          Sign in to unlock your Student Dashboard
+      <div className="bg-white dark:bg-[#14221C] border border-[#E1EFE6] dark:border-[#21362D] rounded-[24px] p-8 sm:p-12 max-w-2xl mx-auto text-center space-y-5 shadow-[0_12px_32px_-12px_rgba(14,72,52,0.08)]">
+        <AyushLogoEmblem className="w-16 h-16 mx-auto" />
+        <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#112A22] dark:text-[#ECF5F0]">
+          Sign in to unlock your AYUSH Universe Dashboard
         </h2>
-        <p className="text-sm text-ink-secondary leading-relaxed">
-          Track NCH CBDC competency completion across your BHMS professional year, sync bookmarked notes
-          and flashcards, save CBT test analytics, and manage your academic study planner privately in
-          your cloud profile.
+        <p className="text-sm text-[#557065] dark:text-[#98B4A7] leading-relaxed max-w-lg mx-auto">
+          Complete a quick 1-minute onboarding to personalise your BHMS professional year, clinical
+          study tools, and AIAPGET Homoeopathy preparation in your private cloud account.
         </p>
         <div className="pt-2 flex flex-wrap justify-center gap-3">
           <button
             type="button"
             disabled={authLoading}
             onClick={() => void signInWithGoogle()}
-            className="px-6 py-2.5 text-sm font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl transition-colors cursor-pointer"
+            className="px-6 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-[#167B56] to-[#0E5A3E] hover:from-[#126848] hover:to-[#0B4A32] rounded-xl shadow-sm transition-all cursor-pointer"
           >
             {authLoading ? 'Signing In...' : 'Login / Register with Google'}
           </button>
           <button
             type="button"
-            onClick={() => setActiveView('cbdc')}
-            className="px-5 py-2.5 text-sm font-semibold text-ink bg-subtle border border-line hover:border-brand/50 rounded-xl transition-colors cursor-pointer"
+            onClick={() => navigateCurriculum({ level: 'select' })}
+            className="px-5 py-2.5 text-sm font-semibold text-[#144534] dark:text-[#C4DDD1] bg-[#EFF7F2] dark:bg-[#1A2D25] border border-[#D4E8DB] dark:border-[#264136] hover:border-[#9AC4AD] rounded-xl transition-colors cursor-pointer"
           >
             Browse Public Curriculum
           </button>
@@ -49,276 +312,657 @@ export function StudentDashboardView() {
     );
   }
 
+  const firstName = profile.fullName.trim().split(/\s+/)[0] || 'Student';
+  const course = profile.course || 'BHMS';
+  const courseMeta = AYUSH_COURSES.find((c) => c.id === course) || AYUSH_COURSES[0];
+  const academicStatus = getEffectiveAcademicStatus(profile);
+  const goalTrack = getEffectiveGoalTrack(profile);
+  const completion = calculateProfileCompletion(profile);
+
+  const isProfYear =
+    academicStatus === 'first_prof' ||
+    academicStatus === 'second_prof' ||
+    academicStatus === 'third_prof' ||
+    academicStatus === 'final_prof';
+  const isIntern = academicStatus === 'intern';
+  const isPassout = academicStatus === 'passout';
+
+  const statusMeta = BHMS_ACADEMIC_STATUS_OPTIONS.find((s) => s.id === academicStatus);
+  const currentYearLabel = statusMeta?.label || 'Undergraduate';
+
+  const goalLabel =
+    goalTrack === 'both'
+      ? 'Both Curriculum + AIAPGET'
+      : goalTrack === 'aiapget_only'
+        ? profile.aiapgetTargetYear
+          ? `AIAPGET ${profile.aiapgetTargetYear}`
+          : 'AIAPGET Preparation'
+        : goalTrack === 'curriculum_only'
+          ? 'BHMS Curriculum'
+          : 'General AYUSH Prep';
+
+  // Live progress calculations from Firestore state
   const completedCompetencies = progressItems.filter(
     (p) => p.itemType === 'competency' && p.status === 'completed'
   );
-  const readNotes = progressItems.filter(
-    (p) => p.itemType === 'note' && p.status === 'completed'
+  const readNotes = progressItems.filter((p) => p.itemType === 'note' && p.status === 'completed');
+
+  const relevantSubjects = BHMS_SUBJECTS.filter((s) =>
+    isProfYear
+      ? s.profYear === academicStatus
+      : isIntern
+        ? s.profYear === 'final_prof' || s.profYear === 'third_prof'
+        : true
   );
-  const bookmarkedCount = progressItems.filter((p) => p.bookmarked).length;
-  const incorrectQueue = progressItems.filter(
-    (p) => p.itemType === 'question' && p.incorrectCount > 0
-  );
-  const openTasks = progressItems.filter(
-    (p) => p.itemType === 'planner_task' && p.status !== 'done'
-  );
+
+  const relevantCurriculumNodes = isProfYear
+    ? curriculumNodes.filter((n) => n.profYear === academicStatus)
+    : curriculumNodes;
+
+  const relevantCompletedCount = relevantCurriculumNodes.filter((n) =>
+    completedCompetencies.some((c) => c.refId === n.id)
+  ).length;
 
   const cbdcPct =
-    curriculumNodes.length > 0
-      ? Math.round((completedCompetencies.length / curriculumNodes.length) * 100)
+    relevantCurriculumNodes.length > 0
+      ? Math.round((relevantCompletedCount / relevantCurriculumNodes.length) * 100)
       : 0;
 
-  const avgAccuracy =
-    testAttempts.length > 0
-      ? Math.round(testAttempts.reduce((acc, a) => acc + a.accuracy, 0) / testAttempts.length)
-      : null;
+  const nextCurriculumNode =
+    relevantCurriculumNodes.find(
+      (n) => !completedCompetencies.some((c) => c.refId === n.id)
+    ) || relevantCurriculumNodes[0];
 
-  const yearLabel =
-    profile.profYear in PROF_YEAR_LABELS
-      ? PROF_YEAR_LABELS[profile.profYear as BhmsProfYear].title
-      : profile.profYear === 'aiapget'
-        ? 'AIAPGET Homoeopathy Aspirant'
-        : 'Faculty / Academic Governance';
+  const relevantNotes = isProfYear
+    ? notes.filter((n) => n.profYear === academicStatus)
+    : notes;
+  const notesPct =
+    relevantNotes.length > 0
+      ? Math.min(100, Math.round((readNotes.length / relevantNotes.length) * 100))
+      : 0;
 
-  const subjectProgress = BHMS_SUBJECTS.filter((s) =>
-    profile.profYear in PROF_YEAR_LABELS ? s.profYear === profile.profYear : true
-  )
-    .slice(0, 6)
-    .map((s) => {
-      const nodes = curriculumNodes.filter((n) => n.subjectCode === s.code);
-      const done = nodes.filter((n) =>
-        completedCompetencies.some((c) => c.refId === n.id)
-      ).length;
-      return {
-        code: s.code,
-        name: s.shortName,
-        done,
-        total: nodes.length,
-        pct: nodes.length > 0 ? Math.round((done / nodes.length) * 100) : 0,
-      };
+  const aiapgetAttempts = testAttempts.filter((a) => a.examTrack === 'aiapget');
+  const aiapgetTests = tests.filter((t) => t.examTrack === 'aiapget');
+  const aiapgetProgressPct =
+    aiapgetAttempts.length > 0
+      ? Math.min(
+          100,
+          Math.round(
+            aiapgetAttempts.reduce((acc, a) => acc + a.accuracy, 0) / aiapgetAttempts.length
+          )
+        )
+      : 0;
+
+  const openYearScopedView = (view: AppView) => {
+    if (view === 'cbdc' || view === 'programs') {
+      if (isProfYear) {
+        setSelectedYearFilter(academicStatus as BhmsProfYear);
+        navigateCurriculum({ level: 'year', year: academicStatus as BhmsProfYear });
+      } else {
+        navigateCurriculum({ level: 'select' });
+      }
+      return;
+    }
+    if (isProfYear) {
+      setSelectedYearFilter(academicStatus as BhmsProfYear);
+    }
+    setActiveView(view);
+  };
+
+  // Build 3 Real Upcoming Tests / Practice Papers tailored to the student's track
+  const upcomingItems: Array<{
+    id: string;
+    tagTop: string;
+    tagBottom: string;
+    title: string;
+    subject: string;
+    view: AppView;
+  }> = [];
+
+  const prioritizedTests = [...tests].sort((a, b) => {
+    const aMatch =
+      (goalTrack === 'aiapget_only' && a.examTrack === 'aiapget') ||
+      (isProfYear && a.profYear === academicStatus);
+    const bMatch =
+      (goalTrack === 'aiapget_only' && b.examTrack === 'aiapget') ||
+      (isProfYear && b.profYear === academicStatus);
+    return Number(bMatch) - Number(aMatch);
+  });
+
+  prioritizedTests.slice(0, 2).forEach((t, idx) => {
+    upcomingItems.push({
+      id: t.id,
+      tagTop: t.examTrack === 'aiapget' ? 'MOCK' : 'PROF',
+      tagBottom: `${idx + 1}`,
+      title: t.title,
+      subject: `${t.category} · ${t.durationMins} mins`,
+      view: 'tests',
     });
+  });
 
-  const earnedMilestones = [
-    {
-      label: 'First Competency Completed',
-      achieved: completedCompetencies.length >= 1,
-      detail: `${completedCompetencies.length} completed`,
-    },
-    {
-      label: 'Active Reader (3+ Notes Read)',
-      achieved: readNotes.length >= 3,
-      detail: `${readNotes.length} / ${notes.length} notes`,
-    },
-    {
-      label: 'CBT Exam Initiated',
-      achieved: testAttempts.length >= 1,
-      detail: `${testAttempts.length} tests submitted`,
-    },
-    {
-      label: 'Structured Study Planner',
-      achieved: progressItems.some((p) => p.itemType === 'planner_task'),
-      detail: `${openTasks.length} active targets`,
-    },
+  const latestPaper = aiapgetPapers.find((p) => p.pdfUrl) || aiapgetPapers[0];
+  if (latestPaper) {
+    upcomingItems.push({
+      id: `pyq-${latestPaper.id}`,
+      tagTop: 'PYQ',
+      tagBottom: String(latestPaper.year),
+      title: `Previous Year Paper – ${latestPaper.year}`,
+      subject: 'Subject: Homoeopathy (AIAPGET)',
+      view: 'aiapget-pyq',
+    });
+  } else if (prioritizedTests[2]) {
+    const t = prioritizedTests[2];
+    upcomingItems.push({
+      id: t.id,
+      tagTop: 'TEST',
+      tagBottom: '3',
+      title: t.title,
+      subject: `${t.category} · ${t.durationMins} mins`,
+      view: 'tests',
+    });
+  }
+
+  // Personalised Progress Cards (always 2 crisp side-by-side cards matching the mockup)
+  const progressCards =
+    goalTrack === 'curriculum_only'
+      ? [
+          {
+            id: 'bhms-curr',
+            title: 'BHMS Curriculum',
+            pct: cbdcPct,
+            caption: `Continue: ${nextCurriculumNode?.subjectName || relevantSubjects[0]?.shortName || 'CBDC Core'}`,
+            cta: 'Resume Learning',
+            illustration: 'book' as const,
+            onClick: () => openYearScopedView('cbdc'),
+          },
+          {
+            id: 'notes-exam',
+            title: 'Notes & Prof Exams',
+            pct: notesPct,
+            caption: `Next: ${relevantNotes[0]?.title || 'University Exam Revision'}`,
+            cta: 'Open Notes',
+            illustration: 'target' as const,
+            onClick: () => openYearScopedView('notes'),
+          },
+        ]
+      : goalTrack === 'aiapget_only'
+        ? [
+            {
+              id: 'aiapget-pyq',
+              title: 'AIAPGET PYQ Archive',
+              pct: Math.round(
+                (aiapgetPapers.filter((p) => Boolean(p.pdfUrl)).length /
+                  Math.max(1, aiapgetPapers.length)) *
+                  100
+              ),
+              caption: `Continue: ${latestPaper ? `AIAPGET ${latestPaper.year} Paper` : '2019–2025 Papers'}`,
+              cta: 'Open Papers',
+              illustration: 'book' as const,
+              onClick: () => setActiveView('aiapget-pyq'),
+            },
+            {
+              id: 'aiapget-prep',
+              title: 'AIAPGET Preparation',
+              pct: aiapgetProgressPct,
+              caption: `Next: ${aiapgetTests[0]?.title || 'Subject-wise MCQs'}`,
+              cta: 'Start Test',
+              illustration: 'target' as const,
+              onClick: () => setActiveView('tests'),
+            },
+          ]
+        : [
+            {
+              id: 'bhms-curr',
+              title: 'BHMS Curriculum',
+              pct: cbdcPct,
+              caption: `Continue: ${nextCurriculumNode?.subjectName || relevantSubjects[0]?.shortName || 'Organon & Pharmacy'}`,
+              cta: 'Resume Learning',
+              illustration: 'book' as const,
+              onClick: () => openYearScopedView('cbdc'),
+            },
+            {
+              id: 'aiapget-prep',
+              title: 'AIAPGET Preparation',
+              pct: aiapgetProgressPct,
+              caption: `Next: ${aiapgetTests[0]?.title || 'Homoeopathy Subject MCQs'}`,
+              cta: 'Start Test',
+              illustration: 'target' as const,
+              onClick: () => setActiveView('tests'),
+            },
+          ];
+
+  const quickAccessTiles: Array<{
+    label: string;
+    view: AppView;
+    icon: React.ComponentType<{ className?: string }>;
+    tone: 'mint' | 'cream';
+  }> = [
+    { label: 'University Exam PYQs', view: 'university-pyqs', icon: FileText, tone: 'mint' },
+    { label: 'AIAPGET PYQs', view: 'aiapget-pyq', icon: Target, tone: 'cream' },
+    { label: 'Subject-wise MCQs', view: 'mcq', icon: ClipboardCheck, tone: 'mint' },
+    { label: 'Mock Tests', view: 'tests', icon: Trophy, tone: 'cream' },
+    { label: 'Study Notes', view: 'notes', icon: BookOpen, tone: 'mint' },
+    { label: 'Clinical Cases', view: 'clinical-cases', icon: Stethoscope, tone: 'cream' },
+    { label: 'Practical & Viva', view: 'practical-viva', icon: Compass, tone: 'mint' },
+    { label: 'Performance Analytics', view: 'revision', icon: BarChart3, tone: 'cream' },
   ];
 
+  const subjectProgressRows = (isProfYear ? relevantSubjects : relevantSubjects.slice(0, 9)).map(
+    (s) => {
+      const nodes = curriculumNodes.filter((n) => n.subjectCode === s.code);
+      const done = nodes.filter((n) => completedCompetencies.some((c) => c.refId === n.id)).length;
+      const pct = nodes.length > 0 ? Math.round((done / nodes.length) * 100) : 0;
+      return {
+        code: s.code,
+        name: s.name,
+        profYear: s.profYear,
+        done,
+        total: nodes.length,
+        pct,
+      };
+    }
+  );
+
   return (
-    <div className="space-y-8">
-      {/* Personal Academic Banner */}
-      <div className="bg-surface border border-line rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-xs dark:shadow-none">
-        <div>
-          <p className="text-xs font-mono font-medium text-brand-ink mb-1">
-            {yearLabel} · {profile.session || '2026-2027'} · Access: Free Academic Pass
-          </p>
-          <h2 className="font-display text-3xl font-bold text-ink mb-1">
-            Welcome, {profile.fullName}
-          </h2>
-          <p className="text-sm text-ink-secondary">
-            {profile.college ? `${profile.college} · ` : ''}
-            {profile.email}
-          </p>
-        </div>
+    <div className="space-y-5">
+      {/* ROW 1: SOFT SAGE WELCOME BANNER */}
+      <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-r from-[#E5F3EA] via-[#F0F8F3] to-[#DCEEE2] dark:from-[#14271F] dark:via-[#182F26] dark:to-[#11231B] border border-[#D4E9DC] dark:border-[#233C32] px-5 sm:px-7 py-5">
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="flex items-center gap-4 sm:gap-5">
+            <WelcomeAvatarIllustration />
+            <div>
+              <h1 className="font-display text-2xl sm:text-[30px] font-bold tracking-[-0.02em] text-[#112A22] dark:text-[#ECF5F0]">
+                Welcome back, {firstName}! <span aria-hidden="true">👋</span>
+              </h1>
+              <p className="text-sm sm:text-[15px] text-[#3B5C4E] dark:text-[#A4C3B5] mt-1">
+                Keep going! Your hard work today builds a brighter future.
+              </p>
+            </div>
+          </div>
 
-        <div className="flex items-center gap-6 shrink-0 pt-3 lg:pt-0 lg:border-l lg:border-line lg:pl-6">
-          <div>
-            <p className="inline-flex items-center gap-1.5 font-mono text-2xl font-semibold text-ink tabular-nums">
-              <Flame className="w-5 h-5 text-amber-500" />
-              {profile.studyStreak}d
+          <div className="hidden md:flex items-center gap-4 shrink-0">
+            <p className="font-serif italic text-[17px] font-medium leading-snug text-[#184434] dark:text-[#CBE7DA] text-right">
+              &ldquo; Study Smart,
+              <br />
+              Score High. &rdquo;
             </p>
-            <p className="text-xs text-ink-secondary">Study Streak</p>
-          </div>
-          <div>
-            <p className="font-mono text-2xl font-semibold text-brand-ink tabular-nums">{cbdcPct}%</p>
-            <p className="text-xs text-ink-secondary">CBDC Mastery</p>
+            <BooksStethoscopeIllustration />
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Primary KPI Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-surface border border-line rounded-2xl p-5">
-          <p className="text-xs text-ink-secondary mb-1">Competencies Done</p>
-          <p className="font-mono text-2xl font-semibold text-ink tabular-nums">
-            {completedCompetencies.length}
-            <span className="text-sm text-ink-secondary"> / {curriculumNodes.length}</span>
+      {/* Expandable Course Notice for Non-BHMS Learners */}
+      {!courseMeta.curriculumReady && (
+        <div className="rounded-2xl bg-[#EEF7F1] dark:bg-[#172A22] border border-[#CFE5D6] dark:border-[#264236] px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-xs sm:text-sm text-[#23473A] dark:text-[#B4D2C4]">
+            <strong className="font-semibold text-[#112A22] dark:text-white">{course}</strong>{' '}
+            curriculum expansion is underway. Your account is ready—explore AIAPGET tools and
+            open BHMS reference modules anytime.
           </p>
+          <button
+            type="button"
+            onClick={() => setActiveView('profile')}
+            className="text-xs font-semibold text-[#126848] dark:text-[#6EE7B7] hover:underline whitespace-nowrap cursor-pointer self-start sm:self-center"
+          >
+            Update Course →
+          </button>
         </div>
-        <div className="bg-surface border border-line rounded-2xl p-5">
-          <p className="text-xs text-ink-secondary mb-1">Mean Test Accuracy</p>
-          <p className="font-mono text-2xl font-semibold text-brand-ink tabular-nums">
-            {avgAccuracy !== null ? `${avgAccuracy}%` : '—'}
-          </p>
-          <p className="text-[11px] text-ink-secondary mt-0.5 tabular-nums">
-            {testAttempts.length} CBT attempts
-          </p>
-        </div>
-        <div className="bg-surface border border-line rounded-2xl p-5">
-          <p className="text-xs text-ink-secondary mb-1">Error Review Queue</p>
-          <p className="font-mono text-2xl font-semibold text-red-600 dark:text-red-400 tabular-nums">
-            {incorrectQueue.length}
-          </p>
-          <p className="text-[11px] text-ink-secondary mt-0.5">MCQs to re-master</p>
-        </div>
-        <div className="bg-surface border border-line rounded-2xl p-5">
-          <p className="text-xs text-ink-secondary mb-1">Saved Bookmarks</p>
-          <p className="font-mono text-2xl font-semibold text-ink tabular-nums">
-            {bookmarkedCount}
-          </p>
-          <p className="text-[11px] text-ink-secondary mt-0.5">Notes, MCQs &amp; Cards</p>
-        </div>
-      </div>
+      )}
 
-      {/* Two-Column Analytics & Action Deck */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 bg-surface border border-line rounded-2xl p-6 space-y-5">
-          <div className="flex items-center justify-between">
-            <h3 className="font-display text-lg font-bold text-ink">
-              Subject-Wise CBDC Progress
-            </h3>
+      {/* ROW 2: 4 PROFILE SUMMARY STAT CARDS */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {/* Card 1: Course */}
+        <div className="bg-white dark:bg-[#14221C] border border-[#E2EFE7] dark:border-[#21362D] rounded-2xl p-5 flex items-center gap-4 shadow-[0_6px_20px_-10px_rgba(14,72,52,0.08)]">
+          <span className="w-12 h-12 rounded-2xl bg-[#EBF6EE] dark:bg-[#1B3329] text-[#146548] dark:text-[#6EE7B7] flex items-center justify-center shrink-0">
+            <GraduationCap className="w-6 h-6" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-[#5D786C] dark:text-[#8FAEA0]">Course</p>
+            <p className="font-display text-lg font-bold text-[#112A22] dark:text-[#ECF5F0] truncate">
+              {course}
+            </p>
+          </div>
+        </div>
+
+        {/* Card 2: Current Year / Status */}
+        <div className="bg-white dark:bg-[#14221C] border border-[#E2EFE7] dark:border-[#21362D] rounded-2xl p-5 flex items-center gap-4 shadow-[0_6px_20px_-10px_rgba(14,72,52,0.08)]">
+          <span className="w-12 h-12 rounded-2xl bg-[#EBF6EE] dark:bg-[#1B3329] text-[#146548] dark:text-[#6EE7B7] flex items-center justify-center shrink-0">
+            <BarChart3 className="w-6 h-6" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-[#5D786C] dark:text-[#8FAEA0]">Current Year</p>
+            <p className="font-display text-lg font-bold text-[#112A22] dark:text-[#ECF5F0] truncate">
+              {currentYearLabel}
+            </p>
+          </div>
+        </div>
+
+        {/* Card 3: Learning Goal */}
+        <div className="bg-white dark:bg-[#14221C] border border-[#E2EFE7] dark:border-[#21362D] rounded-2xl p-5 flex items-center gap-4 shadow-[0_6px_20px_-10px_rgba(14,72,52,0.08)]">
+          <span className="w-12 h-12 rounded-2xl bg-[#FCEEEF] dark:bg-[#2F1D22] text-[#D83D56] dark:text-[#FB7185] flex items-center justify-center shrink-0">
+            <Target className="w-6 h-6" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-[#5D786C] dark:text-[#8FAEA0]">Learning Goal</p>
+            <p className="font-display text-[15px] font-bold text-[#112A22] dark:text-[#ECF5F0] leading-snug line-clamp-2">
+              {goalLabel}
+            </p>
+          </div>
+        </div>
+
+        {/* Card 4: Profile Completion Ring */}
+        <div className="bg-white dark:bg-[#14221C] border border-[#E2EFE7] dark:border-[#21362D] rounded-2xl p-4 sm:px-5 flex items-center gap-4 shadow-[0_6px_20px_-10px_rgba(14,72,52,0.08)]">
+          <CircularProgressRing pct={completion.pct} />
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-[#5D786C] dark:text-[#8FAEA0]">
+              Profile Completion
+            </p>
             <button
               type="button"
-              onClick={() => setActiveView('cbdc')}
-              className="text-xs font-semibold text-brand-ink hover:underline inline-flex items-center gap-1 cursor-pointer"
+              onClick={() => setActiveView('profile')}
+              className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-[#146C4B] dark:text-[#6EE7B7] hover:underline cursor-pointer whitespace-nowrap"
             >
-              Update in CBDC Explorer
+              Edit Profile
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
-          <div className="space-y-4">
-            {subjectProgress.map((sp) => (
-              <div key={sp.code} className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-ink">
-                    <span className="font-mono text-brand-ink mr-2">{sp.code}</span>
-                    {sp.name}
-                  </span>
-                  <span className="font-mono tabular-nums text-ink-secondary">
-                    {sp.done}/{sp.total} ({sp.pct}%)
-                  </span>
-                </div>
-                <div className="h-2 w-full bg-subtle rounded-full overflow-hidden">
-                  <div className="h-full bg-brand rounded-full" style={{ width: `${sp.pct}%` }} />
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="pt-4 border-t border-line grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <button
-              type="button"
-              onClick={() => setActiveView('revision')}
-              className="flex items-center justify-between px-3.5 py-2.5 bg-subtle border border-line hover:border-brand/50 rounded-xl text-xs font-semibold text-ink cursor-pointer transition-colors"
-            >
-              <span className="inline-flex items-center gap-1.5">
-                <BookMarked className="w-3.5 h-3.5 text-brand-ink" />
-                Revision Centre
-              </span>
-              <ArrowRight className="w-3.5 h-3.5 text-ink-muted" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('mcq')}
-              className="flex items-center justify-between px-3.5 py-2.5 bg-subtle border border-line hover:border-brand/50 rounded-xl text-xs font-semibold text-ink cursor-pointer transition-colors"
-            >
-              <span className="inline-flex items-center gap-1.5">
-                <ClipboardCheck className="w-3.5 h-3.5 text-brand-ink" />
-                Practice MCQs
-              </span>
-              <ArrowRight className="w-3.5 h-3.5 text-ink-muted" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('planner')}
-              className="flex items-center justify-between px-3.5 py-2.5 bg-subtle border border-line hover:border-brand/50 rounded-xl text-xs font-semibold text-ink cursor-pointer transition-colors"
-            >
-              <span className="inline-flex items-center gap-1.5">
-                <CalendarDays className="w-3.5 h-3.5 text-brand-ink" />
-                Study Planner
-              </span>
-              <ArrowRight className="w-3.5 h-3.5 text-ink-muted" />
-            </button>
-          </div>
         </div>
+      </section>
 
-        <div className="lg:col-span-5 space-y-6">
-          <div className="bg-surface border border-line rounded-2xl p-6 space-y-3">
-            <h3 className="font-display text-lg font-bold text-ink">
-              Verified Academic Milestones
-            </h3>
-            <ul className="divide-y divide-line">
-              {earnedMilestones.map((m) => (
-                <li key={m.label} className="py-2.5 flex items-center justify-between text-xs">
-                  <span className="inline-flex items-center gap-2 font-medium text-ink">
-                    <CheckCircle2
-                      className={`w-4 h-4 ${
-                        m.achieved ? 'text-emerald-600 dark:text-emerald-400' : 'text-line-strong'
-                      }`}
-                    />
-                    {m.label}
-                  </span>
-                  <span className="font-mono text-ink-secondary tabular-nums">{m.detail}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="bg-surface border border-line rounded-2xl p-6 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-lg font-bold text-ink">
-                Active Planner &amp; Doubts
-              </h3>
+      {/* ROW 3 & 4: MAIN 2-COLUMN ASYMMETRIC DASHBOARD GRID */}
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_356px] gap-5 items-start">
+        {/* LEFT MAIN COLUMN */}
+        <div className="space-y-5 min-w-0">
+          {/* YOUR LEARNING PROGRESS */}
+          <section className="bg-white dark:bg-[#14221C] border border-[#E2EFE7] dark:border-[#21362D] rounded-[20px] p-5 sm:p-6 shadow-[0_8px_24px_-12px_rgba(14,72,52,0.08)] space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-display text-lg font-bold text-[#112A22] dark:text-[#ECF5F0] inline-flex items-center gap-2">
+                <BarChart3 className="w-5 h-5 text-[#146548] dark:text-[#6EE7B7]" />
+                Your Learning Progress
+              </h2>
               <button
                 type="button"
-                onClick={() => setActiveView('doubts')}
-                className="text-xs font-semibold text-brand-ink hover:underline cursor-pointer"
+                onClick={() =>
+                  openYearScopedView(goalTrack === 'aiapget_only' ? 'aiapget' : 'cbdc')
+                }
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#146548] dark:text-[#6EE7B7] hover:underline cursor-pointer whitespace-nowrap"
               >
-                Doubts ({doubts.length})
+                View Details
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
-            {openTasks.length === 0 ? (
-              <p className="text-xs text-ink-secondary">
-                No pending study targets right now. Add daily or exam goals in the Academic Planner.
-              </p>
-            ) : (
-              <ul className="space-y-2">
-                {openTasks.slice(0, 4).map((t) => (
-                  <li
-                    key={t.id}
-                    className="flex items-center justify-between text-xs py-1.5 border-b border-line last:border-0"
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {progressCards.map((card) => (
+                <div
+                  key={card.id}
+                  className="rounded-2xl bg-[#F8FCF9] dark:bg-[#182A23] border border-[#E4F0E8] dark:border-[#243B32] p-4 flex items-center gap-4"
+                >
+                  <div className="w-20 h-24 rounded-xl bg-[#E7F4EC] dark:bg-[#1F372D] flex items-center justify-center shrink-0">
+                    {card.illustration === 'book' ? (
+                      <OpenBookTileIllustration />
+                    ) : (
+                      <TargetTileIllustration />
+                    )}
+                  </div>
+
+                  <div className="flex-1 min-w-0 space-y-2.5">
+                    <div className="flex items-center gap-1.5">
+                      {card.illustration === 'book' ? (
+                        <BookOpen className="w-4 h-4 text-[#146548] dark:text-[#6EE7B7] shrink-0" />
+                      ) : (
+                        <Target className="w-4 h-4 text-[#D83D56] dark:text-[#FB7185] shrink-0" />
+                      )}
+                      <h3 className="font-display text-sm font-bold text-[#112A22] dark:text-[#ECF5F0] truncate">
+                        {card.title}
+                      </h3>
+                    </div>
+
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex-1 h-2 bg-[#DFECE4] dark:bg-[#243C32] rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-[#249266] to-[#146548] dark:from-[#34D399] dark:to-[#10B981] rounded-full transition-all duration-500"
+                          style={{ width: `${Math.max(card.pct, 4)}%` }}
+                        />
+                      </div>
+                      <span className="font-display text-sm font-bold text-[#112A22] dark:text-[#ECF5F0] tabular-nums shrink-0">
+                        {card.pct}%
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-[#557065] dark:text-[#96B5A7] truncate">
+                      {card.caption}
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={card.onClick}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#145B42] hover:bg-[#0F4934] dark:bg-[#1E7C59] dark:hover:bg-[#176548] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Play className="w-3 h-3 fill-current" />
+                      {card.cta}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* QUICK ACCESS (4x2 ALTERNATING SOFT MINT & WARM CREAM TILES) */}
+          <section className="bg-white dark:bg-[#14221C] border border-[#E2EFE7] dark:border-[#21362D] rounded-[20px] p-5 sm:p-6 shadow-[0_8px_24px_-12px_rgba(14,72,52,0.08)] space-y-4">
+            <h2 className="font-display text-lg font-bold text-[#112A22] dark:text-[#ECF5F0] inline-flex items-center gap-2">
+              <Zap className="w-5 h-5 text-[#E8A925] fill-[#E8A925]" />
+              Quick Access
+            </h2>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+              {quickAccessTiles.map((tile) => {
+                const Icon = tile.icon;
+                const isMint = tile.tone === 'mint';
+                return (
+                  <button
+                    key={tile.label}
+                    type="button"
+                    onClick={() => openYearScopedView(tile.view)}
+                    className={`group flex flex-col items-center justify-center text-center p-4 min-h-[104px] rounded-2xl border transition-all duration-150 cursor-pointer hover:-translate-y-0.5 ${
+                      isMint
+                        ? 'bg-[#EAF5EE] dark:bg-[#182C23] border-[#D8ECE0] dark:border-[#233E32] hover:border-[#9EC6B0]'
+                        : 'bg-[#FDF4E5] dark:bg-[#27231A] border-[#F4E3C5] dark:border-[#3E3524] hover:border-[#DFC28E]'
+                    }`}
                   >
-                    <span className="inline-flex items-center gap-2 text-ink truncate">
-                      <Target className="w-3.5 h-3.5 text-brand-ink shrink-0" />
-                      <span className="truncate">{t.title}</span>
+                    <Icon
+                      className={`w-6 h-6 mb-2.5 transition-transform duration-150 group-hover:scale-105 ${
+                        isMint
+                          ? 'text-[#145C42] dark:text-[#6EE7B7]'
+                          : 'text-[#C67B22] dark:text-[#F4C46A]'
+                      }`}
+                    />
+                    <span className="text-xs sm:text-[13px] font-semibold leading-snug text-[#173329] dark:text-[#ECF5F0]">
+                      {tile.label}
                     </span>
-                    <span className="font-mono text-ink-secondary shrink-0 ml-2">
-                      {t.dueDate || t.cadence}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+
+        {/* RIGHT SIDEBAR COLUMN */}
+        <div className="space-y-5">
+          {/* UPCOMING TESTS */}
+          <section className="bg-white dark:bg-[#14221C] border border-[#E2EFE7] dark:border-[#21362D] rounded-[20px] p-5 sm:p-6 shadow-[0_8px_24px_-12px_rgba(14,72,52,0.08)] space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-bold text-[#112A22] dark:text-[#ECF5F0] inline-flex items-center gap-2">
+                <Calendar className="w-5 h-5 text-[#146548] dark:text-[#6EE7B7]" />
+                Upcoming Tests
+              </h2>
+              <button
+                type="button"
+                onClick={() => setActiveView('tests')}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#146548] dark:text-[#6EE7B7] hover:underline cursor-pointer whitespace-nowrap"
+              >
+                View All
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="divide-y divide-[#EBF3EE] dark:divide-[#1F342B]">
+              {upcomingItems.map((item) => (
+                <div
+                  key={item.id}
+                  className="py-3.5 first:pt-1 last:pb-1 flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-11 h-12 rounded-xl bg-[#EAF4ED] dark:bg-[#1B3128] border border-[#D8EAE0] dark:border-[#264236] flex flex-col items-center justify-center shrink-0">
+                      <span className="text-[9.5px] font-bold tracking-wide text-[#4D6D5F] dark:text-[#8FB0A1] leading-none">
+                        {item.tagTop}
+                      </span>
+                      <span className="font-display text-sm font-bold text-[#112A22] dark:text-[#ECF5F0] tabular-nums mt-0.5 leading-none">
+                        {item.tagBottom}
+                      </span>
+                    </div>
+
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-[13.5px] font-bold text-[#112A22] dark:text-[#ECF5F0] truncate">
+                        {item.title}
+                      </p>
+                      <p className="text-[11.5px] text-[#5B776B] dark:text-[#8FAEA0] truncate mt-0.5">
+                        {item.subject}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveView(item.view)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#146548] dark:text-[#6EE7B7] bg-white dark:bg-[#162720] border border-[#BFDDC9] dark:border-[#2A4A3C] hover:bg-[#EAF5EE] dark:hover:bg-[#1E382D] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Attempt
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* DARK FOREST-EMERALD MOTIVATION CARD */}
+          <section className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-[#0F573E] via-[#0B422F] to-[#072C1F] p-6 text-white shadow-[0_14px_32px_-12px_rgba(9,54,38,0.45)]">
+            <div
+              className="pointer-events-none absolute -right-10 -bottom-10 w-40 h-40 rounded-full bg-[#248A62]/25 blur-2xl"
+              aria-hidden="true"
+            />
+            <div className="relative z-10 flex items-center gap-4">
+              <TrophyIllustration />
+              <div className="space-y-2 min-w-0">
+                <h3 className="font-display text-xl font-bold leading-tight text-white">
+                  You&apos;re doing great!
+                </h3>
+                <p className="text-xs sm:text-[13px] text-[#C8E6D8] leading-relaxed">
+                  {profile.studyStreak > 1
+                    ? `${profile.studyStreak}-day study streak! Keep learning and stay consistent.`
+                    : 'Keep learning and stay consistent.'}
+                </p>
+                <div className="pt-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setActiveView('revision')}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold text-[#132E23] bg-[#F4CE65] hover:bg-[#EBC04D] rounded-xl shadow-sm transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    Track Your Progress
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
+
+      {/* BELOW-THE-FOLD: PERSONALISED SUBJECT PROGRESS / AIAPGET WEIGHTAGE */}
+      <section className="bg-white dark:bg-[#14221C] border border-[#E2EFE7] dark:border-[#21362D] rounded-[20px] p-5 sm:p-6 shadow-[0_8px_24px_-12px_rgba(14,72,52,0.08)] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-base sm:text-lg font-bold text-[#112A22] dark:text-[#ECF5F0]">
+              {isPassout || goalTrack === 'aiapget_only'
+                ? 'AIAPGET High-Yield Subject Weightage'
+                : `${isProfYear ? PROF_YEAR_LABELS[academicStatus as BhmsProfYear].short : 'BHMS'} Subject Mastery`}
+            </h2>
+            <p className="text-xs text-[#5B776B] dark:text-[#8FAEA0]">
+              {isPassout || goalTrack === 'aiapget_only'
+                ? 'Official 120-MCQ Homoeopathy distribution prioritized for your target exam'
+                : 'Synced privately with your CBDC competency checklist'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveView('profile')}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#146548] dark:text-[#6EE7B7] hover:underline cursor-pointer self-start sm:self-center"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            Customise Goals
+          </button>
+        </div>
+
+        {isPassout || goalTrack === 'aiapget_only' ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {AIAPGET_SUBJECT_BLUEPRINT.slice(0, 6).map((item) => (
+              <button
+                key={item.subject}
+                type="button"
+                onClick={() => setActiveView('mcq')}
+                className="text-left p-4 rounded-2xl bg-[#F7FBF8] dark:bg-[#182A23] border border-[#E3EFE7] dark:border-[#243B32] hover:border-[#9EC6B0] transition-colors cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#112A22] dark:text-[#ECF5F0] truncate">
+                    {item.subject}
+                  </span>
+                  <span className="text-xs font-mono font-semibold text-[#146548] dark:text-[#6EE7B7] tabular-nums shrink-0">
+                    {item.questions} Qs · {item.marks} M
+                  </span>
+                </div>
+                <div className="mt-2.5 h-1.5 w-full bg-[#DFECE4] dark:bg-[#243C32] rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-[#167B56] dark:bg-[#34D399] rounded-full"
+                    style={{ width: `${Math.round((item.questions / 16) * 100)}%` }}
+                  />
+                </div>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {subjectProgressRows.map((sub) => (
+              <button
+                key={sub.code}
+                type="button"
+                onClick={() =>
+                  navigateCurriculum({
+                    level: 'subject',
+                    year: sub.profYear,
+                    subjectCode: sub.code,
+                  })
+                }
+                className="text-left p-4 rounded-2xl bg-[#F7FBF8] dark:bg-[#182A23] border border-[#E3EFE7] dark:border-[#243B32] hover:border-[#9EC6B0] transition-colors cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#112A22] dark:text-[#ECF5F0] truncate">
+                    {sub.name}
+                  </span>
+                  <span className="text-xs font-mono font-semibold text-[#146548] dark:text-[#6EE7B7] tabular-nums shrink-0">
+                    {sub.done}/{sub.total} ({sub.pct}%)
+                  </span>
+                </div>
+                <div className="mt-2.5 h-1.5 w-full bg-[#DFECE4] dark:bg-[#243C32] rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-[#167B56] dark:bg-[#34D399] rounded-full transition-all"
+                    style={{ width: `${sub.pct}%` }}
+                  />
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
