@@ -35,6 +35,11 @@ import { HOMEPAGE_SEO_FAQS } from '../data/seoFaqData';
 import { BHMS_SUBJECTS, type AppView } from '../types/academy';
 import { ThemeToggleButton } from './ThemeControls';
 import {
+  FINAL_BHMS_SEARCH_INDEX,
+  FINAL_BHMS_TOTAL_PAPERS,
+  FINAL_BHMS_TOTAL_QUESTIONS,
+} from '../data/finalBhmsPyq';
+import {
   FacebookIcon,
   HomepageFounderSection,
   InstagramIcon,
@@ -138,9 +143,15 @@ const LEARNING_ECOSYSTEM: EcosystemItem[] = [
   },
   {
     title: 'University Examination PYQs',
-    subtitle: 'Year-wise university question papers for BHMS professional examinations.',
+    subtitle: 'Year-wise university question papers for 1st–Final BHMS exams.',
     view: 'university-pyqs',
     icon: FileCheck2,
+  },
+  {
+    title: 'Final BHMS PYQs & Model Answers',
+    subtitle: `${FINAL_BHMS_TOTAL_PAPERS} Complete Papers · ${FINAL_BHMS_TOTAL_QUESTIONS} Solved Qs (2010–2019)`,
+    view: 'final-bhms-pyqs',
+    icon: GraduationCap,
   },
   {
     title: 'AIAPGET PYQs',
@@ -591,6 +602,24 @@ export function LandingPage() {
       if (items.length >= 5) break;
     }
 
+    for (const fq of FINAL_BHMS_SEARCH_INDEX) {
+      if (
+        fq.question.toLowerCase().includes(q) ||
+        fq.subjectName.toLowerCase().includes(q) ||
+        String(fq.year).includes(q) ||
+        fq.searchableText.includes(q)
+      ) {
+        items.push({
+          id: `finalpyq-${fq.id}`,
+          title: fq.question,
+          subtitle: `${fq.subjectName} · ${fq.paperLabel} (${fq.year}) · Model Answer`,
+          badge: 'Final BHMS PYQ',
+          view: 'final-bhms-pyqs',
+        });
+      }
+      if (items.length >= 7) break;
+    }
+
     for (const paper of universityPyqPapers) {
       if (
         paper.title.toLowerCase().includes(q) ||
@@ -605,7 +634,7 @@ export function LandingPage() {
           view: 'university-pyqs',
         });
       }
-      if (items.length >= 7) break;
+      if (items.length >= 9) break;
     }
 
     for (const paper of aiapgetPapers) {
@@ -742,6 +771,19 @@ export function LandingPage() {
                 <div className="absolute left-0 top-full mt-2.5 w-80 rounded-xl bg-white dark:bg-[#11221C] border border-[#C5A45D]/40 shadow-[0_18px_40px_-14px_rgba(11,41,35,0.28)] p-2 z-50 text-[#252A27] dark:text-[#EDF4F0]">
                   <button
                     type="button"
+                    onClick={() => navigateTo('final-bhms-pyqs')}
+                    className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-[#F7F4EA] dark:hover:bg-[#172F27] transition-colors cursor-pointer block"
+                  >
+                    <p className="text-[13.5px] font-semibold text-ink">
+                      Final BHMS PYQs &amp; Model Answers
+                    </p>
+                    <p className="text-[11.5px] text-ink-muted">
+                      {FINAL_BHMS_TOTAL_PAPERS} complete papers &amp; {FINAL_BHMS_TOTAL_QUESTIONS}{' '}
+                      solved questions across all 5 subjects (2010–2019).
+                    </p>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => navigateTo('university-pyqs')}
                     className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-[#F7F4EA] dark:hover:bg-[#172F27] transition-colors cursor-pointer block"
                   >
@@ -749,7 +791,7 @@ export function LandingPage() {
                       University Examination PYQs
                     </p>
                     <p className="text-[11.5px] text-ink-muted">
-                      Year-wise university question papers for BHMS professional examinations.
+                      Year-wise university question papers for 1st–Final BHMS examinations.
                     </p>
                   </button>
                   <button
@@ -993,13 +1035,13 @@ export function LandingPage() {
               {(
                 [
                   { label: 'Curriculum', view: 'cbdc' as AppView },
+                  { label: 'Final BHMS PYQs', view: 'final-bhms-pyqs' as AppView },
                   { label: 'University PYQs', view: 'university-pyqs' as AppView },
                   { label: 'AIAPGET PYQs', view: 'aiapget-pyq' as AppView },
                   { label: 'Subject Notes', view: 'notes' as AppView },
                   { label: 'CBT Mock Tests', view: 'tests' as AppView },
                   { label: 'AIAPGET Prep', view: 'aiapget' as AppView },
                   { label: 'Meet the Founder', view: 'founder' as AppView },
-                  { label: 'Contact Us', view: 'contact' as AppView },
                 ] as const
               ).map((item) => (
                 <button

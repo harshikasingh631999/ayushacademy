@@ -1,0 +1,976 @@
+import type { AnswerRegistry } from '../paperTypes';
+
+export const PRACTICE_OF_MEDICINE_ANSWERS_B2: AnswerRegistry = {
+  pm_sn_koplik_spot: {
+    title: 'Koplik’s Spot',
+    definition: 'Pathognomonic enanthem of Measles (Rubeola) appearing during the prodromal (catarrhal) stage 1–2 days before the cutaneous maculopapular rash.',
+    sections: [
+      {
+        heading: 'Clinical Characteristics & Significance',
+        bullets: [
+          'Appearance: Tiny bluish-white or greyish-white specks ("grains of salt/table salt") surrounded by a bright erythematous halo.',
+          'Site: Buccal mucosa opposite the upper and lower 2nd molar teeth.',
+          'Course: Fade rapidly within 24–48 hours once the exanthematous skin rash erupts; invaluable for early diagnosis and isolation.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_algid_malaria: {
+    title: 'Algid Malaria',
+    definition: 'A fulminant, shock-like complication of severe Plasmodium falciparum malaria characterized by profound circulatory collapse, hypothermia, and cold clammy skin.',
+    sections: [
+      {
+        heading: 'Features & Management',
+        bullets: [
+          'Pathophysiology: Often associated with concomitant Gram-negative septicemia, microvascular sequestration, and adrenal/circulatory insufficiency.',
+          'Clinical Features: Cold clammy skin, thready rapid pulse, hypotension (SBP <80 mmHg), vomiting, watery diarrhea, oliguria, and pallor despite heavy parasitemia.',
+          'Management: Emergency ICU care — IV fluid resuscitation, IV Artesunate + broad-spectrum antibiotics, vasopressors. Homoeopathic support: Camphora, Veratrum album, Carbo veg.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_skodaic_resonance: {
+    title: 'Skodaic Resonance',
+    definition: 'A hyper-resonant, boxy, or slightly tympanitic percussion note elicited over the upper chest just above the upper limit of a moderate pleural effusion (typically beneath the clavicle).',
+    sections: [
+      {
+        heading: 'Mechanism & Clinical Utility',
+        bullets: [
+          'Mechanism: Partial relaxation/compression of the lung parenchyma immediately above the pleural fluid level reduces elastic recoil, creating a resonant air-filled zone above the stony dullness of fluid.',
+          'Significance: Classic bedside physical sign differentiating pleural effusion from lobar consolidation.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_post_tussive_crepitation: {
+    title: 'Post-Tussive Crepitation (Post-Tussive Rales)',
+    definition: 'Fine or medium moist crackling sounds (crepitations) that are absent during quiet breathing but become clearly audible during the deep inspiration immediately following a short voluntary cough.',
+    sections: [
+      {
+        heading: 'Clinical Significance',
+        bullets: [
+          'Method: Patient exhales completely, gives a short cough, and takes a deep breath while clinician auscultates the lung apex (supraclavicular/infraclavicular fossa).',
+          'Significance: Classic early physical sign of Apical Pulmonary Tuberculosis (infiltration/early cavitation) and localized bronchiectasis.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_koilonychia: {
+    title: 'Koilonychia (Spoon-Shaped Nails)',
+    definition: 'A nail dystrophy characterized by thin, brittle, concave ("spoon-shaped") fingernails capable of holding a drop of water, caused by softening and thinning of the nail plate.',
+    sections: [
+      {
+        heading: 'Causes & Clinical Importance',
+        bullets: [
+          'Primary Cause: Chronic severe Iron Deficiency Anemia (part of Plummer-Vinson / Paterson-Kelly syndrome with dysphagia & glossitis).',
+          'Other Causes: Hemochromatosis, Raynaud’s phenomenon, occupational trauma (petroleum solvents), congenital/idiopathic in infants.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_empyema: {
+    title: 'Empyema Thoracis (Pyothorax)',
+    definition: 'Accumulation of frank pus (or bacteria on Gram stain/culture) within the pleural cavity.',
+    sections: [
+      {
+        heading: 'Etiology, Features & Management',
+        bullets: [
+          'Causes: Complication of bacterial pneumonia (parapneumonic effusion — S. aureus, S. pneumoniae, anaerobes), lung abscess rupture, pulmonary TB, chest trauma/surgery, subphrenic abscess.',
+          'Features: High swinging (hectic) fever with chills/sweats, pleuritic chest pain, dyspnea, toxemia, clubbing; stony dullness, absent breath sounds, mediastinal shift to opposite side.',
+          'Diagnosis & Management: Diagnostic thoracentesis (frank pus, pH <7.2, glucose <40 mg/dL, LDH >1000 U/L); intercostal tube drainage (ICTD), antibiotics, decortication if loculated. Homoeopathy: Hepar sulph, Silicea, Mercurius sol, Arsenicum alb.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_breath_sound: {
+    title: 'Breath Sounds (Normal & Abnormal)',
+    definition: 'Acoustic vibrations generated by turbulent airflow through the tracheobronchial tree and transmitted across lung parenchyma to the chest wall during auscultation.',
+    sections: [
+      {
+        heading: 'Classification & Clinical Interpretation',
+        table: {
+          headers: ['Type', 'Acoustic Character', 'Normal / Pathological Site'],
+          rows: [
+            ['Vesicular', 'Soft, low-pitched, rustling; Inspiration > Expiration (3:1), NO pause', 'Normal over most of lung parenchyma'],
+            ['Bronchial', 'Harsh, loud, high-pitched, hollow; Expiration ≥ Inspiration with a distinct PAUSE', 'Normal over trachea; Pathological in lobar consolidation, large cavity, above effusion'],
+            ['Bronchovesicular', 'Intermediate pitch; I = E, minimal pause', 'Normal over 1st–2nd ICS anteriorly & interscapular area'],
+            ['Diminished / Absent', 'Reduced or silent', 'Pleural effusion, pneumothorax, emphysema, complete collapse'],
+          ],
+        },
+      },
+    ],
+  },
+
+  pm_sn_hemic_murmur: {
+    title: 'Hemic Murmur (Flow / Functional Murmur)',
+    definition: 'A benign, soft, non-organic systolic cardiac murmur produced by hyperdynamic circulation and decreased blood viscosity in the absence of structural valvular disease.',
+    sections: [
+      {
+        heading: 'Features & Causes',
+        bullets: [
+          'Mechanism: Increased cardiac output + reduced blood viscosity increases Reynolds number → turbulent blood flow across normal semilunar valves.',
+          'Characteristics: Soft (Grade 1–2/6), midsystolic/ejection systolic, best heard at pulmonary area or apex, non-radiating, no thrill, disappears when underlying cause is corrected.',
+          'Causes: Severe Anemia (classic), Thyrotoxicosis, Pregnancy, Fever, Beriberi.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_diabetic_neuropathy: {
+    title: 'Diabetic Neuropathy',
+    definition: 'A common chronic microvascular complication of Diabetes Mellitus causing progressive metabolic and ischemic injury to peripheral somatic and autonomic nerves.',
+    sections: [
+      {
+        heading: 'Types & Clinical Features',
+        bullets: [
+          'Distal Symmetrical Polyneuropathy (Commonest): "Glove-and-stocking" sensory loss (vibration & monofilament lost early), burning, tingling, paresthesias worse at night, absent ankle jerks → predisposes to painless neuropathic foot ulcers & Charcot joint.',
+          'Autonomic Neuropathy: Resting tachycardia, postural hypotension, gastroparesis, nocturnal diabetic diarrhea, neurogenic bladder, erectile dysfunction, silent MI.',
+          'Focal Mononeuropathy: CN III palsy (pupil-sparing), CN VI palsy, wrist/foot drop, diabetic amyotrophy.',
+          'Management: Strict HbA1c control, daily foot care; Homoeopathy: Phosphorus, Plumbum met, Picric acid, Secale cor, Arsenicum alb, Causticum.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_pheochromocytoma: {
+    title: 'Pheochromocytoma',
+    definition: 'A rare, catecholamine-secreting neuroendocrine tumor arising from chromaffin cells of the adrenal medulla (90%) or extra-adrenal sympathetic paraganglia (10%).',
+    sections: [
+      {
+        heading: 'Clinical Features, "Rule of 10s" & Diagnosis',
+        bullets: [
+          'Classic Triad: Episodic pounding Headache, Profuse Sweating (diaphoresis), and Palpitations accompanied by paroxysmal or sustained severe Hypertension.',
+          'Rule of 10s: 10% bilateral, 10% extra-adrenal, 10% malignant, 10% pediatric, 10–30% familial (MEN 2A/2B, VHL, NF-1).',
+          'Investigations: 24-hour urinary/plasma fractionated Metanephrines & Normetanephrines (most sensitive), CT/MRI Abdomen, MIBG scan.',
+          'Management: Surgical adrenalectomy ONLY after adequate Alpha-blockade (Phenoxybenzamine/Prazosin) followed by Beta-blockade.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_zollinger_ellison: {
+    title: 'Zollinger-Ellison Syndrome (Gastrinoma)',
+    definition: 'A rare syndrome caused by a gastrin-secreting neuroendocrine tumor (gastrinoma) usually in the pancreas or duodenum, resulting in extreme gastric acid hypersecretion and severe refractory peptic ulcer disease.',
+    sections: [
+      {
+        heading: 'Features & Diagnosis',
+        bullets: [
+          'Clinical Features: Multiple, recurrent, refractory peptic ulcers in unusual sites (distal duodenum, jejunum), severe GERD, and chronic secretory diarrhea/steatorrhea (acid inactivates pancreatic lipase). Associated with MEN-1 in 25%.',
+          'Investigations: Markedly elevated fasting serum Gastrin (>1,000 pg/mL) with gastric pH <2; positive Secretin stimulation test; Endoscopic USG / Somatostatin receptor scintigraphy (Octreoscan).',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_ebola: {
+    title: 'Ebola Virus Disease (EVD)',
+    definition: 'A severe, often fatal viral hemorrhagic fever caused by Ebola virus (a filamentous RNA Filovirus), transmitted via direct contact with blood, secretions, or body fluids of infected persons or fruit bats/primates.',
+    sections: [
+      {
+        heading: 'Clinical Features & Control',
+        bullets: [
+          'Incubation Period: 2–21 days. Onset is abrupt with high fever, severe weakness, myalgia, headache, sore throat, followed by profuse vomiting, watery diarrhea, maculopapular rash, hepatic/renal failure, and internal/external hemorrhages (bleeding gums, melena, petechiae).',
+          'Diagnosis: RT-PCR, ELISA antigen capture (strict Biosafety Level-4 containment).',
+          'Management & Prevention: Strict barrier isolation, full PPE, aggressive IV fluid/electrolyte replacement, safe burial practices, contact tracing for 21 days, monoclonal antibody therapy & rVSV-ZEBOV vaccine.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_crohns: {
+    title: 'Crohn’s Disease',
+    definition: 'A chronic, idiopathic, relapsing inflammatory bowel disease characterized by patchy ("skip lesions"), transmural, non-caseating granulomatous inflammation affecting any part of the GIT from mouth to anus (most commonly terminal ileum & proximal colon).',
+    sections: [
+      {
+        heading: 'Clinical Features & Investigations',
+        bullets: [
+          'Clinical Features: Right lower quadrant colicky pain, chronic non-bloody (occasionally bloody) diarrhea, weight loss, low-grade fever, malabsorption (B12/iron), perianal fistulae/fissures/abscesses, and extra-intestinal signs (erythema nodosum, arthritis, uveitis).',
+          'Investigations: Colonoscopy/Ileoscopy (cobblestone mucosa, aphthoid & longitudinal ulcers, skip areas), Barium meal follow-through ("String sign of Kantor" in terminal ileum), Biopsy (transmural non-caseating granulomas), elevated CRP/fecal calprotectin.',
+          'Homoeopathy: Mercurius cor, Arsenicum alb, Phosphorus, Podophyllum, Nitric acid, Silicea (fistulae).',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_globus_hystericus: {
+    title: 'Globus Hystericus (Globus Pharyngeus)',
+    definition: 'A persistent or intermittent painless functional sensation of a lump, tightness, or foreign body stuck in the throat, classically unrelated to swallowing and NOT associated with true dysphagia or weight loss.',
+    sections: [
+      {
+        heading: 'Clinical Features & Homoeopathic Remedies',
+        bullets: [
+          'Features: Most noticeable when swallowing saliva between meals; actually relieved during eating/drinking; triggered by grief, anxiety, stress, or GERD. Endoscopy/barium swallow is completely normal.',
+          'Homoeopathic Remedies: Ignatia amara (sheet-anchor — lump rising in throat from grief, better swallowing solids), Asafoetida (ball rising from stomach to throat with reverse peristalsis), Lachesis (constriction worse empty swallowing & tight collar), Natrum mur, Moschus.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_abdominal_lump: {
+    title: 'Abdominal Lump — Clinical Approach & Differential Diagnosis',
+    definition: 'A palpable abnormal swelling arising from the abdominal wall, intraperitoneal viscera, or retroperitoneal structures, systematically evaluated across the 9 anatomical quadrants of the abdomen.',
+    sections: [
+      {
+        heading: 'Quadrant-Wise Common Causes & Examination',
+        bullets: [
+          'Right Hypochondrium: Hepatomegaly (abscess, cirrhosis, HCC), distended gallbladder (Courvoisier’s law, empyema), right renal mass.',
+          'Epigastrium: Carcinoma stomach, pancreatic pseudocyst/carcinoma, left lobe of liver, aortic aneurysm.',
+          'Left Hypochondrium: Splenomegaly (malaria, kala-azar, CML, portal HTN — moves with respiration, notch palpable), left renal mass.',
+          'Right Iliac Fossa: Appendicular lump/abscess, ileocecal TB, carcinoma cecum, ovarian cyst. Left Iliac Fossa: Carcinoma sigmoid, diverticular mass, fecal impaction.',
+          'Hypogastrium: Distended urinary bladder, gravid uterus, uterine fibroid, ovarian tumor.',
+          'Bedside Differentiation: Carnett’s test (parietal vs intra-abdominal), knee-elbow/bimanual palpation (renal ballotability), USG/CT Abdomen.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_gilberts_syndrome: {
+    title: 'Gilbert’s Syndrome',
+    definition: 'A common, benign, autosomal recessive hereditary unconjugated hyperbilirubinemia caused by reduced activity (~30% of normal) of hepatic UDP-glucuronosyltransferase (UGT1A1) enzyme.',
+    sections: [
+      {
+        heading: 'Clinical Features & Diagnosis',
+        bullets: [
+          'Presentation: Mild, intermittent, asymptomatic scleral icterus (total bilirubin 2–5 mg/dL, >80% indirect/unconjugated) triggered by fasting, dehydration, intercurrent illness, stress, or vigorous exercise.',
+          'Diagnosis of Exclusion: Normal liver enzymes (AST, ALT, ALP), normal CBC/reticulocyte count (no hemolysis), normal liver USG, absence of bilirubinuria.',
+          'Management: Reassurance only — completely harmless condition with normal life expectancy; avoid prolonged fasting.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_typhoid_state: {
+    title: 'Typhoid State',
+    definition: 'A grave clinical syndrome of profound toxemia, prostration, and nervous depression classically seen in the 2nd–3rd week of untreated Enteric Fever (or any severe septicemic/toxic illness such as typhus or severe pneumonia).',
+    sections: [
+      {
+        heading: 'Clinical Features & Homoeopathic Therapeutics',
+        bullets: [
+          'Features: Low muttering delirium, stupor/coma vigil (eyes open, unaware), carphologia (picking at bedclothes), subsultus tendinum (involuntary tendon twitching), dry brown cracked tongue with sordes on teeth/lips, involuntary stools/urine, dicrotic pulse.',
+          'Homoeopathic Remedies: Baptisia tinctoria (besotted dark red face, falls asleep while answering, feels body scattered about), Muriatic acid (slides down in bed from extreme weakness), Rhus tox (triangular red tip of tongue, restless), Hyoscyamus (carphologia, muttering delirium), Arsenicum album, Arnica.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_polycythemia: {
+    title: 'Polycythemia (Erythrocytosis)',
+    definition: 'An abnormal elevation in red blood cell mass reflected by raised Hemoglobin (>16.5 g/dL in men, >16 g/dL in women) and Hematocrit/PCV (>49% men, >48% women).',
+    sections: [
+      {
+        heading: 'Types, Features & Management',
+        bullets: [
+          'Primary (Polycythemia Vera): Myeloproliferative neoplasm with JAK2 V617F mutation (>95%), low EPO, panmyelosis (raised RBC, WBC, platelets).',
+          'Secondary: Chronic hypoxia (COPD, high altitude, cyanotic heart disease — appropriate EPO rise) or EPO-secreting tumors (Renal cell carcinoma, HCC). Relative polycythemia occurs in dehydration/burns.',
+          'Clinical Features: Ruddy plethoric complexion, aquagenic pruritus (intense itching after warm bath), headache, dizziness, erythromelalgia, splenomegaly, arterial/venous thrombosis & peptic ulcer.',
+          'Management: Therapeutic phlebotomy (target Hct <45%), low-dose aspirin, Hydroxyurea in high-risk PV.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_diverticulitis: {
+    title: 'Diverticulitis',
+    definition: 'Acute inflammation and microperforation of colonic mucosal outpouchings (diverticula), most commonly occurring in the sigmoid colon ("left-sided appendicitis") in older adults.',
+    sections: [
+      {
+        heading: 'Clinical Features, Investigations & Management',
+        bullets: [
+          'Features: Left lower quadrant (LIF) pain and tenderness, low-grade fever, altered bowel habits (constipation/diarrhea), nausea, leukocytosis.',
+          'Complications: Pericolic abscess, generalized peritonitis, colovesical fistula (pneumaturia), colonic stricture/obstruction.',
+          'Diagnosis & Management: Contrast CT Abdomen (gold standard; avoid colonoscopy in acute phase due to perforation risk). Bowel rest, IV fluids, antibiotics; high-fiber diet after recovery. Homoeopathy: Bryonia, Belladonna, Lycopodium, Nux vomica.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_laryngeal_obstruction: {
+    title: 'Laryngeal Obstruction',
+    definition: 'Partial or complete mechanical or functional narrowing of the laryngeal airway causing acute life-threatening respiratory distress and inspiratory stridor.',
+    sections: [
+      {
+        heading: 'Causes, Signs & Emergency Management',
+        bullets: [
+          'Causes: Foreign body aspiration, Acute epiglottitis (H. influenzae), Croup (laryngotracheobronchitis), Diphtheritic membrane, Angioneurotic edema/anaphylaxis, Bilateral recurrent laryngeal nerve palsy, Laryngeal carcinoma.',
+          'Clinical Signs: Inspiratory stridor, hoarseness/aphonia, suprasternal & intercostal recessions, restlessness, tachycardia, cyanosis (late pre-terminal sign).',
+          'Management: Urgent airway stabilization (Heimlich maneuver for foreign body, nebulized adrenaline + steroids for croup/edema, endotracheal intubation or emergency tracheostomy/cricothyrotomy). Homoeopathy (mild croup): Aconite, Spongia, Hepar sulph.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_bantis_disease: {
+    title: 'Banti’s Disease (Non-Cirrhotic Portal Fibrosis / Idiopathic Portal Hypertension)',
+    definition: 'A chronic syndrome of idiopathic presinusoidal portal hypertension characterized by massive congestive splenomegaly, hypersplenism (pancytopenia), and recurrent variceal bleeding in the absence of liver cirrhosis.',
+    sections: [
+      {
+        heading: 'Clinical Features & Management',
+        bullets: [
+          'Features: Young adults presenting with huge painless splenomegaly, anemia, leukopenia, thrombocytopenia (hypersplenism), and episodic upper GI hemorrhage (esophageal varices) with well-preserved liver function tests.',
+          'Management: Endoscopic variceal band ligation, beta-blockers, splenectomy/shunt surgery if refractory hypersplenism. Homoeopathy: Ceanothus, China, Ferrum met, Arsenicum alb.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_emphysema: {
+    title: 'Pulmonary Emphysema',
+    definition: 'A major component of COPD defined pathologically as abnormal, permanent enlargement of airspaces distal to the terminal bronchioles accompanied by destruction of alveolar walls without obvious fibrosis.',
+    sections: [
+      {
+        heading: 'Types, Clinical Features & Homoeopathic Remedies',
+        bullets: [
+          'Types: Centriacinar (smoking-related, upper lobes) and Panacinar (Alpha-1 antitrypsin deficiency, lower lobes).',
+          'Features ("Pink Puffer"): Progressive exertional dyspnea, minimal cough, thin cachectic build, pursed-lip breathing, barrel-shaped chest, hyper-resonant percussion note, obliterated cardiac/liver dullness, diminished breath sounds with prolonged expiration; CXR shows flat low diaphragms & tubular heart.',
+          'Homoeopathy: Antimonium arsenicosum, Arsenicum album, Lobelia inflata, Carbo veg, Ammonium carb, Grindelia.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_aplastic_anemia: {
+    title: 'Aplastic Anemia',
+    definition: 'A life-threatening bone marrow failure syndrome characterized by peripheral blood pancytopenia (anemia, neutropenia, thrombocytopenia) combined with a markedly hypocellular ("empty fatty") bone marrow without abnormal infiltrates or fibrosis.',
+    sections: [
+      {
+        heading: 'Etiology, Features & Management',
+        bullets: [
+          'Causes: Idiopathic autoimmune T-cell destruction (70%), Drugs (Chloramphenicol, NSAIDs, carbamazepine, gold, chemotherapy), Benzene, Ionizing radiation, Viral hepatitis, Parvovirus B19, Fanconi anemia (congenital).',
+          'Clinical Features: Progressive fatigue/pallor (anemia), petechiae/mucosal bleeding (thrombocytopenia), severe recurrent infections (neutropenia); characteristically NO hepatosplenomegaly or lymphadenopathy.',
+          'Diagnosis & Management: CBC (pancytopenia + low reticulocyte count), Bone Marrow Biopsy (<25% cellularity, replaced by fat). Supportive transfusions, Immunosuppressive therapy (ATG + Cyclosporine) or Allogeneic Hematopoietic Stem Cell Transplant.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_infantile_diarrhea: {
+    title: 'Infantile Diarrhea (Acute Gastroenteritis in Infants)',
+    definition: 'Passage of ≥3 abnormally loose or watery stools in 24 hours in an infant/young child, representing a leading cause of pediatric dehydration and mortality worldwide.',
+    sections: [
+      {
+        heading: 'Etiology, Dehydration Assessment & Management',
+        bullets: [
+          'Causes: Rotavirus (commonest), E. coli (ETEC/EPEC), Shigella, Salmonella, Vibrio cholerae, Giardia, bottle-feeding contamination.',
+          'Dehydration Signs: Sunken eyes, depressed anterior fontanelle, dry tongue, absent tears, sluggish skin pinch (>2 sec), oliguria, lethargy/irritability.',
+          'Management: WHO Low-Osmolarity ORS (Plan A/B), IV Ringer’s Lactate (Plan C — severe dehydration), Oral Zinc (10–20 mg/day for 14 days), continued breastfeeding.',
+          'Homoeopathy: Podophyllum (profuse, painless, gushing, offensive morning stools), Chamomilla (green spinach-like stools during dentition), Aethusa (curdled milk vomiting + diarrhea), Croton tig, Veratrum alb, Calcarea carb.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_diabetic_coma: {
+    title: 'Diabetic Coma (Diabetic Ketoacidosis & Hyperosmolar Hyperglycemic State)',
+    definition: 'Acute life-threatening hyperglycemic emergencies presenting with altered sensorium/coma — primarily Diabetic Ketoacidosis (DKA, classic in Type 1 DM) and Hyperosmolar Hyperglycemic State (HHS, classic in elderly Type 2 DM).',
+    sections: [
+      {
+        heading: 'Features & Emergency Management',
+        bullets: [
+          'DKA Triad: Hyperglycemia (>250 mg/dL) + Ketonemia/Ketonuria + High-anion-gap Metabolic Acidosis (pH <7.3, HCO3 <15 mEq/L). Features: Kussmaul deep rapid breathing, acetone (fruity) breath odor, dehydration, abdominal pain, vomiting, stupor/coma.',
+          'HHS: Extreme hyperglycemia (>600 mg/dL), severe hyperosmolality (>320 mOsm/kg), profound dehydration, minimal/no ketosis.',
+          'Emergency ICU Management: Aggressive IV 0.9% Normal Saline resuscitation, Continuous IV Regular Insulin infusion (0.1 U/kg/hr), careful Potassium replacement (once K+ <5.3 & urine output confirmed), treat precipitating infection.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_rabies: {
+    title: 'Rabies (Hydrophobia)',
+    definition: 'An acute, almost 100% fatal viral encephalomyelitis caused by Lyssavirus (Rhabdoviridae), transmitted to humans through saliva via bites, scratches, or licks on broken skin by rabid mammals (dogs — 99%).',
+    sections: [
+      {
+        heading: 'Clinical Features & Post-Exposure Prophylaxis (PEP)',
+        bullets: [
+          'Incubation Period: Usually 1–3 months (depends on bite site proximity to brain). Pathology: Negri bodies (intracytoplasmic eosinophilic inclusions in hippocampal neurons).',
+          'Clinical Features: Prodrome (tingling/pain at bite site, fever) → Furious Rabies (80% — hydrophobia, aerophobia, painful pharyngeal spasms on attempting to drink, agitation, hypersalivation, autonomic instability) or Paralytic/Dumb Rabies (20% — ascending flaccid paralysis) → Coma & death within 7–10 days.',
+          'Prevention (100% Preventable): Immediate vigorous wound washing with soap & running water for ≥15 min + povidone-iodine; Rabies Vaccine (Days 0, 3, 7, 14, 28 IM or updated Thai Red Cross ID) + Rabies Immunoglobulin (RIG) infiltrated around Category III bites.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_tetany: {
+    title: 'Tetany',
+    definition: 'A clinical state of heightened neuromuscular excitability characterized by painful intermittent tonic spasms of distal extremities (carpopedal spasm), paresthesias, and laryngospasm, most commonly caused by Hypocalcemia or Alkalosis.',
+    sections: [
+      {
+        heading: 'Causes, Signs & Management',
+        bullets: [
+          'Causes: Hypoparathyroidism (post-thyroidectomy), Vitamin D deficiency (rickets/osteomalacia), Chronic renal failure, Acute pancreatitis, Respiratory alkalosis (hyperventilation), Hypomagnesemia.',
+          'Clinical Signs: Perioral & finger tingling, Carpopedal spasm (main d’accoucheur — flexed wrist/MCP, extended IP joints, adducted thumb), Laryngospasm (stridor). Latent Tetany signs: Chvostek’s sign (facial twitch on tapping facial nerve) & Trousseau’s sign (carpal spasm on inflating BP cuff above SBP for 3 min).',
+          'Management: Acute severe tetany — slow IV 10% Calcium Gluconate (10 mL over 10 min); oral Calcium + Vitamin D for maintenance.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_obesity: {
+    title: 'Obesity',
+    definition: 'A chronic metabolic condition of excessive body fat accumulation adversely affecting health, defined globally as BMI ≥30 kg/m² (and in Asian/Indian guidelines as BMI ≥25 kg/m²; Overweight 23–24.9 kg/m²).',
+    sections: [
+      {
+        heading: 'Etiology, Hazards & Management',
+        bullets: [
+          'Causes: Positive energy balance (high-calorie processed food + sedentary lifestyle), genetic factors, endocrine disorders (Hypothyroidism, Cushing’s syndrome, PCOS), drugs (steroids, antipsychotics).',
+          'Complications: Type 2 Diabetes mellitus, Hypertension, Dyslipidemia, Coronary artery disease, Stroke, Obstructive sleep apnea, Osteoarthritis, NAFLD, Gallstones, Endometrial/breast/colon cancers.',
+          'Management: Caloric deficit (500 kcal/day), high-fiber balanced diet, ≥150–300 min/week aerobic + resistance exercise. Homoeopathy: Calcarea carb, Graphites, Phytolacca berry, Fucus vesiculosus, Antimonium crudum, Capsicum.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_wilms_tumor: {
+    title: 'Wilms’ Tumor (Nephroblastoma)',
+    definition: 'The most common primary malignant renal tumor of childhood (peak age 2–5 years), arising from embryonic metanephric blastema (WT1 gene mutation on chromosome 11p13).',
+    sections: [
+      {
+        heading: 'Clinical Features, Associations & Management',
+        bullets: [
+          'Presentation: Large, firm, smooth, painless abdominal flank mass (usually noticed by mother while bathing; does NOT cross the midline), microscopic/gross hematuria, hypertension (renin secretion), mild fever.',
+          'Associations: WAGR syndrome (Wilms, Aniridia, Genitourinary anomalies, Mental retardation), Beckwith-Wiedemann syndrome, Denys-Drash syndrome.',
+          'Diagnosis & Management: USG/CT Abdomen (avoid vigorous palpation to prevent tumor rupture!). Multimodal surgical nephrectomy + chemotherapy (± radiotherapy) achieves >85–90% 5-year survival.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_anxiety_neurosis: {
+    title: 'Anxiety Neurosis (Generalized Anxiety Disorder)',
+    definition: 'A neurotic psychiatric disorder characterized by persistent, excessive, free-floating worry, apprehension, and autonomic hyperactivity lasting ≥6 months without an objective proportionate threat.',
+    sections: [
+      {
+        heading: 'Clinical Features & Homoeopathic Management',
+        bullets: [
+          'Psychological: Persistent dread, restlessness, irritability, poor concentration, fear of impending disaster, initial insomnia.',
+          'Somatic/Autonomic: Palpitations, sweating, trembling, dry mouth, epigastric butterflies, lump in throat, air hunger, urinary frequency, tension headache.',
+          'Management: CBT, relaxation/breathing techniques, caffeine reduction. Homoeopathy: Argentum nitricum (anticipatory anxiety, hurried, diarrhea before events), Arsenicum album (intense health anxiety, midnight restlessness), Aconite (acute panic with fear of death), Gelsemium (paralytic stage fright), Kali phos.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_menieres: {
+    title: 'Meniere’s Syndrome (Endolymphatic Hydrops)',
+    definition: 'An inner ear disorder caused by excessive accumulation (distension) of endolymph within the membranous labyrinth (endolymphatic hydrops), producing episodic audiovestibular dysfunction.',
+    sections: [
+      {
+        heading: 'Classic Triad & Management',
+        bullets: [
+          'Classic Triad (+ Aural Fullness): (1) Recurrent spontaneous rotatory Vertigo lasting 20 min to hours with nausea/vomiting, (2) Fluctuating progressive low-frequency Sensorineural Hearing Loss, (3) Roaring/buzzing Tinnitus + fullness in affected ear.',
+          'Investigations: Pure Tone Audiometry (low-frequency SNHL), Electrocochleography, MRI (to exclude acoustic neuroma).',
+          'Management: Strict low-salt diet, avoid caffeine/alcohol/nicotine; Homoeopathy: Cocculus indicus, Conium maculatum, Chininum sulphuricum, Salicylicum acidum, Theridion, Silicea.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_tof: {
+    title: 'Tetralogy of Fallot (TOF)',
+    definition: 'The most common cyanotic congenital heart disease presenting after infancy, caused by anterior-cephalad deviation of the infundibular ventricular septum.',
+    sections: [
+      {
+        heading: 'Four Anatomical Components & Clinical Features',
+        bullets: [
+          '4 Components ("PROVe"): (1) Pulmonary stenosis (right ventricular outflow obstruction — determines severity), (2) Right Ventricular Hypertrophy (RVH), (3) Overriding of Aorta, (4) Large non-restrictive Ventricular Septal Defect (VSD).',
+          'Clinical Features: Central cyanosis, clubbing, growth retardation, harsh ejection systolic murmur at left upper sternal border, "Tet spells" (hypercyanotic paroxysms relieved by squatting / knee-chest position which increases systemic vascular resistance).',
+          'Chest X-ray: Classic "Boot-shaped heart" (Coeur en sabot) with oligemic lung fields. Definitive treatment: Total surgical intracardiac repair.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_hysteria: {
+    title: 'Hysteria (Conversion & Dissociative Disorder)',
+    definition: 'A psychoneurotic disorder in which unconscious psychological conflict or emotional stress is converted into involuntary physical neurological symptoms (Conversion) or altered consciousness/memory (Dissociation) without organic pathology.',
+    sections: [
+      {
+        heading: 'Features & Homoeopathic Remedies',
+        bullets: [
+          'Conversion Symptoms: Functional aphonia, pseudoseizures (never self-injuring, normal pupillary reflex, occurs in presence of audience), glove-and-stocking anesthesia, hysterical paralysis/blindness, globus hystericus, "la belle indifférence" (calm unconcern about dramatic disability).',
+          'Dissociative Symptoms: Psychogenic amnesia, fugue, trance/possession states.',
+          'Management: Rule out organic disease, supportive psychotherapy without confrontation. Homoeopathy: Ignatia amara (paradoxical symptoms, alternating laughing & weeping), Moschus (fainting fits, scolding, spasm of glottis), Asafoetida, Valeriana, Nux moschata, Cimicifuga.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_nystagmus: {
+    title: 'Nystagmus',
+    definition: 'Involuntary, rhythmic, oscillatory to-and-fro movements of the eyeballs (horizontal, vertical, or rotatory) indicating pathology of the vestibular apparatus, cerebellum, brainstem, or visual fixation pathways.',
+    sections: [
+      {
+        heading: 'Types & Clinical Causes',
+        bullets: [
+          'Jerk Nystagmus (slow drift + fast corrective phase; named after fast phase): Peripheral vestibular (labyrinthitis, Meniere’s — unidirectional, suppressed by visual fixation) vs Central (cerebellar/brainstem lesion, multiple sclerosis — bidirectional/vertical, NOT suppressed by fixation).',
+          'Pendular Nystagmus (equal velocity both ways): Congenital ocular defects (albinism, congenital cataract, optic atrophy).',
+          'Drug-induced: Phenytoin, alcohol, barbiturate, or lithium toxicity.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_gbs: {
+    title: 'Guillain-Barré Syndrome (GBS — Acute Inflammatory Demyelinating Polyneuropathy)',
+    definition: 'An acute, immune-mediated post-infectious demyelinating polyradiculoneuropathy presenting as rapidly progressive, symmetrical ascending flaccid paralysis with areflexia.',
+    sections: [
+      {
+        heading: 'Features, Investigations & Management',
+        bullets: [
+          'Etiology: Molecular mimicry 1–3 weeks after Campylobacter jejuni gastroenteritis, CMV, EBV, Mycoplasma, or viral URTI.',
+          'Clinical Features: Symmetrical ascending lower-to-upper limb weakness, absent deep tendon reflexes (areflexia), mild distal paresthesias, bilateral facial palsy, autonomic instability, and life-threatening respiratory muscle paralysis (diaphragmatic failure).',
+          'Investigations: CSF shows classic "Albuminocytologic Dissociation" (markedly raised protein with normal cell count <10/µL after week 1); Nerve conduction study (prolonged F-waves, conduction block).',
+          'Management: ICU monitoring of Forced Vital Capacity (intubate if <15 mL/kg), IV Immunoglobulin (IVIG) or Plasmapheresis (steroids are NOT effective). Homoeopathic rehabilitation: Gelsemium, Causticum, Plumbum met, Lathyrus.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_septic_shock: {
+    title: 'Septic Shock',
+    definition: 'A life-threatening subset of sepsis characterized by profound circulatory, cellular, and metabolic abnormalities with persistent hypotension (MAP <65 mmHg requiring vasopressors) and hyperlactatemia (>2 mmol/L) despite adequate fluid resuscitation.',
+    sections: [
+      {
+        heading: 'Pathophysiology, Features & Emergency Care',
+        bullets: [
+          'Pathophysiology: Bacterial endotoxins (Gram-negative LPS) or exotoxins trigger massive cytokine storm (TNF-α, IL-1, IL-6) → widespread vasodilation (distributive shock), capillary leak, microvascular thrombosis (DIC), and multi-organ dysfunction.',
+          'Features: Early "warm shock" (flushed warm extremities, bounding pulse, high fever/hypothermia, tachypnea) progressing to "cold shock" (mottled skin, oliguria, altered mentation, ARDS).',
+          'Management (Surviving Sepsis Bundle): Blood cultures + immediate broad-spectrum IV antibiotics (within 1 hour), IV crystalloid resuscitation (30 mL/kg), Norepinephrine vasopressor, source control, oxygen/ventilation.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_bells_palsy: {
+    title: 'Bell’s Palsy & Bell’s Phenomenon',
+    definition: 'Bell’s Palsy is an acute, idiopathic, unilateral Lower Motor Neuron (LMN) paralysis of the 7th Cranial (Facial) Nerve causing weakness of BOTH the upper and lower halves of the ipsilateral face.',
+    sections: [
+      {
+        heading: 'Clinical Features, Bell’s Phenomenon & Management',
+        bullets: [
+          'Etiology: Presumed viral inflammation (HSV-1 reactivation) causing edema & compression of the facial nerve within the narrow bony fallopian canal.',
+          'Features: Inability to wrinkle forehead or close eye on affected side, flattened nasolabial fold, drooping angle of mouth with drooling, food pooling in cheek, hyperacusis (stapedius), loss of taste on anterior 2/3 of tongue (chorda tympani).',
+          'Bell’s Phenomenon: Normal upward and outward rolling of the eyeball when the patient attempts to close the paralyzed eyelid — becomes clearly visible due to lagophthalmos (incomplete eye closure).',
+          'Management: Eye protection (lubricating drops, night taping to prevent exposure keratitis), facial physiotherapy, early oral steroids. Homoeopathy: Aconite (acute after cold dry wind), Causticum (right-sided paralysis from cold draft), Cadmium sulph, Dulcamara, Gelsemium.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_tinea_corporis: {
+    title: 'Tinea Corporis (Ringworm of Glabrous Skin)',
+    definition: 'A superficial dermatophyte fungal infection of the non-hairy (glabrous) skin of trunk and limbs caused by Trichophyton rubrum, Microsporum, or Epidermophyton species.',
+    sections: [
+      {
+        heading: 'Features & Management',
+        bullets: [
+          'Features: Classic annular (ring-shaped), sharply demarcated plaques with raised, erythematous, scaly, or vesicular active advancing borders and central clearing; intense itching worse heat and sweating.',
+          'Diagnosis: 10% KOH mount of skin scrapings from the active border showing branching septate hyaline hyphae.',
+          'Management: Keep skin dry/clean, avoid tight synthetics & steroid creams (prevent tinea incognito). Homoeopathy: Tellurium (intersecting rings with offensive odor), Sepia (isolated rings returning in spring), Bacillinum, Chrysarobinum, Sulphur, Graphites.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_buergers_disease: {
+    title: 'Buerger’s Disease (Thromboangiitis Obliterans — TAO)',
+    definition: 'A non-atherosclerotic, segmental, obliterative inflammatory vasculitis affecting small- and medium-sized arteries and veins of the extremities, almost exclusively seen in young male heavy tobacco smokers (<45 years).',
+    sections: [
+      {
+        heading: 'Clinical Features & Management',
+        bullets: [
+          'Features: Intermittent claudication (instep/calf pain on walking), rest pain worse at night, Raynaud’s phenomenon, migratory superficial thrombophlebitis, absent distal pulses (dorsalis pedis/posterior tibial) with preserved femoral/popliteal pulses, progressing to ischemic ulcers and dry gangrene of toes/fingers.',
+          'Management: COMPLETE, PERMANENT tobacco cessation is the ONLY intervention that halts progression; limb care, vasodilators. Homoeopathy: Secale cornutum (icy cold gangrenous toes yet wants them uncovered, burning pain), Arsenicum album, Carbo veg, Tabacum, Lachesis.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_cardiac_tamponade: {
+    title: 'Cardiac Tamponade',
+    definition: 'A life-threatening medical emergency in which rapid or excessive fluid/blood accumulation in the pericardial sac raises intrapericardial pressure, compressing cardiac chambers, impeding diastolic filling, and causing obstructive shock.',
+    sections: [
+      {
+        heading: 'Beck’s Triad, Signs & Management',
+        bullets: [
+          'Beck’s Triad: (1) Hypotension / Shock, (2) Distended Neck Veins (elevated JVP), (3) Muffled/Distant Heart Sounds.',
+          'Other Key Signs: Pulsus Paradoxus (>10 mmHg fall in systolic BP during inspiration), tachycardia, electrical alternans & low-voltage QRS on ECG, "Water-bottle" heart on CXR, right atrial/ventricular diastolic collapse on 2D Echo.',
+          'Management: Emergency Echo-guided Pericardiocentesis (immediate decompression) + IV fluids to maintain preload.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_adem: {
+    title: 'Acute Disseminated Encephalomyelitis (ADEM)',
+    definition: 'An acute, monophasic, immune-mediated multifocal demyelinating disorder of the brain and spinal cord occurring 1–4 weeks after a viral infection (measles, varicella, URTI) or rarely vaccination, predominantly in children.',
+    sections: [
+      {
+        heading: 'Features, Diagnosis & Management',
+        bullets: [
+          'Clinical Features: Abrupt encephalopathy (lethargy, confusion, irritability, coma) accompanied by multifocal neurological deficits — ataxia, optic neuritis, cranial nerve palsies, hemiparesis, seizures, transverse myelitis.',
+          'Investigations: MRI Brain (large, asymmetric, patchy bilateral T2/FLAIR hyperintense lesions in subcortical white matter & deep gray matter — differentiates from Multiple Sclerosis); CSF mild lymphocytic pleocytosis.',
+          'Management: High-dose IV Methylprednisolone (IVIG/plasmapheresis if refractory); prognosis is generally favorable with monophasic recovery.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_urticaria: {
+    title: 'Urticaria (Hives / Nettle Rash)',
+    definition: 'A transient cutaneous vascular reaction caused by dermal mast cell degranulation and histamine release, manifesting as intensely pruritic, raised, erythematous, blanching edematous plaques (wheals) lasting <24 hours per lesion.',
+    sections: [
+      {
+        heading: 'Etiology & Homoeopathic Therapeutics',
+        bullets: [
+          'Causes: Allergens (shellfish, nuts, eggs, drugs — penicillin/NSAIDs), physical triggers (cold, heat, pressure, dermatographism, exercise), viral/parasitic infections, autoimmune (chronic spontaneous urticaria >6 weeks). Watch for life-threatening Angioedema of larynx.',
+          'Homoeopathic Remedies: Apis mellifica (rosy-red stinging/burning wheals worse heat & touch, better cold applications), Urtica urens (raised blotches with violent stinging/itching after shellfish, worse bathing/cold), Rhus tox (red itching vesicles/wheals from getting wet, worse cold air, better warmth), Dulcamara (cold damp trigger), Astacus fluviatilis (chronic nettle rash with liver troubles), Natrum mur.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_stokes_adams: {
+    title: 'Stokes-Adams Syndrome',
+    definition: 'Recurrent episodes of sudden, transient loss of consciousness (syncope) — with or without brief convulsions — resulting from abrupt cerebral hypoperfusion due to complete (3rd-degree) AV Heart Block or ventricular asystole.',
+    sections: [
+      {
+        heading: 'Clinical Features & Management',
+        bullets: [
+          'Features: Sudden collapse without warning/aura, extreme pallor, absent pulse, followed by a sudden bright red facial flush upon spontaneous resumption of cardiac rhythm and rapid full recovery of consciousness.',
+          'Diagnosis & Management: ECG/Holter (complete AV dissociation, bradycardia 30–40/min, cannon "a" waves in JVP). Definitive treatment: Permanent Cardiac Pacemaker implantation.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_tumor_marker: {
+    title: 'Tumor Markers',
+    definition: 'Biochemical substances (proteins, enzymes, hormones, or oncofetal antigens) produced by malignant cells or by the host in response to cancer, measurable in blood, urine, or tissue for prognosis, monitoring therapy, and detecting recurrence.',
+    sections: [
+      {
+        heading: 'Important Clinical Tumor Markers',
+        table: {
+          headers: ['Tumor Marker', 'Primary Associated Malignancies'],
+          rows: [
+            ['AFP (Alpha-Fetoprotein)', 'Hepatocellular carcinoma (HCC), Non-seminomatous testicular/yolk sac germ cell tumors'],
+            ['PSA (Prostate-Specific Antigen)', 'Carcinoma Prostate (also raised in BPH/prostatitis)'],
+            ['CA-125', 'Epithelial Ovarian Carcinoma'],
+            ['CEA (Carcinoembryonic Antigen)', 'Colorectal, Gastric, Pancreatic, Breast & Lung carcinomas'],
+            ['CA 19-9', 'Pancreatic Adenocarcinoma, Cholangiocarcinoma'],
+            ['Beta-hCG', 'Choriocarcinoma, Hydatidiform mole, Testicular germ cell tumors'],
+            ['Calcitonin / CA 15-3', 'Medullary Thyroid Carcinoma (Calcitonin) / Breast Cancer monitoring (CA 15-3)'],
+          ],
+        },
+      },
+    ],
+  },
+
+  pm_sn_acute_poisoning: {
+    title: 'General Principles of Management of Acute Poisoning',
+    definition: 'A systematic medical emergency protocol aimed at stabilizing vital functions, preventing further toxin absorption, enhancing elimination, and administering specific antidotes.',
+    sections: [
+      {
+        heading: 'Five-Step Emergency Protocol',
+        bullets: [
+          '1. Stabilization (ABCDE): Secure Airway, Oxygen/ventilation, IV access & Circulation, treat coma/seizures/hypoglycemia (Dextrose, Thiamine, Naloxone), continuous ECG monitoring.',
+          '2. Clinical & Toxicological Identification: History, container inspection, toxidrome assessment (cholinergic = OP poisoning; anticholinergic; opioid; sympathomimetic).',
+          '3. Decontamination (Prevent Absorption): Remove contaminated clothes & wash skin/eyes; Activated Charcoal (1 g/kg within 1 hour for adsorbable toxins); Gastric Lavage ONLY within 1 hour of lethal ingestion (CONTRAINDICATED in corrosives, hydrocarbons, coma without cuffed intubation).',
+          '4. Enhance Elimination: Forced alkaline diuresis (salicylates/phenobarbital), Hemodialysis (methanol, ethylene glycol, lithium, salicylates).',
+          '5. Specific Antidotes: Atropine + Pralidoxime (OP poisoning), N-Acetylcysteine (Paracetamol), Naloxone (Opioids), Flumazenil (Benzodiazepines), Vitamin K (Warfarin), Ethanol/Fomepizole (Methanol).',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_seborrheic_dermatitis: {
+    title: 'Seborrheic Dermatitis',
+    definition: 'A chronic, relapsing papulosquamous inflammatory skin disorder affecting sebaceous-gland-rich areas (scalp, eyebrows, nasolabial folds, retroauricular skin, presternal chest), linked to Malassezia yeast proliferation.',
+    sections: [
+      {
+        heading: 'Features & Management',
+        bullets: [
+          'Features: Greasy, yellowish scales and crusts over mildly erythematous patches; presents as "cradle cap" in infants and severe dandruff/facial scaling in adults (markedly severe in HIV & Parkinson’s disease).',
+          'Management: Mild antifungal/zinc pyrithione scalp washes. Homoeopathy: Kali sulphuricum (yellow sticky scaling), Graphites (honey-like oozing behind ears), Mezereum, Thuja, Natrum mur, Sulphur.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_status_epilepticus: {
+    title: 'Status Epilepticus',
+    definition: 'A neurological emergency defined as continuous seizure activity lasting ≥5 minutes, OR two or more recurrent seizures without full recovery of consciousness in between.',
+    sections: [
+      {
+        heading: 'Causes, Complications & Emergency Management',
+        bullets: [
+          'Causes: Abrupt antiepileptic drug withdrawal (commonest), CNS infections (meningitis/encephalitis), stroke, head trauma, severe hypoglycemia/hyponatremia, brain tumor, alcohol withdrawal.',
+          'Complications: Hypoxic brain injury, aspiration pneumonia, rhabdomyolysis, hyperthermia, lactic acidosis, cardiac arrhythmias.',
+          'Emergency Protocol: Secure Airway/O2, IV access, check blood glucose (+ IV Thiamine & 25% Dextrose if low); 1st-line IV Lorazepam (0.1 mg/kg) or Diazepam; 2nd-line IV Fosphenytoin / Levetiracetam / Valproate; Refractory — ICU anesthesia (Midazolam/Propofol infusion).',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_alcohol_dependence: {
+    title: 'Alcohol Dependence Syndrome (Alcoholism)',
+    definition: 'A chronic relapsing substance use disorder characterized by compulsive alcohol consumption, loss of control over intake, physiological tolerance, and withdrawal symptoms on cessation.',
+    sections: [
+      {
+        heading: 'Clinical Features, Complications & Management',
+        bullets: [
+          'ICD-10 Criteria (≥3 in 12 months): Strong craving, impaired control, withdrawal state (tremors, sweating, seizures, Delirium Tremens), tolerance, neglect of responsibilities, continued use despite harm.',
+          'Complications: Alcoholic liver disease (fatty liver, hepatitis, cirrhosis), Pancreatitis, Wernicke-Korsakoff syndrome (Thiamine deficiency), Peripheral neuropathy, Dilated cardiomyopathy, Portal HTN.',
+          'Management: Supervised detoxification (Benzodiazepines + IV Thiamine BEFORE glucose!), motivational interviewing, Alcoholics Anonymous, Disulfiram/Naltrexone/Acamprosate. Homoeopathy: Nux vomica, Quercus glandium spiritus (Q — reduces craving), Sulphuricum acidum, Avena sativa, Lachesis.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_itp: {
+    title: 'Idiopathic / Immune Thrombocytopenic Purpura (ITP)',
+    definition: 'An acquired autoimmune hematological disorder characterized by isolated thrombocytopenia (platelets <100,000/µL) due to IgG autoantibodies targeting platelet glycoproteins (GPIIb/IIIa) leading to splenic macrophage destruction.',
+    sections: [
+      {
+        heading: 'Features, Investigations & Management',
+        bullets: [
+          'Types: Acute ITP (children, post-viral, self-limiting in 80%) vs Chronic ITP (young adult females, persistent >12 months).',
+          'Clinical Features: Mucocutaneous bleeding — pinpoint non-blanching petechiae, ecchymoses, epistaxis, bleeding gums, menorrhagia; characteristically NO splenomegaly.',
+          'Investigations: CBC (isolated low platelets, normal Hb/WBC), Peripheral smear (large megathrombocytes), Bone marrow (normal/increased megakaryocytes).',
+          'Management: Observation if platelets >30,000 & no bleeding; Corticosteroids/IVIG for active bleeding. Homoeopathy: Phosphorus, Crotalus horridus, Lachesis, Hamamelis, Millefolium, Bothrops.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_vsd: {
+    title: 'Ventricular Septal Defect (VSD)',
+    definition: 'An abnormal opening in the interventricular septum (most commonly perimembranous — 80%) allowing left-to-right blood shunting; it is the most common congenital heart defect at birth.',
+    sections: [
+      {
+        heading: 'Clinical Features, Complications & Management',
+        bullets: [
+          'Features: Small VSD (Maladie de Roger) is asymptomatic with a LOUD harsh pansystolic murmur + thrill at left lower sternal border (3rd–4th ICS). Large VSD causes infancy tachypnea, poor feeding, failure to thrive, recurrent respiratory infections, and CHF.',
+          'Complications: Pulmonary hypertension → Eisenmenger syndrome (reversal to right-to-left cyanotic shunt), Infective endocarditis, Aortic regurgitation.',
+          'Investigations & Management: 2D Echocardiography with Color Doppler (diagnostic). Small defects often close spontaneously; large symptomatic VSD requires surgical/device closure before Eisenmenger develops.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_munro_microabscess: {
+    title: 'Munro’s Microabscess',
+    definition: 'Microscopic collections of degenerating polymorphonuclear neutrophils trapped within the parakeratotic stratum corneum of the epidermis — a classic histopathological hallmark of Psoriasis.',
+    sections: [
+      {
+        heading: 'Pathological Significance',
+        bullets: [
+          'Formation: Activated keratinocytes release IL-8/chemokines attracting neutrophils from dilated papillary dermal capillaries upward through the epidermis into the horny layer.',
+          'Associated Psoriasis Histology: Acanthosis, regular elongation of rete ridges, parakeratosis, absent granular layer, and Kogoj’s spongiform pustules (in stratum spinosum).',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_constipation_children: {
+    title: 'Causes of Constipation in Children',
+    definition: 'Infrequent (<3/week), hard, painful, or difficult passage of stools in children — over 90–95% of cases are functional (habitual/retentive), while 5–10% have organic causes.',
+    sections: [
+      {
+        heading: 'Classification of Causes & Homoeopathic Remedies',
+        bullets: [
+          'Functional / Habitual (95%): Low dietary fiber & fluids, excess cow’s milk, coercive toilet training, painful stool withholding after an anal fissure (vicious cycle), school toilet avoidance.',
+          'Organic Causes (5%): Hirschsprung’s disease (congenital aganglionic megacolon — delayed meconium >48 hrs), Hypothyroidism (cretinism), Anorectal malformations/stenosis, Cystic fibrosis, Celiac disease, Spinal cord defects (spina bifida), Lead poisoning, Drugs (iron/opioids).',
+          'Homoeopathy: Alumina (even soft stool requires great straining), Bryonia (large dry hard dark stools), Calcarea carb (constipated child feels better when constipated), Silicea ("bashful stool" receding back), Nux vomica, Opium.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_dependent_personality: {
+    title: 'Dependent Personality Disorder',
+    definition: 'A Cluster C ("anxious/fearful") personality disorder characterized by a pervasive, excessive psychological need to be taken care of, leading to submissive, clinging behavior and intense fear of separation.',
+    sections: [
+      {
+        heading: 'Key Features',
+        bullets: [
+          'Difficulty making everyday decisions without excessive reassurance from others; needs others to assume responsibility for major life areas.',
+          'Fear of expressing disagreement due to fear of losing approval; feels helpless when alone; urgently seeks another relationship when one ends.',
+          'Management: Supportive & cognitive-behavioral assertiveness psychotherapy; Homoeopathy: Pulsatilla, Baryta carb, Lycopodium, Silicea, Calcarea carb.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_dipsomania: {
+    title: 'Dipsomania',
+    definition: 'An irresistible, periodic, episodic craving or uncontrollable compulsion to consume alcohol in massive binges, alternating with periods of complete sobriety and disgust for alcohol.',
+    sections: [
+      {
+        heading: 'Clinical Note & Homoeopathic Remedies',
+        bullets: [
+          'Unlike daily continuous alcoholism, dipsomania is paroxysmal/periodic — often linked to cyclic mood instability or inherited predisposition.',
+          'Homoeopathic Remedies: Syphilinum (hereditary craving for alcohol), Sulphuricum acidum, Nux vomica, Lachesis, Opium, Quercus glandium spiritus.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_bogorad_syndrome: {
+    title: 'Bogorad’s Syndrome (Crocodile Tears Syndrome / Gustatory Lacrimation)',
+    definition: 'Paroxysmal unilateral lacrimation (shedding tears) provoked by eating, chewing, or smelling food — a rare late sequela occurring months after recovery from Bell’s Palsy or facial nerve injury.',
+    sections: [
+      {
+        heading: 'Mechanism',
+        bullets: [
+          'Aberrant Regeneration (Misdirection): Regenerating parasympathetic preganglionic salivary fibers (originally destined for submandibular/sublingual glands via chorda tympani) mistakenly grow into the greater superficial petrosal nerve supplying the lacrimal gland.',
+          'Result: Any gustatory stimulus intended to trigger salivation instead induces ipsilateral tearing.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_todds_paralysis: {
+    title: 'Post-Epileptic Todd’s Paralysis (Todd’s Paresis)',
+    definition: 'A transient, reversible focal neurological deficit (typically unilateral limb weakness, hemiparesis, or aphasia) occurring immediately after a focal or generalized tonic-clonic epileptic seizure.',
+    sections: [
+      {
+        heading: 'Features & Clinical Importance',
+        bullets: [
+          'Duration: Lasts from several minutes up to 24–48 hours before resolving completely without permanent deficit.',
+          'Mechanism: Post-ictal neuronal metabolic exhaustion and localized cerebral hypoperfusion in the epileptogenic cortex.',
+          'Clinical Importance: Must be carefully differentiated from Acute Ischemic Stroke (via history of witnessed seizure & neuroimaging) to avoid unnecessary thrombolysis.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_contact_dermatitis: {
+    title: 'Contact Dermatitis',
+    definition: 'An acute or chronic eczematous inflammatory skin reaction triggered by direct cutaneous exposure to an external irritant or allergen.',
+    sections: [
+      {
+        heading: 'Types, Features & Homoeopathic Remedies',
+        bullets: [
+          'Irritant Contact Dermatitis (80%): Direct non-immune cytotoxic injury (detergents, acids, alkalis, soaps — housewife hand eczema); restricted strictly to contact zone.',
+          'Allergic Contact Dermatitis (20%): Type IV delayed cell-mediated hypersensitivity (nickel jewelry, hair dye PPD, rubber/footwear, Parthenium weed, poison ivy); diagnosed by Patch Testing.',
+          'Features: Acute (erythema, papules, vesicles, oozing, intense itching) → Chronic (lichenification, dry fissuring, scaling).',
+          'Homoeopathy: Rhus tox, Anacardium orientale, Croton tiglium, Graphites, Petroleum, Sulphur, Mezereum.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_osteomyelitis: {
+    title: 'Osteomyelitis',
+    definition: 'Acute or chronic pyogenic infection and inflammation of bone and bone marrow, most commonly caused by Staphylococcus aureus via hematogenous spread (in children’s metaphyses), direct trauma, or contiguous ulcer spread (diabetic foot).',
+    sections: [
+      {
+        heading: 'Clinical Features, Investigations & Management',
+        bullets: [
+          'Acute Features: High fever, chills, severe throbbing localized bone pain, metaphyseal tenderness, erythema, pseudoparalysis in children.',
+          'Chronic Features: Recurrent discharging sinus tracts, extruded bone fragments, dead necrotic bone (Sequestrum) surrounded by reactive new bone casing (Involucrum) with openings (Cloacae).',
+          'Investigations: Elevated ESR/CRP/WBC, Blood/pus culture, MRI (earliest sensitive test), Plain X-ray (periosteal reaction & sequestrum visible after 10–14 days).',
+          'Management: Prompt IV antibiotics, surgical debridement/sequestrectomy. Homoeopathy (chronic/supportive): Silicea (expels dead bone splinters), Asafoetida (caries with offensive thin pus & nightly bone pain), Fluoric acid, Aurum met, Hekla lava, Calcarea fluor.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_scabies: {
+    title: 'Scabies',
+    definition: 'A highly contagious parasitic skin infestation caused by the human itch mite Sarcoptes scabiei var. hominis, transmitted by prolonged close skin-to-skin contact.',
+    sections: [
+      {
+        heading: 'Clinical Features & Management',
+        bullets: [
+          'Hallmark Symptom: Intolerable pruritus classically WORSE AT NIGHT (warmth of bed increases mite activity).',
+          'Pathognomonic Lesion & Distribution: S-shaped thread-like burrows + papules/vesicles in the "Circle of Hebra" — finger webs, flexor wrists, elbows, anterior axillary folds, umbilicus, waist, buttocks, male genitalia (spares head & neck in adults).',
+          'Management: Treat ALL close household contacts simultaneously; hot-wash bedding/clothes; 5% Permethrin cream/oral Ivermectin. Homoeopathy: Sulphur (voluptuous scratching worse warmth of bed), Psorinum (filthy skin, intolerable nocturnal itching), Causticum, Hepar sulph.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_ecg: {
+    title: 'Electrocardiogram (ECG / EKG)',
+    definition: 'A non-invasive graphic recording of the electrical impulses generated by the myocardium during each cardiac cycle, captured via 12 standard surface leads (6 limb + 6 precordial leads).',
+    sections: [
+      {
+        heading: 'Normal Waves, Intervals & Diagnostic Uses',
+        bullets: [
+          'P wave: Atrial depolarization (<0.12 sec, <2.5 mm). PR interval: AV nodal conduction (0.12–0.20 sec; prolonged in heart block).',
+          'QRS complex: Ventricular depolarization (0.06–0.10 sec; widened in BBB/VT).',
+          'ST segment: Early ventricular repolarization (elevated in STEMI/pericarditis; depressed in ischemia/NSTEMI).',
+          'T wave: Ventricular repolarization (tall peaked in hyperkalemia; inverted in ischemia). QT interval: Total ventricular electrical systole.',
+          'Major Uses: Acute MI & ischemia, Arrhythmias (AF, VT, VF, SVT), Heart blocks, Chamber hypertrophy (LVH/RVH), Electrolyte disturbances (K+/Ca2+), Pericarditis & Pulmonary embolism.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_thalassemia: {
+    title: 'Thalassemia',
+    definition: 'A group of autosomal recessive inherited hemoglobinopathies characterized by reduced or absent synthesis of alpha- or beta-globin chains, causing ineffective erythropoiesis and chronic microcytic hypochromic hemolytic anemia.',
+    sections: [
+      {
+        heading: 'Beta-Thalassemia Major — Features, Diagnosis & Management',
+        bullets: [
+          'Clinical Features (Cooley’s Anemia): Presents at 6–12 months of age with severe pallor, failure to thrive, hepatosplenomegaly, jaundice, hemolytic "Chipmunk facies" (frontal bossing, prominent maxilla, malocclusion), pathological fractures, and "Hair-on-end" skull X-ray.',
+          'Investigations: Microcytic hypochromic anemia with target cells & nucleated RBCs; markedly elevated HbF (>70–90%) on Hb Electrophoresis / HPLC; raised serum ferritin & indirect bilirubin; Mentzer index (MCV/RBC) <13.',
+          'Management: Regular leukodepleted packed RBC transfusions (maintain Hb 9.5–10.5 g/dL), Iron chelation (Deferasirox/Deferoxamine) to prevent cardiac/hepatic hemosiderosis, Folic acid, Splenectomy if hypersplenism, curative Bone Marrow Transplant; genetic carrier screening.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_hemoptysis: {
+    title: 'Hemoptysis',
+    definition: 'Expectoration of blood or blood-tinged sputum originating from the lower respiratory tract (trachea, bronchi, or lung parenchyma) below the glottis. Massive hemoptysis = >200–600 mL/24 hrs.',
+    sections: [
+      {
+        heading: 'Causes, Investigations & Homoeopathic Remedies',
+        bullets: [
+          'Common Causes: Pulmonary Tuberculosis (commonest in India), Bronchiectasis, Bronchogenic Carcinoma, Chronic Bronchitis, Lung Abscess, Pneumonia, Mitral Stenosis, Pulmonary Embolism, Goodpasture syndrome, Bleeding disorders.',
+          'Investigations: Sputum AFB/CBNAAT/cytology, Chest X-ray, HRCT/CECT Thorax, CBC & Coagulation profile, Fiberoptic Bronchoscopy.',
+          'Homoeopathy: Acalypha indica (bright red arterial hemoptysis in morning, dark clots in evening — TB), Millefolium (painless profuse bright red blood without fever), Phosphorus (tall slender build, blood-streaked sputum), Ferrum phos, Ipecac (nausea + bright gushing blood), Hamamelis.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_osteoporosis: {
+    title: 'Osteoporosis',
+    definition: 'A systemic skeletal disorder characterized by reduced bone mass (DEXA T-score ≤ -2.5) and microarchitectural deterioration of bone tissue, leading to bone fragility and low-trauma fractures.',
+    sections: [
+      {
+        heading: 'Causes, Features & Management',
+        bullets: [
+          'Causes: Postmenopausal estrogen deficiency (Type I), Senile aging (Type II), Secondary — chronic corticosteroid use, hyperthyroidism, hyperparathyroidism, Vitamin D/calcium deficiency, smoking, alcoholism, immobility.',
+          'Clinical Features: "Silent disease" until fragility fractures occur — Vertebral compression fractures (loss of height, dorsal kyphosis / "Dowager’s hump", back pain), Hip (neck of femur) fracture, Distal radius (Colles’) fracture.',
+          'Diagnosis & Management: DEXA Scan (gold standard; normal >-1, osteopenia -1 to -2.5, osteoporosis ≤-2.5); Calcium + Vitamin D3, weight-bearing exercise, fall prevention; Bisphosphonates. Homoeopathy: Calcarea phosphorica, Symphytum, Silicea, Calcarea fluorica.',
+        ],
+      },
+    ],
+  },
+
+  pm_sn_goiter: {
+    title: 'Goiter (Enlargement of the Thyroid Gland)',
+    definition: 'Any visible or palpable enlargement of the thyroid gland (normal ~20 g), which may be diffuse or nodular, and associated with euthyroid, hypothyroid, or hyperthyroid states.',
+    sections: [
+      {
+        heading: 'Classification, Features & Homoeopathic Remedies',
+        bullets: [
+          'Types: Simple Non-Toxic Goiter (Endemic iodine deficiency, physiological puberty/pregnancy, sporadic goitrogens), Multinodular Goiter (toxic or non-toxic), Diffuse Toxic Goiter (Graves’ disease), Thyroiditis (Hashimoto’s), Neoplastic.',
+          'Clinical Evaluation: Moves upward on swallowing; assess pressure symptoms (dyspnea, stridor, dysphagia, hoarseness, Pemberton’s sign for retrosternal extension) and thyroid status (TSH, fT4, USG neck, FNAC of dominant nodule).',
+          'Homoeopathy: Iodum (hard goiter with emaciation & heat intolerance), Spongia tosta (hard suffocative goiter worse night), Calcarea carb (soft goiter in chilly obese subjects), Fucus vesiculosus (Q — non-toxic goiter), Bromium, Natrum mur, Lapis albus.',
+        ],
+      },
+    ],
+  },
+};

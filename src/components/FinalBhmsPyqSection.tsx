@@ -1,31 +1,40 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
   Bookmark,
   BookOpen,
   ChevronDown,
   ChevronUp,
+  Eye,
+  EyeOff,
+  ListTree,
+  Pencil,
+  Plus,
   RotateCcw,
   Search,
-  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import {
-  FINAL_BHMS_PYQ_QUESTIONS,
-  FINAL_BHMS_PYQ_YEARS,
-  FINAL_BHMS_SUBJECT_COUNTS,
+  FINAL_BHMS_ANSWER_REGISTRY,
+  FINAL_BHMS_EXAM_PAPERS,
+  FINAL_BHMS_SEARCH_INDEX,
   FINAL_BHMS_SUBJECTS,
-  type FinalBhmsPyqQuestion,
+  FINAL_BHMS_YEARS,
+  getPaperDisplayTitle,
+  resolveQuestionAnswers,
+  type FinalBhmsExamPaper,
   type FinalBhmsSubjectId,
+  type ModelAnswerEntry,
+  type PaperQuestionItem,
+  type ResolvedAnswerBlock,
 } from '../data/finalBhmsPyq';
+import { FinalBhmsPaperEditorDrawer } from './FinalBhmsPaperEditorDrawer';
 
-const BOOKMARKS_STORAGE_KEY = 'ayush_final_bhms_pyq_bookmarks_v1';
+const BOOKMARKS_KEY = 'ayush_final_bhms_paper_bookmarks_v2';
+const CUSTOM_PAPERS_KEY = 'ayush_final_bhms_custom_papers_v1';
 
-type GroupMode = 'subject' | 'year';
-
-/**
- * Safe inline formatter supporting **bold**, *italic*, and `rubric code`
- * without using raw HTML injection.
- */
+/** Safe inline text renderer for **bold**, *italic*, and `rubric` code tokens. */
 function renderRichInline(text: string): React.ReactNode[] {
   const tokenRegex = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
   const parts = text.split(tokenRegex);
@@ -48,7 +57,7 @@ function renderRichInline(text: string): React.ReactNode[] {
       return (
         <code
           key={idx}
-          className="font-mono text-[0.88em] px-1.5 py-0.5 rounded bg-[#F5F7FA] dark:bg-[#152236] text-[#0F2744] dark:text-[#E7C983] border border-[#E2E8F0] dark:border-[#243752]"
+          className="font-mono text-[0.87em] px-1.5 py-0.5 rounded bg-[#F5F7FA] dark:bg-[#152236] text-[#0F2744] dark:text-[#E7C983] border border-[#E2E8F0] dark:border-[#243752]"
         >
           {part.slice(1, -1)}
         </code>
@@ -58,348 +67,332 @@ function renderRichInline(text: string): React.ReactNode[] {
   });
 }
 
-function renderMultilineCell(cell: string): React.ReactNode {
-  const lines = cell.split('\n');
-  if (lines.length === 1) return renderRichInline(cell);
+function ModelAnswerBlockView({ block }: { block: ResolvedAnswerBlock }) {
+  const entry: ModelAnswerEntry = block.entry;
   return (
-    <div className="space-y-1">
-      {lines.map((line, i) => (
-        <div key={i}>{renderRichInline(line)}</div>
-      ))}
+    <div className="pt-4 first:pt-0 border-t first:border-t-0 border-[#E2E8F0] dark:border-[#22344E]">
+      {/* Sub-part / OR header when present */}
+      {(block.label || block.isOrAlternative) && (
+        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+          <div className="text-xs font-bold uppercase tracking-[0.08em] text-[#B88E3E] dark:text-[#D8B268]">
+            {block.label}
+            {block.prompt ? (
+              <span className="ml-2 normal-case tracking-normal font-semibold text-[#0F2744] dark:text-[#E8EFF8]">
+                — {block.prompt}
+              </span>
+            ) : null}
+          </div>
+          {block.marks && (
+            <span className="text-[11px] font-mono text-[#64748B] dark:text-[#94A3B8]">
+              {block.marks} Marks
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Answer title */}
+      <h4 className="text-[15px] font-bold text-[#0F2744] dark:text-[#F1F5FB] leading-snug">
+        {entry.title}
+      </h4>
+
+      {/* Definition / Core Concept */}
+      {entry.definition && (
+        <div className="mt-2.5 px-3.5 py-2.5 rounded-lg bg-[#F8FAFC] dark:bg-[#111E33] border border-[#E2E8F0] dark:border-[#22344E]">
+          <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#B88E3E] dark:text-[#D8B268] mb-1">
+            Definition &amp; Core Concept
+          </p>
+          <p className="text-[13.5px] leading-relaxed text-[#1E293B] dark:text-[#D9E3F0]">
+            {renderRichInline(entry.definition)}
+          </p>
+        </div>
+      )}
+
+      {/* Structured Sections */}
+      <div className="mt-3 space-y-3.5">
+        {entry.sections.map((sec, sIdx) => (
+          <div key={sIdx} className="space-y-1.5">
+            <h5 className="text-[13.5px] font-bold text-[#0F2744] dark:text-[#E2ECF9] flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#B88E3E] shrink-0" aria-hidden="true" />
+              <span>{sec.heading}</span>
+            </h5>
+
+            {sec.paragraphs?.map((para, pIdx) => (
+              <p
+                key={pIdx}
+                className="text-[13.5px] leading-relaxed text-[#334155] dark:text-[#CBD5E1] pl-3.5"
+              >
+                {renderRichInline(para)}
+              </p>
+            ))}
+
+            {sec.bullets && sec.bullets.length > 0 && (
+              <ul className="space-y-1.5 pl-3.5">
+                {sec.bullets.map((bullet, bIdx) => (
+                  <li
+                    key={bIdx}
+                    className="text-[13.5px] leading-relaxed text-[#334155] dark:text-[#CBD5E1] flex items-start gap-2"
+                  >
+                    <span className="text-[#B88E3E] font-bold mt-[1px] select-none">•</span>
+                    <span>{renderRichInline(bullet)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {sec.table && (
+              <div className="mt-2 overflow-x-auto rounded-lg border border-[#DCE4EE] dark:border-[#243752]">
+                <table className="w-full text-left border-collapse text-[12.5px]">
+                  <thead>
+                    <tr className="bg-[#0F2744] text-white dark:bg-[#172B47]">
+                      {sec.table.headers.map((h, hIdx) => (
+                        <th
+                          key={hIdx}
+                          className="px-3 py-2 font-semibold border-r last:border-r-0 border-white/15 whitespace-nowrap"
+                        >
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#22344E]">
+                    {sec.table.rows.map((row, rIdx) => (
+                      <tr
+                        key={rIdx}
+                        className={
+                          rIdx % 2 === 0
+                            ? 'bg-white dark:bg-[#0D1829]'
+                            : 'bg-[#F8FAFC] dark:bg-[#111E33]'
+                        }
+                      >
+                        {row.map((cell, cIdx) => (
+                          <td
+                            key={cIdx}
+                            className={`px-3 py-2 align-top leading-snug border-r last:border-r-0 border-[#E2E8F0] dark:border-[#22344E] ${
+                              cIdx === 0
+                                ? 'font-semibold text-[#0F2744] dark:text-[#F1F5FB]'
+                                : 'text-[#334155] dark:text-[#CBD5E1]'
+                            }`}
+                          >
+                            {renderRichInline(cell)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {sec.diagram && (
+              <div className="mt-2 rounded-lg border border-[#DCE4EE] dark:border-[#243752] bg-[#F8FAFC] dark:bg-[#0B1320] p-3.5">
+                <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#B88E3E] dark:text-[#D8B268] mb-2">
+                  Diagram: {sec.diagram.title}
+                </p>
+                <pre className="text-[11.5px] leading-snug font-mono text-[#0F2744] dark:text-[#D5E1F2] overflow-x-auto whitespace-pre">
+                  {sec.diagram.ascii}
+                </pre>
+                {sec.diagram.caption && (
+                  <p className="mt-2 text-[11.5px] italic text-[#64748B] dark:text-[#94A3B8]">
+                    {sec.diagram.caption}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* Clinical Note & Conclusion */}
+      {entry.clinicalNote && (
+        <div className="mt-3 px-3.5 py-2.5 rounded-lg bg-[#FDFBF5] dark:bg-[#1B1D16] border border-[#E8D9B5] dark:border-[#4A3D21]">
+          <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#9A7228] dark:text-[#E5C173] mr-2">
+            Exam Pearl:
+          </span>
+          <span className="text-[13px] text-[#334155] dark:text-[#E2D9C2]">
+            {renderRichInline(entry.clinicalNote)}
+          </span>
+        </div>
+      )}
+
+      {entry.conclusion && (
+        <p className="mt-2.5 text-[13px] leading-relaxed text-[#475569] dark:text-[#94A3B8]">
+          <strong className="text-[#0F2744] dark:text-[#E2ECF9]">Conclusion: </strong>
+          {renderRichInline(entry.conclusion)}
+        </p>
+      )}
     </div>
   );
 }
 
-function loadSavedBookmarks(): string[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(BOOKMARKS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
 interface QuestionCardProps {
-  item: FinalBhmsPyqQuestion;
+  paperId: string;
+  question: PaperQuestionItem;
   isExpanded: boolean;
-  isBookmarked: boolean;
   onToggleExpand: () => void;
+  isBookmarked: boolean;
   onToggleBookmark: () => void;
+  anchorId: string;
+  isHighlighted: boolean;
 }
 
-function FinalBhmsQuestionCard({
-  item,
+function PaperQuestionArticle({
+  question,
   isExpanded,
-  isBookmarked,
   onToggleExpand,
+  isBookmarked,
   onToggleBookmark,
+  anchorId,
+  isHighlighted,
 }: QuestionCardProps) {
-  const { answer } = item;
+  const answerBlocks = useMemo(
+    () => resolveQuestionAnswers(question, FINAL_BHMS_ANSWER_REGISTRY),
+    [question]
+  );
 
   return (
-    <article className="bg-white dark:bg-[#0F1B2D] border border-[#DCE4EE] dark:border-[#1E314D] rounded-xl transition-colors duration-150 hover:border-[#B8C7DB] dark:hover:border-[#2C456B]">
-      {/* Card Header & Question Body */}
-      <div className="p-5 sm:p-6">
-        {/* Clean Unboxed Metadata Row + Bookmark Control */}
-        <div className="flex items-start justify-between gap-4">
-          <p className="text-xs font-medium tracking-[0.02em] text-[#4C627D] dark:text-[#9AB0CC] leading-relaxed tabular-nums">
-            <span className="font-semibold text-[#0F2744] dark:text-[#E9C982]">
-              {item.subjectName}
-            </span>
-            <span className="mx-2 text-[#B89446]" aria-hidden="true">
-              ·
-            </span>
-            <span>{item.paper}</span>
-            <span className="mx-2 text-[#B89446]" aria-hidden="true">
-              ·
-            </span>
-            <span className="font-semibold text-[#0F2744] dark:text-white">{item.year}</span>
-            <span className="mx-2 text-[#B89446]" aria-hidden="true">
-              ·
-            </span>
-            <span>{item.questionNumber}</span>
-            <span className="mx-2 text-[#B89446]" aria-hidden="true">
-              ·
-            </span>
-            <span>{item.marks} Marks</span>
-          </p>
+    <article
+      id={anchorId}
+      className={`scroll-mt-24 rounded-xl border transition-colors ${
+        isHighlighted
+          ? 'border-[#B88E3E] ring-1 ring-[#B88E3E]/40 bg-white dark:bg-[#0F1A2C]'
+          : 'border-[#DCE4EE] dark:border-[#22344E] bg-white dark:bg-[#0F1A2C]'
+      }`}
+    >
+      {/* Optional Section Banner (e.g., SECTION – A / SECTION – B) */}
+      {question.sectionBanner && (
+        <div className="px-5 py-2 bg-[#0F2744] text-white dark:bg-[#162B47] rounded-t-[11px] flex items-center justify-between">
+          <span className="text-xs font-bold tracking-[0.16em] uppercase">
+            {question.sectionBanner}
+          </span>
+        </div>
+      )}
 
-          <button
-            type="button"
-            onClick={onToggleBookmark}
-            aria-pressed={isBookmarked}
-            aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark this question'}
-            title={isBookmarked ? 'Bookmarked' : 'Bookmark question'}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer shrink-0 border ${
-              isBookmarked
-                ? 'bg-[#FDF8EC] dark:bg-[#2A2212] text-[#8E691E] dark:text-[#E9C982] border-[#DFC78D] dark:border-[#6A5220]'
-                : 'bg-white dark:bg-[#132238] text-[#4C627D] dark:text-[#9AB0CC] border-[#DCE4EE] dark:border-[#233857] hover:text-[#0F2744] dark:hover:text-white hover:border-[#B89446]'
-            }`}
-          >
-            <Bookmark
-              className={`w-3.5 h-3.5 ${
-                isBookmarked ? 'fill-[#B88E3E] text-[#B88E3E] dark:fill-[#E9C982] dark:text-[#E9C982]' : ''
+      {/* Question Prompt Block */}
+      <div className="p-5 sm:p-6">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex-1 min-w-0">
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+              <span className="text-sm font-bold text-[#0F2744] dark:text-[#E7C983] font-mono">
+                {question.numberLabel}
+              </span>
+              <span className="text-xs font-mono text-[#64748B] dark:text-[#94A3B8]">
+                · {question.marks} {question.marks.includes('=') ? 'Marks' : 'Marks'}
+              </span>
+            </div>
+
+            <h3 className="mt-1.5 text-[15.5px] sm:text-[16.5px] font-semibold text-[#0F2744] dark:text-[#F8FAFC] leading-snug">
+              {question.prompt}
+            </h3>
+
+            {/* Sub-parts matching exact exam paper numbering */}
+            {question.subParts && question.subParts.length > 0 && (
+              <div className="mt-3 space-y-1.5 pl-1 sm:pl-3">
+                {question.subParts.map((sp, spIdx) => (
+                  <div key={spIdx} className="text-[14px] text-[#1E293B] dark:text-[#D5E1F2]">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <div className="flex items-baseline gap-2">
+                        <span className="font-semibold text-[#0F2744] dark:text-[#E7C983] font-mono text-[13px] shrink-0">
+                          {sp.label}
+                        </span>
+                        <span>{sp.text}</span>
+                      </div>
+                      {sp.marks && (
+                        <span className="text-[11.5px] font-mono text-[#64748B] dark:text-[#94A3B8] shrink-0">
+                          [{sp.marks}]
+                        </span>
+                      )}
+                    </div>
+
+                    {sp.nestedParts && sp.nestedParts.length > 0 && (
+                      <div className="mt-1 ml-6 space-y-1">
+                        {sp.nestedParts.map((np, npIdx) => (
+                          <div
+                            key={npIdx}
+                            className="flex items-baseline justify-between gap-3 text-[13.5px] text-[#334155] dark:text-[#CBD5E1]"
+                          >
+                            <div className="flex items-baseline gap-2">
+                              <span className="font-mono text-[12.5px] font-semibold text-[#B88E3E]">
+                                {np.label}
+                              </span>
+                              <span>{np.text}</span>
+                            </div>
+                            {np.marks && (
+                              <span className="text-[11px] font-mono text-[#64748B] dark:text-[#94A3B8]">
+                                [{np.marks}]
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* OR Alternative */}
+            {question.orAlternative && (
+              <div className="mt-3.5 pt-3 border-t border-dashed border-[#CBD5E1] dark:border-[#2A3F5F]">
+                <span className="inline-block text-[11px] font-bold uppercase tracking-[0.16em] text-[#B88E3E] mb-1">
+                  OR
+                </span>
+                <p className="text-[15px] font-semibold text-[#0F2744] dark:text-[#F1F5FB] leading-snug">
+                  {question.orAlternative.prompt}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Right actions: Bookmark + Toggle Model Answer */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={onToggleBookmark}
+              title={isBookmarked ? 'Remove bookmark' : 'Bookmark this question'}
+              aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark this question'}
+              className={`p-2 rounded-lg border transition-colors cursor-pointer ${
+                isBookmarked
+                  ? 'border-[#B88E3E] bg-[#FAF5E8] dark:bg-[#2A2416] text-[#B88E3E]'
+                  : 'border-[#E2E8F0] dark:border-[#243752] text-[#64748B] dark:text-[#94A3B8] hover:border-[#B88E3E]/60 hover:text-[#0F2744] dark:hover:text-[#F1F5FB]'
               }`}
-            />
-            <span className="hidden sm:inline">{isBookmarked ? 'Saved' : 'Bookmark'}</span>
-          </button>
+            >
+              <Bookmark className={`w-4 h-4 ${isBookmarked ? 'fill-current' : ''}`} />
+            </button>
+          </div>
         </div>
 
-        {/* Question Prompt */}
-        <h3 className="mt-3 font-serif text-[18px] sm:text-[19px] font-bold text-[#0F2744] dark:text-[#F5F8FC] leading-[1.45]">
-          {item.question}
-        </h3>
-
-        {item.subQuestions && item.subQuestions.length > 0 && (
-          <ul className="mt-2.5 space-y-1 text-sm text-[#334A66] dark:text-[#BDCEE3]">
-            {item.subQuestions.map((sub, i) => (
-              <li key={i} className="leading-relaxed">
-                {sub}
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {/* Quiet Inline Exam Keywords (Zero-Pill Typography) */}
-        {item.keywords.length > 0 && (
-          <p className="mt-3.5 text-xs text-[#546A84] dark:text-[#8EA4C2] leading-relaxed">
-            <span className="font-semibold uppercase tracking-[0.08em] text-[10.5px] text-[#8F6D26] dark:text-[#DEC07D] mr-2">
-              High-Yield Focus:
-            </span>
-            {item.keywords.join(' · ')}
-          </p>
-        )}
-
-        {/* Action Row: View / Hide Model Answer */}
-        <div className="mt-4 pt-4 border-t border-[#EDF1F7] dark:border-[#1B2D47] flex flex-wrap items-center justify-between gap-3">
-          <span className="text-[11.5px] text-[#647A94] dark:text-[#859BB8]">
-            {item.university}
+        {/* Toggle bar */}
+        <div className="mt-4 pt-3 border-t border-[#EDF2F7] dark:border-[#1B2B42] flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11.5px] font-semibold uppercase tracking-[0.1em] text-[#B88E3E] dark:text-[#D8B268]">
+            Model Answer · {answerBlocks.length}{' '}
+            {answerBlocks.length === 1 ? 'Structured Solution' : 'Part-Wise Solutions'}
           </span>
-
           <button
             type="button"
             onClick={onToggleExpand}
-            aria-expanded={isExpanded}
-            className={`inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-lg text-xs font-semibold tracking-[0.01em] transition-colors cursor-pointer whitespace-nowrap ${
-              isExpanded
-                ? 'bg-[#F3F6FA] dark:bg-[#172840] text-[#0F2744] dark:text-[#E9C982] border border-[#C9D6E6] dark:border-[#2C456B] hover:bg-[#E8EEF6] dark:hover:bg-[#1E3352]'
-                : 'bg-[#0F2744] hover:bg-[#19385E] text-white border border-[#0F2744] shadow-xs'
-            }`}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F2744] dark:text-[#D5E1F2] hover:text-[#B88E3E] dark:hover:text-[#E7C983] transition-colors cursor-pointer"
           >
-            <BookOpen className="w-3.5 h-3.5 text-[#DFBF77]" />
-            <span>{isExpanded ? 'Hide Model Answer' : 'View Model Answer'}</span>
             {isExpanded ? (
-              <ChevronUp className="w-3.5 h-3.5" />
+              <>
+                <ChevronUp className="w-4 h-4" />
+                Collapse Answer
+              </>
             ) : (
-              <ChevronDown className="w-3.5 h-3.5" />
+              <>
+                <ChevronDown className="w-4 h-4" />
+                View Model Answer
+              </>
             )}
           </button>
         </div>
       </div>
 
-      {/* Expanded 6-Part Structured Model Answer */}
+      {/* Model Answer Body */}
       {isExpanded && (
-        <div className="border-t border-[#DCE4EE] dark:border-[#1E314D] bg-[#FAFCFF] dark:bg-[#0C1626] px-5 sm:px-7 py-6 rounded-b-xl space-y-6">
-          {/* Answer Banner Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5ECF4] dark:border-[#1D2F4A]">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[#B88E3E]" aria-hidden="true" />
-              <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#0F2744] dark:text-[#E9C982]">
-                Structured BHMS University Model Answer
-              </span>
-            </div>
-            <span className="text-[11px] text-[#647A94] dark:text-[#889EBA]">
-              Exam-Oriented Academic Guide · {item.marks} Marks Format
-            </span>
-          </div>
-
-          {/* 1. Definition */}
-          <section className="rounded-lg bg-[#FDFBF5] dark:bg-[#152133] border border-[#E6DAC0] dark:border-[#393424] px-4 sm:px-5 py-4">
-            <h4 className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#8E691E] dark:text-[#E5C57B] mb-1.5">
-              1. Definition
-            </h4>
-            <p className="text-[14.5px] leading-[1.7] text-[#142840] dark:text-[#E8EFF8]">
-              {renderRichInline(answer.definition)}
-            </p>
-          </section>
-
-          {/* 2. Introduction */}
-          <section className="space-y-1.5">
-            <h4 className="text-[12px] font-bold uppercase tracking-[0.1em] text-[#0F2744] dark:text-[#E9C982]">
-              2. Introduction
-            </h4>
-            <p className="text-[14.5px] leading-[1.75] text-[#223750] dark:text-[#CBD9EC]">
-              {renderRichInline(answer.introduction)}
-            </p>
-          </section>
-
-          {/* 3. Classification (Where Applicable) */}
-          {answer.classification && (
-            <section className="space-y-3 pt-4 border-t border-[#E8EEF5] dark:border-[#1B2C45]">
-              <h4 className="text-[12px] font-bold uppercase tracking-[0.1em] text-[#0F2744] dark:text-[#E9C982]">
-                3. Classification
-              </h4>
-              {answer.classification.summary && (
-                <p className="text-[14px] font-medium text-[#18314F] dark:text-[#DCE6F5]">
-                  {renderRichInline(answer.classification.summary)}
-                </p>
-              )}
-              {answer.classification.items && answer.classification.items.length > 0 && (
-                <ul className="space-y-1.5 pl-4 list-disc marker:text-[#B88E3E] text-[14px] leading-[1.7] text-[#223750] dark:text-[#CBD9EC]">
-                  {answer.classification.items.map((line, idx) => (
-                    <li key={idx}>{renderRichInline(line)}</li>
-                  ))}
-                </ul>
-              )}
-              {answer.classification.table && (
-                <div className="overflow-x-auto rounded-lg border border-[#DCE4EE] dark:border-[#233856] bg-white dark:bg-[#0F1B2D]">
-                  <table className="w-full text-left border-collapse text-[13.5px]">
-                    <thead>
-                      <tr className="bg-[#0F2744] text-white">
-                        {answer.classification.table.headers.map((header, hIdx) => (
-                          <th
-                            key={hIdx}
-                            className="px-3.5 py-2.5 font-semibold text-xs tracking-[0.02em] border-b border-[#1E3B63] whitespace-nowrap"
-                          >
-                            {header}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E7EDF5] dark:divide-[#1C2F4A]">
-                      {answer.classification.table.rows.map((row, rIdx) => (
-                        <tr
-                          key={rIdx}
-                          className="even:bg-[#F8FAFD] dark:even:bg-[#132238] align-top"
-                        >
-                          {row.map((cell, cIdx) => (
-                            <td
-                              key={cIdx}
-                              className="px-3.5 py-2.5 text-[#1F344E] dark:text-[#CEDCEF] leading-relaxed"
-                            >
-                              {renderMultilineCell(cell)}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
-          )}
-
-          {/* 4. Main Explanation */}
-          <section className="space-y-5 pt-4 border-t border-[#E8EEF5] dark:border-[#1B2C45]">
-            <h4 className="text-[12px] font-bold uppercase tracking-[0.1em] text-[#0F2744] dark:text-[#E9C982]">
-              {answer.classification ? '4. Main Explanation' : '3. Main Explanation'}
-            </h4>
-
-            <div className="space-y-5">
-              {answer.mainExplanation.map((block, bIdx) => (
-                <div key={bIdx} className="space-y-2.5">
-                  <h5 className="font-serif text-[16px] font-bold text-[#0F2744] dark:text-[#F2F6FC]">
-                    {block.heading}
-                  </h5>
-
-                  {block.paragraphs &&
-                    block.paragraphs.map((p, pIdx) => (
-                      <p
-                        key={pIdx}
-                        className="text-[14px] leading-[1.75] text-[#223750] dark:text-[#CBD9EC]"
-                      >
-                        {renderRichInline(p)}
-                      </p>
-                    ))}
-
-                  {block.bullets && block.bullets.length > 0 && (
-                    <ul className="space-y-2 pl-4 list-disc marker:text-[#B88E3E] text-[14px] leading-[1.7] text-[#223750] dark:text-[#CBD9EC]">
-                      {block.bullets.map((b, idx) => (
-                        <li key={idx}>{renderRichInline(b)}</li>
-                      ))}
-                    </ul>
-                  )}
-
-                  {block.table && (
-                    <div className="overflow-x-auto rounded-lg border border-[#DCE4EE] dark:border-[#233856] bg-white dark:bg-[#0F1B2D]">
-                      <table className="w-full text-left border-collapse text-[13.5px]">
-                        <thead>
-                          <tr className="bg-[#0F2744] text-white">
-                            {block.table.headers.map((header, hIdx) => (
-                              <th
-                                key={hIdx}
-                                className="px-3.5 py-2.5 font-semibold text-xs tracking-[0.02em] border-b border-[#1E3B63]"
-                              >
-                                {header}
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#E7EDF5] dark:divide-[#1C2F4A]">
-                          {block.table.rows.map((row, rIdx) => (
-                            <tr
-                              key={rIdx}
-                              className="even:bg-[#F8FAFD] dark:even:bg-[#132238] align-top"
-                            >
-                              {row.map((cell, cIdx) => (
-                                <td
-                                  key={cIdx}
-                                  className="px-3.5 py-2.5 text-[#1F344E] dark:text-[#CEDCEF] leading-relaxed"
-                                >
-                                  {renderMultilineCell(cell)}
-                                </td>
-                              ))}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-
-                  {block.diagram && (
-                    <figure className="rounded-lg border border-[#DCE4EE] dark:border-[#233856] bg-white dark:bg-[#0F1B2D] p-4 overflow-x-auto">
-                      <figcaption className="text-xs font-semibold text-[#0F2744] dark:text-[#E9C982] mb-2.5">
-                        Schematic Diagram: {block.diagram.title}
-                      </figcaption>
-                      <pre className="font-mono text-[12px] leading-[1.55] text-[#17304F] dark:text-[#D7E3F4] whitespace-pre overflow-x-auto">
-                        {block.diagram.ascii}
-                      </pre>
-                      {block.diagram.caption && (
-                        <p className="mt-2 text-[11.5px] italic text-[#5B718B] dark:text-[#8EA4C2]">
-                          {block.diagram.caption}
-                        </p>
-                      )}
-                    </figure>
-                  )}
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* 5. Clinical Importance */}
-          <section className="space-y-2 pt-4 border-t border-[#E8EEF5] dark:border-[#1B2C45]">
-            <h4 className="text-[12px] font-bold uppercase tracking-[0.1em] text-[#0F2744] dark:text-[#E9C982]">
-              {answer.classification ? '5. Clinical Importance' : '4. Clinical Importance'}
-            </h4>
-            <ul className="space-y-1.5 pl-4 list-disc marker:text-[#B88E3E] text-[14px] leading-[1.7] text-[#223750] dark:text-[#CBD9EC]">
-              {answer.clinicalImportance.map((point, idx) => (
-                <li key={idx}>{renderRichInline(point)}</li>
-              ))}
-            </ul>
-          </section>
-
-          {/* 6. Conclusion */}
-          <section className="pt-4 border-t border-[#E6DAC0] dark:border-[#393424] space-y-1.5">
-            <h4 className="text-[12px] font-bold uppercase tracking-[0.1em] text-[#8E691E] dark:text-[#E5C57B]">
-              {answer.classification ? '6. Conclusion' : '5. Conclusion'}
-            </h4>
-            <p className="text-[14.5px] leading-[1.75] text-[#142840] dark:text-[#E6EEF9]">
-              {renderRichInline(answer.conclusion)}
-            </p>
-          </section>
+        <div className="px-5 sm:px-6 pb-6 pt-1 border-t border-[#E8EEF5] dark:border-[#1C2C44] bg-[#FCFDFE] dark:bg-[#0C1626] rounded-b-[11px] space-y-5">
+          {answerBlocks.map((block, idx) => (
+            <ModelAnswerBlockView key={idx} block={block} />
+          ))}
         </div>
       )}
     </article>
@@ -407,420 +400,862 @@ function FinalBhmsQuestionCard({
 }
 
 export function FinalBhmsPyqSection() {
-  const [selectedSubject, setSelectedSubject] = useState<FinalBhmsSubjectId | 'all'>('all');
-  const [selectedYear, setSelectedYear] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [bookmarkedOnly, setBookmarkedOnly] = useState(false);
-  const [groupMode, setGroupMode] = useState<GroupMode>('subject');
-  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
-  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() => loadSavedBookmarks());
+  // Custom papers persisted in localStorage for easy updates
+  const [customPapers, setCustomPapers] = useState<FinalBhmsExamPaper[]>(() => {
+    try {
+      const raw = localStorage.getItem(CUSTOM_PAPERS_KEY);
+      return raw ? (JSON.parse(raw) as FinalBhmsExamPaper[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [bookmarks, setBookmarks] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(BOOKMARKS_KEY);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const allPapers = useMemo(() => {
+    const customById = new Map(customPapers.map((p) => [p.id, p]));
+    const baseMerged = FINAL_BHMS_EXAM_PAPERS.map((p) => customById.get(p.id) ?? p);
+    const extraCustom = customPapers.filter(
+      (cp) => !FINAL_BHMS_EXAM_PAPERS.some((bp) => bp.id === cp.id)
+    );
+    return [...extraCustom, ...baseMerged];
+  }, [customPapers]);
+
+  const [activeSubjectId, setActiveSubjectId] = useState<FinalBhmsSubjectId>('community_medicine');
+  const [activePaperLabel, setActivePaperLabel] = useState<string>('ALL');
+  const [activePaperId, setActivePaperId] = useState<string>(
+    () => FINAL_BHMS_EXAM_PAPERS.find((p) => p.subjectId === 'community_medicine')?.id ?? ''
+  );
+
+  // Reading / Self-Test mode
+  const [showAllAnswers, setShowAllAnswers] = useState<boolean>(true);
+  const [answerOverrides, setAnswerOverrides] = useState<Record<string, boolean>>({});
+
+  // Search & Global Filter state
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [filterYear, setFilterYear] = useState<number | 'ALL'>('ALL');
+  const [bookmarkedOnly, setBookmarkedOnly] = useState<boolean>(false);
+
+  // TOC & Editor UI state
+  const [activeAnchorId, setActiveAnchorId] = useState<string>('');
+  const [highlightedAnchorId, setHighlightedAnchorId] = useState<string>('');
+  const [mobileTocOpen, setMobileTocOpen] = useState<boolean>(false);
+  const [editorOpen, setEditorOpen] = useState<boolean>(false);
+  const [editingPaper, setEditingPaper] = useState<FinalBhmsExamPaper | null>(null);
+
+  const paperTopRef = useRef<HTMLDivElement | null>(null);
+
+  // Save bookmarks & custom papers
+  useEffect(() => {
+    try {
+      localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(bookmarks));
+    } catch {
+      // Ignore storage quota issues
+    }
+  }, [bookmarks]);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(BOOKMARKS_STORAGE_KEY, JSON.stringify(bookmarkedIds));
+      localStorage.setItem(CUSTOM_PAPERS_KEY, JSON.stringify(customPapers));
     } catch {
-      // Ignore storage quota errors cleanly
+      // Ignore storage quota issues
     }
-  }, [bookmarkedIds]);
+  }, [customPapers]);
 
-  const bookmarkSet = useMemo(() => new Set(bookmarkedIds), [bookmarkedIds]);
-
-  const filteredQuestions = useMemo(() => {
-    const term = searchQuery.trim().toLowerCase();
-    return FINAL_BHMS_PYQ_QUESTIONS.filter((q) => {
-      if (selectedSubject !== 'all' && q.subjectId !== selectedSubject) return false;
-      if (selectedYear !== 'all' && String(q.year) !== selectedYear) return false;
-      if (bookmarkedOnly && !bookmarkSet.has(q.id)) return false;
-      if (term) {
-        const haystack = [
-          q.question,
-          ...(q.subQuestions || []),
-          q.subjectName,
-          q.paper,
-          String(q.year),
-          q.questionNumber,
-          ...q.keywords,
-          q.answer.definition,
-        ]
-          .join(' ')
-          .toLowerCase();
-        if (!haystack.includes(term)) return false;
-      }
-      return true;
-    });
-  }, [selectedSubject, selectedYear, bookmarkedOnly, bookmarkSet, searchQuery]);
-
-  const groupedSections = useMemo(() => {
-    if (groupMode === 'year') {
-      const map = new Map<number, FinalBhmsPyqQuestion[]>();
-      for (const q of filteredQuestions) {
-        const list = map.get(q.year) || [];
-        list.push(q);
-        map.set(q.year, list);
-      }
-      return Array.from(map.entries())
-        .sort(([a], [b]) => b - a)
-        .map(([yr, items]) => ({
-          key: `year-${yr}`,
-          heading: `Examination Year ${yr}`,
-          subheading: `${items.length} ${items.length === 1 ? 'Question' : 'Questions'}`,
-          items,
-        }));
-    }
-
-    const order = FINAL_BHMS_SUBJECTS.map((s) => s.id);
-    const map = new Map<FinalBhmsSubjectId, FinalBhmsPyqQuestion[]>();
-    for (const q of filteredQuestions) {
-      const list = map.get(q.subjectId) || [];
-      list.push(q);
-      map.set(q.subjectId, list);
-    }
-    return order
-      .filter((id) => map.has(id))
-      .map((id) => {
-        const meta = FINAL_BHMS_SUBJECTS.find((s) => s.id === id)!;
-        const items = (map.get(id) || []).slice().sort((a, b) => b.year - a.year);
-        return {
-          key: `subj-${id}`,
-          heading: meta.name,
-          subheading: `${meta.papersLabel} · ${items.length} ${items.length === 1 ? 'Question' : 'Questions'}`,
-          items,
-        };
+  // Papers within active subject
+  const subjectPapers = useMemo(() => {
+    return allPapers
+      .filter((p) => p.subjectId === activeSubjectId)
+      .sort((a, b) => {
+        if (b.year !== a.year) return b.year - a.year;
+        if (a.paperLabel !== b.paperLabel) return a.paperLabel.localeCompare(b.paperLabel);
+        return (a.setLabel ?? '').localeCompare(b.setLabel ?? '');
       });
-  }, [filteredQuestions, groupMode]);
+  }, [allPapers, activeSubjectId]);
 
-  const hasActiveFilters =
-    selectedSubject !== 'all' ||
-    selectedYear !== 'all' ||
-    bookmarkedOnly ||
-    searchQuery.trim().length > 0;
+  const distinctPaperLabels = useMemo(() => {
+    const labels = Array.from(new Set(subjectPapers.map((p) => p.paperLabel))).sort();
+    return labels;
+  }, [subjectPapers]);
 
-  const visibleExpandedCount = useMemo(
-    () => filteredQuestions.filter((q) => expandedIds[q.id]).length,
-    [filteredQuestions, expandedIds]
+  const filteredSubjectPapers = useMemo(() => {
+    if (activePaperLabel === 'ALL' || distinctPaperLabels.length <= 1) return subjectPapers;
+    return subjectPapers.filter((p) => p.paperLabel === activePaperLabel);
+  }, [subjectPapers, activePaperLabel, distinctPaperLabels.length]);
+
+  const activePaper = useMemo(() => {
+    return (
+      filteredSubjectPapers.find((p) => p.id === activePaperId) ??
+      subjectPapers.find((p) => p.id === activePaperId) ??
+      filteredSubjectPapers[0] ??
+      allPapers[0]
+    );
+  }, [filteredSubjectPapers, subjectPapers, activePaperId, allPapers]);
+
+  // Keep activePaperId synchronized when switching subject or paper number
+  useEffect(() => {
+    if (activePaper && activePaper.id !== activePaperId) {
+      setActivePaperId(activePaper.id);
+    }
+  }, [activePaper, activePaperId]);
+
+  // Reset per-question overrides when changing active paper
+  useEffect(() => {
+    setAnswerOverrides({});
+    if (activePaper?.questions[0]) {
+      setActiveAnchorId(`q-${activePaper.id}-${activePaper.questions[0].id}`);
+    }
+  }, [activePaper?.id]);
+
+  // Track active question in TOC while scrolling
+  useEffect(() => {
+    if (!activePaper) return;
+    const ids = activePaper.questions.map((q) => `q-${activePaper.id}-${q.id}`);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]?.target.id) {
+          setActiveAnchorId(visible[0].target.id);
+        }
+      },
+      { rootMargin: '-15% 0px -65% 0px', threshold: 0.05 }
+    );
+    ids.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, [activePaper]);
+
+  const subjectPaperCounts = useMemo(() => {
+    const counts: Record<FinalBhmsSubjectId, number> = {
+      community_medicine: 0,
+      materia_medica: 0,
+      organon: 0,
+      practice_of_medicine: 0,
+      repertory: 0,
+    };
+    for (const p of allPapers) counts[p.subjectId] += 1;
+    return counts;
+  }, [allPapers]);
+
+  const totalQuestionsCount = useMemo(
+    () => allPapers.reduce((acc, p) => acc + p.questions.length, 0),
+    [allPapers]
   );
 
-  const toggleExpand = (id: string) => {
-    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
+  // Search mode activates when search query, year filter, or bookmarks-only filter is active
+  const isSearchFilterMode =
+    searchQuery.trim().length > 0 || filterYear !== 'ALL' || bookmarkedOnly;
 
-  const toggleBookmark = (id: string) => {
-    setBookmarkedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+  const searchResults = useMemo(() => {
+    if (!isSearchFilterMode) return [];
+    const q = searchQuery.trim().toLowerCase();
+    const bookmarkSet = new Set(bookmarks);
+
+    // Combine static search index + any custom papers
+    const customEntries = customPapers.flatMap((paper) =>
+      paper.questions.map((item) => ({
+        id: `${paper.id}__${item.id}`,
+        paperId: paper.id,
+        subjectId: paper.subjectId,
+        subjectName: paper.subjectName,
+        paperLabel: paper.paperLabel,
+        year: paper.year,
+        setLabel: paper.setLabel,
+        questionNumber: item.numberLabel,
+        marks: item.marks,
+        question: item.prompt,
+        searchableText: `${item.prompt} ${item.inlineAnswer?.title ?? ''} ${item.inlineAnswer?.definition ?? ''}`.toLowerCase(),
+        keywords: item.keywords ?? [],
+      }))
     );
-  };
 
-  const expandAllVisible = () => {
-    const next: Record<string, boolean> = { ...expandedIds };
-    for (const q of filteredQuestions) next[q.id] = true;
-    setExpandedIds(next);
-  };
+    const combined = [...customEntries, ...FINAL_BHMS_SEARCH_INDEX];
 
-  const collapseAllVisible = () => {
-    const next: Record<string, boolean> = { ...expandedIds };
-    for (const q of filteredQuestions) next[q.id] = false;
-    setExpandedIds(next);
-  };
+    return combined.filter((entry) => {
+      if (filterYear !== 'ALL' && entry.year !== filterYear) return false;
+      if (bookmarkedOnly && !bookmarkSet.has(entry.id)) return false;
+      if (!q) return true;
+      return (
+        entry.searchableText.includes(q) ||
+        entry.question.toLowerCase().includes(q) ||
+        entry.subjectName.toLowerCase().includes(q) ||
+        String(entry.year).includes(q)
+      );
+    });
+  }, [isSearchFilterMode, searchQuery, filterYear, bookmarkedOnly, bookmarks, customPapers]);
 
-  const resetFilters = () => {
-    setSelectedSubject('all');
-    setSelectedYear('all');
+  const handleSelectSubject = (subjId: FinalBhmsSubjectId) => {
+    setActiveSubjectId(subjId);
+    const subjList = allPapers
+      .filter((p) => p.subjectId === subjId)
+      .sort((a, b) => {
+        if (b.year !== a.year) return b.year - a.year;
+        if (a.paperLabel !== b.paperLabel) return a.paperLabel.localeCompare(b.paperLabel);
+        return (a.setLabel ?? '').localeCompare(b.setLabel ?? '');
+      });
+    const labels = Array.from(new Set(subjList.map((p) => p.paperLabel))).sort();
+    const defaultLabel = labels.length > 1 ? labels[0] : 'ALL';
+    setActivePaperLabel(defaultLabel);
+    const first =
+      subjList.find((p) => defaultLabel === 'ALL' || p.paperLabel === defaultLabel) ?? subjList[0];
+    if (first) setActivePaperId(first.id);
     setSearchQuery('');
+    setFilterYear('ALL');
     setBookmarkedOnly(false);
   };
 
+  const handleSelectPaperLabel = (label: string) => {
+    setActivePaperLabel(label);
+    const matching = subjectPapers.filter((p) => label === 'ALL' || p.paperLabel === label);
+    if (matching[0]) setActivePaperId(matching[0].id);
+  };
+
+  const handleJumpToQuestion = (paperId: string, questionId: string) => {
+    const targetPaper = allPapers.find((p) => p.id === paperId);
+    if (!targetPaper) return;
+    setActiveSubjectId(targetPaper.subjectId);
+    setActivePaperLabel(targetPaper.paperLabel);
+    setActivePaperId(targetPaper.id);
+    setSearchQuery('');
+    setFilterYear('ALL');
+    setBookmarkedOnly(false);
+
+    const anchor = `q-${targetPaper.id}-${questionId}`;
+    setHighlightedAnchorId(anchor);
+    setTimeout(() => {
+      const el = document.getElementById(anchor);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+    setTimeout(() => setHighlightedAnchorId(''), 3000);
+  };
+
+  const scrollToAnchor = (anchorId: string) => {
+    setMobileTocOpen(false);
+    setActiveAnchorId(anchorId);
+    const el = document.getElementById(anchorId);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const toggleBookmark = (paperId: string, questionId: string) => {
+    const key = `${paperId}__${questionId}`;
+    setBookmarks((prev) =>
+      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
+    );
+  };
+
+  const toggleQuestionExpanded = (qId: string) => {
+    setAnswerOverrides((prev) => {
+      const current = prev[qId] ?? showAllAnswers;
+      return { ...prev, [qId]: !current };
+    });
+  };
+
+  const handleToggleGlobalAnswers = () => {
+    setShowAllAnswers((prev) => !prev);
+    setAnswerOverrides({});
+  };
+
+  const handleSaveCustomPaper = (paper: FinalBhmsExamPaper) => {
+    setCustomPapers((prev) => {
+      const exists = prev.some((p) => p.id === paper.id);
+      return exists ? prev.map((p) => (p.id === paper.id ? paper : p)) : [paper, ...prev];
+    });
+    setActiveSubjectId(paper.subjectId);
+    setActivePaperLabel('ALL');
+    setActivePaperId(paper.id);
+  };
+
+  const handleDeleteCustomPaper = (paperId: string) => {
+    setCustomPapers((prev) => prev.filter((p) => p.id !== paperId));
+  };
+
+  // Previous / Next paper in current filtered subject list
+  const activePaperIndex = filteredSubjectPapers.findIndex((p) => p.id === activePaper?.id);
+  const prevPaper = activePaperIndex > 0 ? filteredSubjectPapers[activePaperIndex - 1] : null;
+  const nextPaper =
+    activePaperIndex >= 0 && activePaperIndex < filteredSubjectPapers.length - 1
+      ? filteredSubjectPapers[activePaperIndex + 1]
+      : null;
+
+  const navigateAdjacentPaper = (target: FinalBhmsExamPaper) => {
+    setActivePaperId(target.id);
+    paperTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const activeSubjectMeta =
+    FINAL_BHMS_SUBJECTS.find((s) => s.id === activeSubjectId) ?? FINAL_BHMS_SUBJECTS[0];
+
   return (
-    <div className="bg-white dark:bg-[#0B1524] border border-[#DCE4EE] dark:border-[#1B2D47] rounded-2xl p-5 sm:p-8 space-y-6">
-      {/* Premium Academic Header (Clean White + Deep Navy + Gold Accent Rule) */}
-      <header className="pb-5 border-b border-[#E5ECF4] dark:border-[#1C2E4A] space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8E691E] dark:text-[#E5C57B]">
-            <span className="w-5 h-[2px] bg-[#C5A059] inline-block" aria-hidden="true" />
-            <span>Final Professional BHMS · University Examination Archive</span>
+    <section
+      aria-label="Final BHMS Previous Year Questions and Model Answers"
+      className="w-full max-w-[1260px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 text-[#1E293B] dark:text-[#E2E8F0]"
+    >
+      {/* Masthead Header */}
+      <header className="pb-6 border-b border-[#DCE4EE] dark:border-[#22344E]">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div className="max-w-3xl">
+            <p className="text-[11.5px] font-bold uppercase tracking-[0.16em] text-[#B88E3E] dark:text-[#D8B268]">
+              AYUSH UNIVERSE | Your Learning Hub for Homoeopathy.
+            </p>
+            <h1 className="mt-1.5 font-display text-2xl sm:text-3xl lg:text-[34px] font-bold tracking-tight text-[#0F2744] dark:text-[#F8FAFC] leading-tight">
+              Final BHMS – Previous Year Questions &amp; Model Answers
+            </h1>
+            <p className="mt-2 text-xs sm:text-[13.5px] text-[#475569] dark:text-[#94A3B8] leading-relaxed">
+              Dr. Bhimrao Ambedkar University, Agra · {allPapers.length} Complete Question Papers ·{' '}
+              {totalQuestionsCount} Original Questions with Structured Model Answers · 2010–2019
+            </p>
           </div>
 
-          <div className="text-xs font-medium text-[#4C627D] dark:text-[#98AECB] tabular-nums">
-            <span className="font-semibold text-[#0F2744] dark:text-white">
-              {FINAL_BHMS_PYQ_QUESTIONS.length}
-            </span>{' '}
-            Questions
-            <span className="mx-2 text-[#C5A059]" aria-hidden="true">
-              ·
-            </span>
-            <span className="font-semibold text-[#0F2744] dark:text-white">
-              {FINAL_BHMS_SUBJECTS.length}
-            </span>{' '}
-            Subjects
-            <span className="mx-2 text-[#C5A059]" aria-hidden="true">
-              ·
-            </span>
-            <span className="font-semibold text-[#8E691E] dark:text-[#E9C982]">
-              {bookmarkedIds.length}
-            </span>{' '}
-            Bookmarked
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleToggleGlobalAnswers}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#CBD5E1] dark:border-[#2A3F5F] bg-white dark:bg-[#0F1A2C] text-xs font-semibold text-[#0F2744] dark:text-[#E2ECF9] hover:border-[#B88E3E] transition-colors cursor-pointer"
+            >
+              {showAllAnswers ? (
+                <>
+                  <EyeOff className="w-3.5 h-3.5 text-[#B88E3E]" />
+                  Self-Test Mode (Hide Answers)
+                </>
+              ) : (
+                <>
+                  <Eye className="w-3.5 h-3.5 text-[#B88E3E]" />
+                  Show All Model Answers
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setEditingPaper(null);
+                setEditorOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0F2744] hover:bg-[#16365E] text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5 text-[#E7C983]" />
+              Add PYQ Paper
+            </button>
           </div>
         </div>
-
-        <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#0F2744] dark:text-white tracking-tight">
-          Final BHMS Previous Year Question Papers
-        </h1>
-
-        <p className="text-sm text-[#435A75] dark:text-[#A4B8D4] max-w-3xl leading-relaxed">
-          Subject-wise and year-wise Final Professional BHMS university questions (2010–2019) paired
-          with structured, exam-oriented model answers covering Definition, Introduction,
-          Classification, Main Explanation, Clinical Importance, and Conclusion.
-        </p>
       </header>
 
-      {/* Subject Filter Tabs (Functional Controls — Navy Active + Gold Underline) */}
-      <div
-        role="tablist"
-        aria-label="Filter Final BHMS PYQs by subject"
-        className="flex items-center gap-2 overflow-x-auto pb-1"
+      {/* Subject-Wise Navigation Tabs */}
+      <nav
+        aria-label="Final BHMS Subjects"
+        className="mt-5 border-b border-[#DCE4EE] dark:border-[#22344E] overflow-x-auto"
       >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={selectedSubject === 'all'}
-          onClick={() => setSelectedSubject('all')}
-          className={`min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap border ${
-            selectedSubject === 'all'
-              ? 'bg-[#0F2744] text-white border-[#0F2744] shadow-xs'
-              : 'bg-[#F8FAFD] dark:bg-[#112035] text-[#2C4462] dark:text-[#B9CBE3] border-[#DCE4EE] dark:border-[#1E314D] hover:border-[#0F2744] dark:hover:border-[#C5A059]'
-          }`}
-        >
-          All Subjects{' '}
-          <span
-            className={`ml-1 tabular-nums ${
-              selectedSubject === 'all' ? 'text-[#E5C57B]' : 'text-[#667D99] dark:text-[#869DBB]'
-            }`}
-          >
-            ({FINAL_BHMS_PYQ_QUESTIONS.length})
-          </span>
-        </button>
-
-        {FINAL_BHMS_SUBJECTS.map((subj) => {
-          const active = selectedSubject === subj.id;
-          const count = FINAL_BHMS_SUBJECT_COUNTS[subj.id];
-          return (
-            <button
-              key={subj.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setSelectedSubject(subj.id)}
-              className={`min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap border ${
-                active
-                  ? 'bg-[#0F2744] text-white border-[#0F2744] shadow-xs'
-                  : 'bg-[#F8FAFD] dark:bg-[#112035] text-[#2C4462] dark:text-[#B9CBE3] border-[#DCE4EE] dark:border-[#1E314D] hover:border-[#0F2744] dark:hover:border-[#C5A059]'
-              }`}
-            >
-              {subj.shortName}{' '}
-              <span
-                className={`ml-1 tabular-nums ${
-                  active ? 'text-[#E5C57B]' : 'text-[#667D99] dark:text-[#869DBB]'
+        <div className="flex items-center gap-1 sm:gap-2 min-w-max">
+          {FINAL_BHMS_SUBJECTS.map((subj) => {
+            const active = activeSubjectId === subj.id && !isSearchFilterMode;
+            return (
+              <button
+                key={subj.id}
+                type="button"
+                onClick={() => handleSelectSubject(subj.id)}
+                className={`relative px-3.5 sm:px-4 py-3 text-[13px] sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap border-b-2 ${
+                  active
+                    ? 'border-[#B88E3E] text-[#0F2744] dark:text-[#F8FAFC]'
+                    : 'border-transparent text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F2744] dark:hover:text-[#E2E8F0]'
                 }`}
               >
-                ({count})
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Search Bar, Year Filter, Bookmark Toggle & Group Switch */}
-      <div className="bg-[#F8FAFD] dark:bg-[#101E32] border border-[#E2E9F2] dark:border-[#1D304C] rounded-xl p-3.5 sm:p-4 space-y-3">
-        <div className="flex flex-col lg:flex-row gap-3">
-          {/* Search Input */}
-          <div className="relative flex-1 min-w-0">
-            <Search className="w-4 h-4 text-[#647A94] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search questions, topics, remedies, or keywords (e.g. Hering's Law, Nephrotic, Kent, Dengue)..."
-              aria-label="Search Final BHMS previous year questions"
-              className="w-full h-10 pl-10 pr-9 text-sm bg-white dark:bg-[#0B1524] text-[#0F2744] dark:text-[#F1F5FB] placeholder:text-[#7A8FA8] border border-[#D4DFEC] dark:border-[#243957] rounded-lg focus:outline-none focus:border-[#0F2744] dark:focus:border-[#C5A059] transition-colors"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#647A94] hover:text-[#0F2744] dark:hover:text-white cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-
-          {/* Year Select + Bookmark Filter */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
-            <div className="relative flex-1 sm:flex-initial">
-              <SlidersHorizontal className="w-3.5 h-3.5 text-[#647A94] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <select
-                value={selectedYear}
-                onChange={(e) => setSelectedYear(e.target.value)}
-                aria-label="Filter by examination year"
-                className="w-full sm:w-[155px] h-10 pl-8 pr-3 text-xs font-semibold bg-white dark:bg-[#0B1524] text-[#0F2744] dark:text-[#F1F5FB] border border-[#D4DFEC] dark:border-[#243957] rounded-lg focus:outline-none focus:border-[#0F2744] dark:focus:border-[#C5A059] cursor-pointer tabular-nums"
-              >
-                <option value="all">All Years (2010–2019)</option>
-                {FINAL_BHMS_PYQ_YEARS.map((yr) => (
-                  <option key={yr} value={String(yr)}>
-                    Year {yr}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setBookmarkedOnly((prev) => !prev)}
-              aria-pressed={bookmarkedOnly}
-              className={`h-10 px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer whitespace-nowrap ${
-                bookmarkedOnly
-                  ? 'bg-[#FDF8EC] dark:bg-[#2A2212] text-[#8E691E] dark:text-[#E9C982] border-[#C5A059]'
-                  : 'bg-white dark:bg-[#0B1524] text-[#2C4462] dark:text-[#B9CBE3] border-[#D4DFEC] dark:border-[#243957] hover:border-[#C5A059]'
-              }`}
-            >
-              <Bookmark
-                className={`w-3.5 h-3.5 ${
-                  bookmarkedOnly ? 'fill-[#B88E3E] text-[#B88E3E] dark:fill-[#E9C982] dark:text-[#E9C982]' : ''
-                }`}
-              />
-              <span>Bookmarked</span>
-              <span className="tabular-nums">({bookmarkedIds.length})</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Secondary Toolbar: Results Count, Group By & Expand/Collapse All */}
-        <div className="pt-2.5 border-t border-[#E6EDF5] dark:border-[#1C2F4A] flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex flex-wrap items-center gap-3 text-[#4C627D] dark:text-[#98AECB]">
-            <span className="tabular-nums">
-              Showing{' '}
-              <strong className="text-[#0F2744] dark:text-white">{filteredQuestions.length}</strong>{' '}
-              of {FINAL_BHMS_PYQ_QUESTIONS.length} questions
-            </span>
-
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="inline-flex items-center gap-1 text-[#8E691E] dark:text-[#E5C57B] font-semibold hover:underline cursor-pointer"
-              >
-                <RotateCcw className="w-3 h-3" />
-                Reset filters
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Group Mode Toggle */}
-            <div className="inline-flex items-center rounded-lg border border-[#D4DFEC] dark:border-[#243957] bg-white dark:bg-[#0B1524] p-0.5">
-              <button
-                type="button"
-                onClick={() => setGroupMode('subject')}
-                className={`px-2.5 py-1 rounded-md text-[11.5px] font-semibold transition-colors cursor-pointer ${
-                  groupMode === 'subject'
-                    ? 'bg-[#0F2744] text-white'
-                    : 'text-[#4C627D] dark:text-[#98AECB] hover:text-[#0F2744] dark:hover:text-white'
-                }`}
-              >
-                Subject-wise
-              </button>
-              <button
-                type="button"
-                onClick={() => setGroupMode('year')}
-                className={`px-2.5 py-1 rounded-md text-[11.5px] font-semibold transition-colors cursor-pointer ${
-                  groupMode === 'year'
-                    ? 'bg-[#0F2744] text-white'
-                    : 'text-[#4C627D] dark:text-[#98AECB] hover:text-[#0F2744] dark:hover:text-white'
-                }`}
-              >
-                Year-wise
-              </button>
-            </div>
-
-            {filteredQuestions.length > 0 && (
-              <div className="flex items-center gap-2 text-[11.5px]">
-                <button
-                  type="button"
-                  onClick={expandAllVisible}
-                  disabled={visibleExpandedCount === filteredQuestions.length}
-                  className="font-semibold text-[#0F2744] dark:text-[#DCE6F5] hover:text-[#8E691E] dark:hover:text-[#E9C982] disabled:opacity-40 cursor-pointer disabled:cursor-default"
-                >
-                  Expand all
-                </button>
-                <span className="text-[#C5A059]" aria-hidden="true">
-                  ·
+                <span>{subj.shortName}</span>
+                <span className="ml-1.5 text-[11px] font-mono text-[#94A3B8] dark:text-[#64748B]">
+                  ({subjectPaperCounts[subj.id]})
                 </span>
-                <button
-                  type="button"
-                  onClick={collapseAllVisible}
-                  disabled={visibleExpandedCount === 0}
-                  className="font-semibold text-[#4C627D] dark:text-[#98AECB] hover:text-[#0F2744] dark:hover:text-white disabled:opacity-40 cursor-pointer disabled:cursor-default"
-                >
-                  Collapse all
-                </button>
-              </div>
-            )}
-          </div>
+              </button>
+            );
+          })}
         </div>
-      </div>
+      </nav>
 
-      {/* Grouped Question Cards */}
-      {groupedSections.length === 0 ? (
-        <div className="border border-dashed border-[#CBD7E6] dark:border-[#243957] rounded-xl py-12 px-6 text-center space-y-3 bg-[#FAFCFF] dark:bg-[#0D1829]">
-          <p className="font-serif text-lg font-bold text-[#0F2744] dark:text-white">
-            {bookmarkedOnly
-              ? 'No bookmarked questions yet'
-              : 'No matching Final BHMS questions found'}
-          </p>
-          <p className="text-sm text-[#546A84] dark:text-[#92A8C4] max-w-md mx-auto">
-            {bookmarkedOnly
-              ? 'Use the Bookmark button on any question card to build your personal high-yield Final BHMS revision list.'
-              : 'Try clearing your search keyword or switching the subject or examination year filter.'}
-          </p>
+      {/* Search & Filter Control Strip */}
+      <div className="mt-4 flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search any question, disease, drug, aphorism, or rubric across all 102 papers..."
+            className="w-full pl-10 pr-9 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-[#2A3F5F] bg-white dark:bg-[#0F1A2C] text-sm text-[#0F2744] dark:text-[#F8FAFC] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#B88E3E]"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#64748B] hover:text-[#0F2744] dark:hover:text-white cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Filter by Examination Year"
+            value={filterYear}
+            onChange={(e) =>
+              setFilterYear(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))
+            }
+            className="px-3 py-2.5 rounded-lg border border-[#CBD5E1] dark:border-[#2A3F5F] bg-white dark:bg-[#0F1A2C] text-xs font-semibold text-[#0F2744] dark:text-[#E2ECF9] focus:outline-none focus:border-[#B88E3E]"
+          >
+            <option value="ALL">All Years (2010–2019)</option>
+            {FINAL_BHMS_YEARS.map((yr) => (
+              <option key={yr} value={yr}>
+                Year {yr}
+              </option>
+            ))}
+          </select>
+
           <button
             type="button"
-            onClick={resetFilters}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0F2744] hover:bg-[#19385E] text-white text-xs font-semibold cursor-pointer transition-colors"
+            onClick={() => setBookmarkedOnly((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+              bookmarkedOnly
+                ? 'border-[#B88E3E] bg-[#FAF5E8] dark:bg-[#2A2416] text-[#9A7228] dark:text-[#E7C983]'
+                : 'border-[#CBD5E1] dark:border-[#2A3F5F] bg-white dark:bg-[#0F1A2C] text-[#0F2744] dark:text-[#E2ECF9] hover:border-[#B88E3E]'
+            }`}
           >
-            <RotateCcw className="w-3.5 h-3.5" />
-            Show All Final BHMS Questions
+            <Bookmark className={`w-3.5 h-3.5 ${bookmarkedOnly ? 'fill-current' : ''}`} />
+            Saved ({bookmarks.length})
           </button>
+
+          {isSearchFilterMode && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setFilterYear('ALL');
+                setBookmarkedOnly(false);
+              }}
+              className="inline-flex items-center gap-1 px-3 py-2.5 rounded-lg border border-[#E2E8F0] dark:border-[#243752] text-xs font-semibold text-[#64748B] hover:text-[#0F2744] dark:hover:text-white cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Reset
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* MODE A: Cross-Archive Search & Filter Results */}
+      {isSearchFilterMode ? (
+        <div className="mt-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#DCE4EE] dark:border-[#22344E]">
+            <h2 className="text-sm font-bold text-[#0F2744] dark:text-[#F1F5FB]">
+              Search &amp; Filter Matches ({searchResults.length}{' '}
+              {searchResults.length === 1 ? 'Question' : 'Questions'})
+            </h2>
+            <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+              Select any question to open its complete exam paper and structured model answer.
+            </p>
+          </div>
+
+          {searchResults.length === 0 ? (
+            <div className="mt-8 py-12 text-center rounded-xl border border-[#DCE4EE] dark:border-[#22344E] bg-[#F8FAFC] dark:bg-[#0F1A2C]">
+              <BookOpen className="w-8 h-8 mx-auto text-[#94A3B8] mb-2" />
+              <p className="text-sm font-semibold text-[#0F2744] dark:text-[#F1F5FB]">
+                No matching questions found
+              </p>
+              <p className="mt-1 text-xs text-[#64748B] dark:text-[#94A3B8]">
+                Try a different keyword, remedy name, disease, or clear active year/bookmark filters.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-4 divide-y divide-[#E2E8F0] dark:divide-[#22344E] rounded-xl border border-[#DCE4EE] dark:border-[#22344E] bg-white dark:bg-[#0F1A2C] overflow-hidden">
+              {searchResults.slice(0, 80).map((item) => {
+                const rawQId = item.id.split('__')[1] ?? '';
+                const isSaved = bookmarks.includes(item.id);
+                return (
+                  <div
+                    key={item.id}
+                    className="p-4 sm:px-5 hover:bg-[#F8FAFC] dark:hover:bg-[#132238] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11.5px] font-semibold text-[#B88E3E] dark:text-[#D8B268]">
+                        {item.subjectName} · {item.paperLabel} · {item.year}
+                        {item.setLabel ? ` (${item.setLabel})` : ''} · {item.questionNumber} ·{' '}
+                        {item.marks} Marks
+                      </p>
+                      <p className="mt-1 text-sm font-medium text-[#0F2744] dark:text-[#F1F5FB] line-clamp-2">
+                        {item.question}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => toggleBookmark(item.paperId, rawQId)}
+                        aria-label={isSaved ? 'Remove bookmark' : 'Bookmark question'}
+                        className={`p-2 rounded-lg border transition-colors cursor-pointer ${
+                          isSaved
+                            ? 'border-[#B88E3E] text-[#B88E3E] bg-[#FAF5E8] dark:bg-[#2A2416]'
+                            : 'border-[#E2E8F0] dark:border-[#243752] text-[#64748B]'
+                        }`}
+                      >
+                        <Bookmark className={`w-3.5 h-3.5 ${isSaved ? 'fill-current' : ''}`} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleJumpToQuestion(item.paperId, rawQId)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#0F2744] hover:bg-[#16365E] text-white text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        Open Paper &amp; Answer
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+              {searchResults.length > 80 && (
+                <div className="p-3 text-center text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-[#0B1320]">
+                  Showing top 80 of {searchResults.length} matches. Narrow your search query for more
+                  specific results.
+                </div>
+              )}
+            </div>
+          )}
         </div>
       ) : (
-        <div className="space-y-8">
-          {groupedSections.map((group) => (
-            <section key={group.key} className="space-y-3.5">
-              {/* Group Section Divider */}
-              <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-[#E3EAF2] dark:border-[#1D304C]">
-                <h2 className="font-serif text-lg sm:text-xl font-bold text-[#0F2744] dark:text-white">
-                  {group.heading}
+        /* MODE B: Complete Subject-Wise & Year-Wise Question Paper Reader + TOC */
+        <div className="mt-5" ref={paperTopRef}>
+          {/* Subject description + Paper selector + Year/Set selector */}
+          <div className="rounded-xl border border-[#DCE4EE] dark:border-[#22344E] bg-[#F8FAFC] dark:bg-[#0D1829] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold text-[#0F2744] dark:text-[#F8FAFC]">
+                  {activeSubjectMeta.name}
                 </h2>
-                <span className="text-xs font-medium text-[#8E691E] dark:text-[#E5C57B] tabular-nums">
-                  {group.subheading}
-                </span>
+                <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-0.5">
+                  {activeSubjectMeta.description}
+                </p>
               </div>
 
-              <div className="space-y-3.5">
-                {group.items.map((item) => (
-                  <FinalBhmsQuestionCard
-                    key={item.id}
-                    item={item}
-                    isExpanded={Boolean(expandedIds[item.id])}
-                    isBookmarked={bookmarkSet.has(item.id)}
-                    onToggleExpand={() => toggleExpand(item.id)}
-                    onToggleBookmark={() => toggleBookmark(item.id)}
-                  />
-                ))}
+              {/* Paper 1 / 2 / 3 switcher for multi-paper subjects */}
+              {distinctPaperLabels.length > 1 && (
+                <div className="flex flex-wrap items-center gap-1 bg-white dark:bg-[#0B1320] p-1 rounded-lg border border-[#DCE4EE] dark:border-[#243752] shrink-0">
+                  {distinctPaperLabels.map((lbl) => {
+                    const count = subjectPapers.filter((p) => p.paperLabel === lbl).length;
+                    return (
+                      <button
+                        key={lbl}
+                        type="button"
+                        onClick={() => handleSelectPaperLabel(lbl)}
+                        className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                          activePaperLabel === lbl
+                            ? 'bg-[#0F2744] text-white'
+                            : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0F2744] dark:hover:text-white'
+                        }`}
+                      >
+                        {lbl} ({count})
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => handleSelectPaperLabel('ALL')}
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                      activePaperLabel === 'ALL'
+                        ? 'bg-[#0F2744] text-white'
+                        : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0F2744] dark:hover:text-white'
+                    }`}
+                  >
+                    All ({subjectPapers.length})
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Examination Year & Set Selector */}
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#64748B] dark:text-[#94A3B8] mb-2">
+                Select Examination Year ({filteredSubjectPapers.length} Complete Papers)
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {filteredSubjectPapers.map((paper) => {
+                  const selected = activePaper?.id === paper.id;
+                  const shortPaper =
+                    distinctPaperLabels.length > 1 && activePaperLabel === 'ALL'
+                      ? `${paper.paperLabel.replace('Paper ', 'P')} · `
+                      : '';
+                  const setShort = paper.setLabel ? ` (${paper.setLabel})` : '';
+                  return (
+                    <button
+                      key={paper.id}
+                      type="button"
+                      onClick={() => setActivePaperId(paper.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                        selected
+                          ? 'bg-[#0F2744] border-[#0F2744] text-white'
+                          : 'bg-white dark:bg-[#0F1A2C] border-[#CBD5E1] dark:border-[#243752] text-[#0F2744] dark:text-[#CBD5E1] hover:border-[#B88E3E]'
+                      }`}
+                    >
+                      {shortPaper}
+                      {paper.year}
+                      {setShort}
+                    </button>
+                  );
+                })}
               </div>
-            </section>
-          ))}
+            </div>
+          </div>
+
+          {/* Mobile TOC Button */}
+          {activePaper && (
+            <div className="mt-4 lg:hidden">
+              <button
+                type="button"
+                onClick={() => setMobileTocOpen((prev) => !prev)}
+                className="w-full flex items-center justify-between px-4 py-2.5 rounded-lg border border-[#DCE4EE] dark:border-[#22344E] bg-white dark:bg-[#0F1A2C] text-xs font-semibold text-[#0F2744] dark:text-[#F1F5FB] cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <ListTree className="w-4 h-4 text-[#B88E3E]" />
+                  Table of Contents — {activePaper.questions.length} Numbered Questions
+                </span>
+                {mobileTocOpen ? (
+                  <ChevronUp className="w-4 h-4" />
+                ) : (
+                  <ChevronDown className="w-4 h-4" />
+                )}
+              </button>
+
+              {mobileTocOpen && (
+                <nav
+                  aria-label="Mobile Table of Contents"
+                  className="mt-2 p-3 rounded-lg border border-[#DCE4EE] dark:border-[#22344E] bg-white dark:bg-[#0F1A2C] space-y-1"
+                >
+                  {activePaper.questions.map((q) => {
+                    const anchor = `q-${activePaper.id}-${q.id}`;
+                    const isCurrent = activeAnchorId === anchor;
+                    return (
+                      <button
+                        key={q.id}
+                        type="button"
+                        onClick={() => scrollToAnchor(anchor)}
+                        className={`w-full text-left px-3 py-2 rounded-md text-xs transition-colors cursor-pointer ${
+                          isCurrent
+                            ? 'bg-[#F5F7FA] dark:bg-[#162842] text-[#0F2744] dark:text-[#E7C983] font-bold'
+                            : 'text-[#475569] dark:text-[#94A3B8] hover:bg-[#F8FAFC] dark:hover:bg-[#132238]'
+                        }`}
+                      >
+                        <span className="font-mono font-semibold text-[#B88E3E] mr-1.5">
+                          {q.numberLabel}
+                        </span>
+                        <span className="line-clamp-1">{q.prompt}</span>
+                      </button>
+                    );
+                  })}
+                </nav>
+              )}
+            </div>
+          )}
+
+          {/* 2-Column Paper Reader + Sticky Table of Contents */}
+          {activePaper && (
+            <div className="mt-5 grid grid-cols-1 lg:grid-cols-[270px_minmax(0,1fr)] gap-6 items-start">
+              {/* Left Sticky Desktop Table of Contents */}
+              <aside className="hidden lg:block lg:sticky lg:top-6 rounded-xl border border-[#DCE4EE] dark:border-[#22344E] bg-white dark:bg-[#0F1A2C] overflow-hidden">
+                <div className="px-4 py-3.5 border-b border-[#DCE4EE] dark:border-[#22344E] bg-[#F8FAFC] dark:bg-[#0D1829]">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#B88E3E] flex items-center gap-1.5">
+                    <ListTree className="w-3.5 h-3.5" />
+                    Table of Contents
+                  </p>
+                  <p className="mt-1 text-xs font-bold text-[#0F2744] dark:text-[#F1F5FB] leading-snug">
+                    {getPaperDisplayTitle(activePaper)}
+                  </p>
+                  <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] mt-0.5">
+                    {activePaper.questions.length} Questions · {activePaper.maxMarks} Marks
+                  </p>
+                </div>
+
+                <nav
+                  aria-label="Question Paper Table of Contents"
+                  className="p-2.5 max-h-[60vh] overflow-y-auto space-y-1"
+                >
+                  {activePaper.questions.map((q) => {
+                    const anchor = `q-${activePaper.id}-${q.id}`;
+                    const isCurrent = activeAnchorId === anchor;
+                    return (
+                      <button
+                        key={q.id}
+                        type="button"
+                        onClick={() => scrollToAnchor(anchor)}
+                        className={`w-full text-left px-3 py-2 rounded-lg transition-colors cursor-pointer border ${
+                          isCurrent
+                            ? 'bg-[#F8FAFC] dark:bg-[#162842] border-[#B88E3E]/60 text-[#0F2744] dark:text-[#F8FAFC]'
+                            : 'border-transparent text-[#475569] dark:text-[#94A3B8] hover:bg-[#F8FAFC] dark:hover:bg-[#132238] hover:text-[#0F2744] dark:hover:text-white'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[11.5px] font-bold text-[#B88E3E] dark:text-[#D8B268]">
+                            {q.numberLabel}
+                          </span>
+                          <span className="font-mono text-[10.5px] text-[#94A3B8]">{q.marks}M</span>
+                        </div>
+                        <p className="mt-0.5 text-[12px] leading-snug line-clamp-2">{q.prompt}</p>
+                        {q.subParts && q.subParts.length > 0 && (
+                          <p className="mt-1 text-[10.5px] text-[#64748B] dark:text-[#7C91AD] font-mono">
+                            {q.subParts.length} parts ({q.subParts[0].label}–
+                            {q.subParts[q.subParts.length - 1].label})
+                          </p>
+                        )}
+                      </button>
+                    );
+                  })}
+                </nav>
+
+                {/* Prev / Next quick buttons inside TOC */}
+                <div className="px-3 py-3 border-t border-[#DCE4EE] dark:border-[#22344E] bg-[#F8FAFC] dark:bg-[#0D1829] flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    disabled={!prevPaper}
+                    onClick={() => prevPaper && navigateAdjacentPaper(prevPaper)}
+                    className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#0F2744] dark:text-[#D5E1F2] disabled:opacity-35 hover:text-[#B88E3E] cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    Newer
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!nextPaper}
+                    onClick={() => nextPaper && navigateAdjacentPaper(nextPaper)}
+                    className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#0F2744] dark:text-[#D5E1F2] disabled:opacity-35 hover:text-[#B88E3E] cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    Older
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </aside>
+
+              {/* Right Main Complete Exam Paper Canvas */}
+              <div className="min-w-0 space-y-5">
+                {/* Official Paper Masthead Card */}
+                <div className="rounded-xl border border-[#DCE4EE] dark:border-[#22344E] bg-white dark:bg-[#0F1A2C] px-5 sm:px-6 py-5">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#B88E3E] dark:text-[#D8B268]">
+                        {activePaper.university}
+                      </p>
+                      <h2 className="mt-1 font-display text-xl sm:text-2xl font-bold text-[#0F2744] dark:text-[#F8FAFC]">
+                        {activePaper.subjectName} — {activePaper.paperLabel} ({activePaper.year}
+                        {activePaper.setLabel ? ` · ${activePaper.setLabel}` : ''})
+                      </h2>
+                      <p className="mt-1 text-xs text-[#64748B] dark:text-[#94A3B8]">
+                        Final BHMS University Examination · Maximum Marks: {activePaper.maxMarks} ·{' '}
+                        {activePaper.questions.length} Questions with Complete Model Answers
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingPaper(activePaper);
+                        setEditorOpen(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DCE4EE] dark:border-[#243752] text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] hover:border-[#B88E3E] hover:text-[#0F2744] dark:hover:text-white transition-colors cursor-pointer self-start shrink-0"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      Edit / Update
+                    </button>
+                  </div>
+                </div>
+
+                {/* Every Numbered Question Followed Immediately by Its Structured Model Answer */}
+                {activePaper.questions.map((question) => {
+                  const anchorId = `q-${activePaper.id}-${question.id}`;
+                  const isExpanded = answerOverrides[question.id] ?? showAllAnswers;
+                  const isBookmarked = bookmarks.includes(`${activePaper.id}__${question.id}`);
+                  return (
+                    <PaperQuestionArticle
+                      key={question.id}
+                      paperId={activePaper.id}
+                      question={question}
+                      isExpanded={isExpanded}
+                      onToggleExpand={() => toggleQuestionExpanded(question.id)}
+                      isBookmarked={isBookmarked}
+                      onToggleBookmark={() => toggleBookmark(activePaper.id, question.id)}
+                      anchorId={anchorId}
+                      isHighlighted={highlightedAnchorId === anchorId}
+                    />
+                  );
+                })}
+
+                {/* Bottom Previous / Next Paper Footer */}
+                <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                  {prevPaper ? (
+                    <button
+                      type="button"
+                      onClick={() => navigateAdjacentPaper(prevPaper)}
+                      className="flex items-center gap-2.5 px-4 py-3 rounded-xl border border-[#DCE4EE] dark:border-[#22344E] bg-white dark:bg-[#0F1A2C] hover:border-[#B88E3E] transition-colors text-left cursor-pointer"
+                    >
+                      <ArrowLeft className="w-4 h-4 text-[#B88E3E] shrink-0" />
+                      <div>
+                        <p className="text-[10.5px] uppercase tracking-[0.12em] text-[#64748B] font-semibold">
+                          Previous Paper
+                        </p>
+                        <p className="text-xs font-bold text-[#0F2744] dark:text-[#F1F5FB]">
+                          {prevPaper.paperLabel} · {prevPaper.year}
+                          {prevPaper.setLabel ? ` (${prevPaper.setLabel})` : ''}
+                        </p>
+                      </div>
+                    </button>
+                  ) : (
+                    <div />
+                  )}
+
+                  {nextPaper && (
+                    <button
+                      type="button"
+                      onClick={() => navigateAdjacentPaper(nextPaper)}
+                      className="flex items-center justify-end gap-2.5 px-4 py-3 rounded-xl border border-[#DCE4EE] dark:border-[#22344E] bg-white dark:bg-[#0F1A2C] hover:border-[#B88E3E] transition-colors text-right cursor-pointer"
+                    >
+                      <div>
+                        <p className="text-[10.5px] uppercase tracking-[0.12em] text-[#64748B] font-semibold">
+                          Next Paper
+                        </p>
+                        <p className="text-xs font-bold text-[#0F2744] dark:text-[#F1F5FB]">
+                          {nextPaper.paperLabel} · {nextPaper.year}
+                          {nextPaper.setLabel ? ` (${nextPaper.setLabel})` : ''}
+                        </p>
+                      </div>
+                      <ArrowRight className="w-4 h-4 text-[#B88E3E] shrink-0" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
-    </div>
+
+      {/* Easy-Update Paper Editor Drawer */}
+      {editorOpen && (
+        <FinalBhmsPaperEditorDrawer
+          isOpen={editorOpen}
+          onClose={() => {
+            setEditorOpen(false);
+            setEditingPaper(null);
+          }}
+          initialSubjectId={activeSubjectId}
+          editingPaper={editingPaper}
+          onSavePaper={handleSaveCustomPaper}
+          onDeleteCustomPaper={handleDeleteCustomPaper}
+          isCustomPaper={
+            editingPaper ? customPapers.some((cp) => cp.id === editingPaper.id) : false
+          }
+        />
+      )}
+    </section>
   );
 }

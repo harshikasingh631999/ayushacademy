@@ -115,9 +115,9 @@ const VIEW_SEO_MAP: Record<AppView, RouteSeoConfig> = {
     educationalLevel: 'Third Professional BHMS',
   },
   'final-bhms-pyqs': {
-    title: 'Final BHMS Solved PYQ Bank (All 5 Subjects) | AYUSH Universe',
+    title: 'Final BHMS – Previous Year Questions & Model Answers | AYUSH Universe',
     description:
-      'Study 337 Final Professional BHMS previous year questions (2010–2019) with model answers across Community Medicine, Materia Medica, Organon, Practice of Medicine, and Repertory.',
+      'Study 102 complete Final Professional BHMS university exam papers (2010–2019) and 513 numbered questions with structured model answers across Community Medicine, Materia Medica, Organon, Practice of Medicine, and Repertory.',
     ogType: 'website',
     breadcrumbLabel: 'Final BHMS PYQs',
     parentBreadcrumb: { label: 'University Examination PYQs', path: '/university-examination-pyqs' },

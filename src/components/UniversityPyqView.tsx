@@ -50,7 +50,11 @@ import {
   type UniversityExamType,
   type UniversityPyqPaper,
 } from '../types/academy';
-import { FINAL_BHMS_PYQ_QUESTIONS, FINAL_BHMS_SUBJECTS } from '../data/finalBhmsPyq';
+import {
+  FINAL_BHMS_SUBJECTS,
+  FINAL_BHMS_TOTAL_PAPERS,
+  FINAL_BHMS_TOTAL_QUESTIONS,
+} from '../data/finalBhmsPyq';
 import {
   THIRD_BHMS_SURGERY_PYQS,
   THIRD_BHMS_SURGERY_YEARS,
@@ -760,7 +764,7 @@ export function UniversityPyqView() {
                   }`}
                 >
                   {isFinalProf
-                    ? `${FINAL_BHMS_SUBJECTS.length} Subjects`
+                    ? `${FINAL_BHMS_SUBJECTS.length} Subjects · ${FINAL_BHMS_TOTAL_PAPERS} Papers`
                     : isThirdProf
                       ? `2 Subjects · ${THIRD_BHMS_ORGANON_PAPERS.length + THIRD_BHMS_SURGERY_YEARS.length} Papers`
                       : card.id === 'first_prof'
@@ -783,7 +787,7 @@ export function UniversityPyqView() {
                     active ? 'border-white/15 text-white/90' : 'border-line text-ink-secondary'
                   }`}
                 >
-                  <span>{FINAL_BHMS_PYQ_QUESTIONS.length} Solved PYQs</span>
+                  <span>{FINAL_BHMS_TOTAL_QUESTIONS} Solved PYQs</span>
                   <span>·</span>
                   <span>2010–2019</span>
                 </div>

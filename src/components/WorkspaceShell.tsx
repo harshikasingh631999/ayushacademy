@@ -38,7 +38,7 @@ import {
   type AppView,
   type BhmsProfYear,
 } from '../types/academy';
-import { FINAL_BHMS_PYQ_QUESTIONS } from '../data/finalBhmsPyq';
+import { FINAL_BHMS_SEARCH_INDEX } from '../data/finalBhmsPyq';
 import { THIRD_BHMS_SURGERY_PYQS } from '../data/thirdBhmsSurgeryPyq';
 import { THIRD_BHMS_ORGANON_PYQS } from '../data/thirdBhmsOrganonPyq';
 import { ThemeToggleButton } from './ThemeControls';
@@ -318,17 +318,17 @@ export function WorkspaceShell({
       if (results.length >= 10) break;
     }
 
-    for (const fq of FINAL_BHMS_PYQ_QUESTIONS) {
+    for (const fq of FINAL_BHMS_SEARCH_INDEX) {
       if (
         fq.question.toLowerCase().includes(q) ||
         fq.subjectName.toLowerCase().includes(q) ||
         String(fq.year).includes(q) ||
-        fq.keywords.some((k) => k.toLowerCase().includes(q))
+        fq.searchableText.includes(q)
       ) {
         results.push({
           id: `final-pyq-${fq.id}`,
           title: fq.question,
-          subtitle: `${fq.subjectName} · ${fq.year} · Final BHMS PYQ`,
+          subtitle: `${fq.subjectName} · ${fq.paperLabel} · ${fq.year} · Final BHMS PYQ`,
           view: 'final-bhms-pyqs',
           kind: 'Final PYQ',
         });

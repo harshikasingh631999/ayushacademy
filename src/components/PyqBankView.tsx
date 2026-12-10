@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, Eye, EyeOff, Info, ShieldCheck } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Eye, EyeOff, GraduationCap, Info, ShieldCheck } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 import { BHMS_SUBJECTS, SOURCE_TYPE_META, type QuestionSourceType } from '../types/academy';
+import { FINAL_BHMS_TOTAL_PAPERS, FINAL_BHMS_TOTAL_QUESTIONS } from '../data/finalBhmsPyq';
 
 export function PyqBankView() {
   const { questions, setActiveView } = useAcademy();
@@ -69,6 +70,31 @@ export function PyqBankView() {
             B. AIAPGET Homoeopathy
           </button>
         </div>
+      </div>
+
+      {/* Direct Banner to Complete Final BHMS 102-Paper Archive */}
+      <div className="bg-surface border border-line rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <GraduationCap className="w-5 h-5 text-brand-ink shrink-0 mt-0.5" />
+          <div>
+            <p className="text-sm font-bold text-ink">
+              Final BHMS – Previous Year Questions &amp; Model Answers
+            </p>
+            <p className="text-xs text-ink-secondary mt-0.5">
+              All {FINAL_BHMS_TOTAL_PAPERS} complete university exam papers ({FINAL_BHMS_TOTAL_QUESTIONS}{' '}
+              numbered questions, 2010–2019) across Community Medicine, Materia Medica, Organon,
+              Practice of Medicine &amp; Repertory with structured model answers.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setActiveView('final-bhms-pyqs')}
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-brand hover:opacity-95 text-white text-xs font-semibold shrink-0 cursor-pointer transition-opacity"
+        >
+          Open Final BHMS Archive
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
       </div>
 
       {/* Explicit Provenance & Integrity Notice */}

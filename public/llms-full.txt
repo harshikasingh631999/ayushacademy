@@ -60,7 +60,7 @@ AYUSH Universe is a free-to-access digital academic platform designed specifical
 - **University Examination PYQ Hub**: https://ayushuniverse.in/university-examination-pyqs — Clickable year and subject tabs for 1st, 2nd, 3rd, and Final BHMS.
 - **3rd BHMS Surgery PYQs**: https://ayushuniverse.in/3rd-bhms-surgery-pyqs — 32 original university questions (2014–2021) organized year-wise and topic-wise with structured surgical model answers (Definition, Etiology, Clinical Features, Investigations, Differential Diagnosis, Management, Complications).
 - **3rd BHMS Organon PYQs**: https://ayushuniverse.in/3rd-bhms-organon-pyqs — 65 original university questions across 13 papers (2010–2022) with aphorism-accurate model answers grounded in Hahnemann's Organon and classical homoeopathic philosophy.
-- **Final BHMS Solved PYQ Bank**: https://ayushuniverse.in/final-bhms-pyqs — 337 solved university questions (2010–2019) across Community Medicine (SPM), Homoeopathic Materia Medica (Papers 1 & 2), Organon of Medicine (Papers 1 & 2), Practice of Medicine (Papers 1, 2 & 3), and Repertory.
+- **Final BHMS – Previous Year Questions & Model Answers**: https://ayushuniverse.in/final-bhms-pyqs — 102 complete Dr. Bhimrao Ambedkar University, Agra exam papers and 513 numbered questions with structured model answers (2010–2019) across Community Medicine (15 papers), Homoeopathic Materia Medica (Papers 1 & 2, 23 papers), Organon of Medicine (Papers 1 & 2, 23 papers), Practice of Medicine (Papers 1, 2 & 3, 26 papers), and Repertory (15 papers).
 
 ---
 
