@@ -38,6 +38,7 @@ import { applyRouteSeoMetadata } from './lib/seoMeta';
 function AcademyRouter() {
   const {
     activeView,
+    curriculumRoute,
     firebaseUser,
     profile,
     manualOnboardingOpen,
@@ -45,11 +46,11 @@ function AcademyRouter() {
   } = useAcademy();
 
   useEffect(() => {
-    applyRouteSeoMetadata(activeView);
+    applyRouteSeoMetadata(activeView, curriculumRoute);
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
-  }, [activeView]);
+  }, [activeView, curriculumRoute]);
 
   const needsFirstTimeOnboarding = Boolean(firebaseUser && profile && !profile.onboardingCompleted);
   const showOnboardingWizard = needsFirstTimeOnboarding || manualOnboardingOpen;

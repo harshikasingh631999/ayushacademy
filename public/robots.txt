@@ -1,0 +1,41 @@
+# AYUSH Universe — Search & AI Crawler Directives
+# Canonical domain: https://ayushuniverse.in
+
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /faculty-studio
+Disallow: /dashboard
+Disallow: /my-profile
+Disallow: /revision-centre
+Disallow: /academic-planner
+Disallow: /doubt-support
+Disallow: /api/
+
+# Explicit welcome for search and AI citation/retrieval crawlers (GEO)
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+Sitemap: https://ayushuniverse.in/sitemap.xml
+# AI Discovery Index: https://ayushuniverse.in/llms.txt

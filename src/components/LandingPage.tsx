@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
@@ -29,6 +30,8 @@ import {
 } from 'lucide-react';
 import heroEditorialStudy from '../assets/images/ayush_hero_still_life_clean.jpg';
 import { useAcademy } from '../context/AcademyContext';
+import { buildAppPath } from '../lib/curriculumRoutes';
+import { HOMEPAGE_SEO_FAQS } from '../data/seoFaqData';
 import { BHMS_SUBJECTS, type AppView } from '../types/academy';
 import { ThemeToggleButton } from './ThemeControls';
 import {
@@ -470,6 +473,7 @@ export function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [openFaqId, setOpenFaqId] = useState<string | null>(HOMEPAGE_SEO_FAQS[0]?.id ?? null);
   const navRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -507,6 +511,23 @@ export function LandingPage() {
     setSearchOpen(false);
     setSearchQuery('');
     setActiveView(view);
+  };
+
+  const handleAnchorNavigate = (
+    event: React.MouseEvent<HTMLAnchorElement>,
+    view: AppView
+  ) => {
+    if (
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      event.button !== 0
+    ) {
+      return;
+    }
+    event.preventDefault();
+    navigateTo(view);
   };
 
   const scrollToResources = () => {
@@ -1082,14 +1103,14 @@ export function LandingPage() {
                     <ArrowRight className="w-4 h-4 text-[#DFC487] transition-transform duration-200 group-hover:translate-x-0.5" />
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => navigateTo('aiapget-pyq')}
+                  <a
+                    href={buildAppPath('aiapget-pyq')}
+                    onClick={(e) => handleAnchorNavigate(e, 'aiapget-pyq')}
                     className="group h-[46px] px-7 rounded-full bg-[#FBF9F2] hover:bg-white dark:bg-[#12241E] dark:hover:bg-[#183028] text-[#103D30] dark:text-[#F4F2EC] text-[14px] font-semibold inline-flex items-center gap-2.5 border border-[#C5A45D] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                   >
                     <span>AIAPGET CBT Mock</span>
                     <ArrowRight className="w-4 h-4 text-[#103D30] dark:text-[#DFC487] transition-transform duration-200 group-hover:translate-x-0.5" />
-                  </button>
+                  </a>
                 </div>
               </div>
 
@@ -1099,6 +1120,7 @@ export function LandingPage() {
                   src={heroEditorialStudy}
                   alt="Academic still life featuring deep forest-green Homoeopathy, Materia Medica, and Organon hardcover books, open medical study notebook with fountain pen, classic stethoscope, porcelain mortar and pestle, and subtle fresh botanical leaves on a warm ivory desk"
                   loading="eager"
+                  fetchPriority="high"
                   decoding="async"
                   referrerPolicy="no-referrer"
                   className="block w-full h-auto aspect-[5/4] object-cover object-center"
@@ -1127,7 +1149,7 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* QUICK ACCESS LEARNING CATEGORIES — 5 Clickable Items Immediately Below Hero */}
+        {/* QUICK ACCESS LEARNING CATEGORIES — 5 Clickable Crawlable Links Immediately Below Hero */}
         <section
           aria-label="Quick access learning categories"
           className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-2 relative z-20 lg:-mt-7"
@@ -1137,10 +1159,10 @@ export function LandingPage() {
               {HERO_QUICK_CATEGORIES.map((item) => {
                 const Icon = item.icon;
                 return (
-                  <button
+                  <a
                     key={item.label}
-                    type="button"
-                    onClick={() => navigateTo(item.view)}
+                    href={buildAppPath(item.view)}
+                    onClick={(e) => handleAnchorNavigate(e, item.view)}
                     className="group flex items-center lg:justify-center gap-3 px-4 py-2.5 rounded-xl hover:bg-[#F1ECDC] dark:hover:bg-[#183028] transition-colors cursor-pointer text-left"
                   >
                     <span className="w-9 h-9 rounded-lg border border-[#103D30]/15 dark:border-[#C5A45D]/30 bg-white dark:bg-[#0D1C17] text-[#103D30] dark:text-[#DFC487] group-hover:bg-[#103D30] group-hover:text-[#DFC487] group-hover:border-[#103D30] flex items-center justify-center shrink-0 transition-colors">
@@ -1149,7 +1171,7 @@ export function LandingPage() {
                     <span className="font-serif text-[14.5px] font-semibold text-[#103D30] dark:text-[#F4F2EC] leading-snug">
                       {item.label}
                     </span>
-                  </button>
+                  </a>
                 );
               })}
             </div>
@@ -1261,10 +1283,10 @@ export function LandingPage() {
             {LEARNING_ECOSYSTEM.map((item) => {
               const Icon = item.icon;
               return (
-                <button
+                <a
                   key={item.title}
-                  type="button"
-                  onClick={() => navigateTo(item.view)}
+                  href={buildAppPath(item.view)}
+                  onClick={(e) => handleAnchorNavigate(e, item.view)}
                   className="group text-left rounded-[14px] bg-white hover:bg-[#FBF9F2] dark:bg-[#11211B] dark:hover:bg-[#162B23] border border-[#C5A45D]/35 dark:border-[#213B32] hover:border-[#103D30] dark:hover:border-[#C5A45D] p-4 flex flex-col justify-between min-h-[112px] transition-all duration-200 hover:-translate-y-0.5 shadow-[0_8px_22px_-18px_rgba(16,61,48,0.2)] cursor-pointer"
                 >
                   <div className="flex items-start gap-3">
@@ -1286,7 +1308,7 @@ export function LandingPage() {
                       <ArrowRight className="w-3.5 h-3.5" />
                     </span>
                   </div>
-                </button>
+                </a>
               );
             })}
           </div>
@@ -1321,32 +1343,116 @@ export function LandingPage() {
                 ).map((feature) => {
                   const Icon = feature.icon;
                   return (
-                    <button
+                    <a
                       key={feature.label}
-                      type="button"
-                      onClick={() => navigateTo(feature.view)}
+                      href={buildAppPath(feature.view)}
+                      onClick={(e) => handleAnchorNavigate(e, feature.view)}
                       className="flex items-center gap-2.5 text-left rounded-lg px-2.5 py-2 hover:bg-white/10 transition-colors cursor-pointer group"
                     >
                       <Icon className="w-5 h-5 text-[#DFC487] shrink-0" strokeWidth={1.75} />
                       <span className="text-[13px] font-medium text-white/95 leading-snug">
                         {feature.label}
                       </span>
-                    </button>
+                    </a>
                   );
                 })}
               </div>
 
               <div className="shrink-0">
-                <button
-                  type="button"
-                  onClick={() => navigateTo('aiapget')}
+                <a
+                  href={buildAppPath('aiapget')}
+                  onClick={(e) => handleAnchorNavigate(e, 'aiapget')}
                   className="w-full xl:w-auto h-[44px] px-7 rounded-full bg-[#DFC487] hover:bg-[#C5A45D] text-[#103D30] text-[14px] font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors whitespace-nowrap"
                 >
                   Start Now
                   <ArrowRight className="w-4 h-4" />
-                </button>
+                </a>
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* FREQUENTLY ASKED QUESTIONS — Answer-First GEO & E-E-A-T Section (Synced with FAQPage JSON-LD) */}
+        <section
+          id="faq"
+          aria-labelledby="faq-section-heading"
+          className="max-w-[1040px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-14 sm:pb-16"
+        >
+          <div className="text-center mb-8 sm:mb-10">
+            <div className="flex items-center justify-center gap-4">
+              <span
+                aria-hidden="true"
+                className="hidden sm:block h-px w-20 md:w-32 bg-gradient-to-r from-transparent via-[#C5A45D]/70 to-[#C5A45D]"
+              />
+              <h2
+                id="faq-section-heading"
+                className="font-serif text-[26px] sm:text-[31px] font-bold tracking-[-0.015em] text-[#103D30] dark:text-[#F4F2EC]"
+              >
+                Frequently Asked Questions
+              </h2>
+              <span
+                aria-hidden="true"
+                className="hidden sm:block h-px w-20 md:w-32 bg-gradient-to-l from-transparent via-[#C5A45D]/70 to-[#C5A45D]"
+              />
+            </div>
+            <p className="text-[14.5px] sm:text-[15.5px] text-ink-secondary mt-2 max-w-[64ch] mx-auto">
+              Clear answers on BHMS NCH CBDC curriculum coverage, solved university PYQ banks, digital notes, and AIAPGET Homoeopathy preparation.
+            </p>
+          </div>
+
+          <div className="rounded-[16px] bg-white dark:bg-[#11211B] border border-[#C5A45D]/35 dark:border-[#213B32] divide-y divide-[#103D30]/10 dark:divide-white/10 overflow-hidden">
+            {HOMEPAGE_SEO_FAQS.map((faq) => {
+              const isOpen = openFaqId === faq.id;
+              const panelId = `faq-panel-${faq.id}`;
+              const triggerId = `faq-trigger-${faq.id}`;
+              return (
+                <div key={faq.id}>
+                  <h3 className="m-0">
+                    <button
+                      id={triggerId}
+                      type="button"
+                      aria-expanded={isOpen}
+                      aria-controls={panelId}
+                      onClick={() => setOpenFaqId((prev) => (prev === faq.id ? null : faq.id))}
+                      className="w-full px-5 sm:px-7 py-4 sm:py-5 text-left flex items-center justify-between gap-4 hover:bg-[#FBF9F2] dark:hover:bg-[#162B23] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C5A45D]"
+                    >
+                      <span className="font-serif text-[16px] sm:text-[17.5px] font-semibold text-[#103D30] dark:text-[#F4F2EC] leading-snug">
+                        {faq.question}
+                      </span>
+                      <ChevronDown
+                        aria-hidden="true"
+                        className={`w-5 h-5 text-[#103D30] dark:text-[#DFC487] shrink-0 transition-transform duration-200 ${
+                          isOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                  </h3>
+
+                  {isOpen && (
+                    <div
+                      id={panelId}
+                      role="region"
+                      aria-labelledby={triggerId}
+                      className="px-5 sm:px-7 pb-5 pt-1 text-[14.5px] sm:text-[15px] leading-[1.68] text-[#252A27]/85 dark:text-[#C5D5CD]"
+                    >
+                      <p className="max-w-[74ch]">{faq.answer}</p>
+                      {faq.ctaLabel && faq.ctaView && (
+                        <div className="mt-3">
+                          <a
+                            href={buildAppPath(faq.ctaView)}
+                            onClick={(e) => handleAnchorNavigate(e, faq.ctaView!)}
+                            className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#103D30] dark:text-[#DFC487] hover:underline underline-offset-4"
+                          >
+                            <span>{faq.ctaLabel}</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </section>
 
@@ -1429,37 +1535,61 @@ export function LandingPage() {
                 aria-label="Footer navigation"
                 className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[13px] text-white/85"
               >
-                <button
-                  type="button"
-                  onClick={() => navigateTo('founder')}
+                <a
+                  href={buildAppPath('cbdc')}
+                  onClick={(e) => handleAnchorNavigate(e, 'cbdc')}
+                  className="hover:text-[#DFC487] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  BHMS Curriculum
+                </a>
+                <span aria-hidden="true" className="text-white/25">|</span>
+                <a
+                  href={buildAppPath('university-pyqs')}
+                  onClick={(e) => handleAnchorNavigate(e, 'university-pyqs')}
+                  className="hover:text-[#DFC487] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  University PYQs
+                </a>
+                <span aria-hidden="true" className="text-white/25">|</span>
+                <a
+                  href={buildAppPath('final-bhms-pyqs')}
+                  onClick={(e) => handleAnchorNavigate(e, 'final-bhms-pyqs')}
+                  className="hover:text-[#DFC487] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Final BHMS PYQs
+                </a>
+                <span aria-hidden="true" className="text-white/25">|</span>
+                <a
+                  href={buildAppPath('aiapget-pyq')}
+                  onClick={(e) => handleAnchorNavigate(e, 'aiapget-pyq')}
+                  className="hover:text-[#DFC487] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  AIAPGET PYQs
+                </a>
+                <span aria-hidden="true" className="text-white/25">|</span>
+                <a
+                  href={buildAppPath('founder')}
+                  onClick={(e) => handleAnchorNavigate(e, 'founder')}
                   className="hover:text-[#DFC487] transition-colors cursor-pointer whitespace-nowrap"
                 >
                   About Founder
-                </button>
+                </a>
                 <span aria-hidden="true" className="text-white/25">|</span>
-                <button
-                  type="button"
-                  onClick={() => navigateTo('contact')}
+                <a
+                  href={buildAppPath('contact')}
+                  onClick={(e) => handleAnchorNavigate(e, 'contact')}
                   className="hover:text-[#DFC487] transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Contact Us
-                </button>
+                </a>
                 <span aria-hidden="true" className="text-white/25">|</span>
-                <button
-                  type="button"
-                  onClick={() => navigateTo('legal')}
+                <a
+                  href={buildAppPath('legal')}
+                  onClick={(e) => handleAnchorNavigate(e, 'legal')}
                   className="hover:text-[#DFC487] transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  Privacy Policy
-                </button>
-                <span aria-hidden="true" className="text-white/25">|</span>
-                <button
-                  type="button"
-                  onClick={() => navigateTo('legal')}
-                  className="hover:text-[#DFC487] transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  Terms &amp; Conditions
-                </button>
+                  Policies &amp; Terms
+                </a>
               </nav>
 
               <div className="flex items-center gap-3 w-full max-w-[340px]">
@@ -1467,13 +1597,13 @@ export function LandingPage() {
                   aria-hidden="true"
                   className="h-px flex-1 bg-gradient-to-r from-transparent to-[#C5A45D]/60"
                 />
-                <button
-                  type="button"
-                  onClick={() => navigateTo('founder')}
+                <a
+                  href={buildAppPath('founder')}
+                  onClick={(e) => handleAnchorNavigate(e, 'founder')}
                   className="font-serif italic text-[14.5px] text-[#DFC487] hover:underline underline-offset-4 cursor-pointer whitespace-nowrap"
                 >
                   Founded by Dr. Harshika Singh
-                </button>
+                </a>
                 <span
                   aria-hidden="true"
                   className="h-px flex-1 bg-gradient-to-l from-transparent to-[#C5A45D]/60"

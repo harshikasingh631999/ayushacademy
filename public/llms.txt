@@ -1,0 +1,33 @@
+# AYUSH Universe
+
+> AYUSH Universe (https://ayushuniverse.in) is an Indian medical education and test preparation platform for BHMS (Bachelor of Homoeopathic Medicine and Surgery) students and AIAPGET Homoeopathy aspirants, built on the National Commission for Homoeopathy (NCH) Competency-Based Dynamic Curriculum (CBDC) Regulations 2022.
+
+Founded by **Dr. Harshika Singh** (BHMS, MD Hom. Scholar), AYUSH Universe provides structured BHMS curriculum exploration (1st to Final Professional), concise exam-oriented digital notes, verified university previous year question papers (PYQs) with textbook-accurate model answers, and NTA-style AIAPGET Computer-Based Test (CBT) simulations.
+
+## Core Academic Sections
+
+- [Home](https://ayushuniverse.in/): Overview of AYUSH Universe, BHMS courses, learning ecosystem, and FAQs.
+- [BHMS NCH CBDC Curriculum Explorer](https://ayushuniverse.in/bhms-curriculum): Official NCH 2022 competency-based syllabus across First, Second, Third, and Final Professional BHMS (24 subjects).
+- [University Examination PYQs](https://ayushuniverse.in/university-examination-pyqs): Year-wise and subject-wise BHMS university previous year questions for 1st, 2nd, 3rd, and Final Professional exams.
+- [3rd BHMS Surgery PYQs & Model Answers](https://ayushuniverse.in/3rd-bhms-surgery-pyqs): Original 3rd Professional BHMS Surgery university questions (2014–2021) with structured surgical model answers.
+- [3rd BHMS Organon of Medicine PYQs & Model Answers](https://ayushuniverse.in/3rd-bhms-organon-pyqs): Original 3rd Professional BHMS Organon & Homoeopathic Philosophy university questions (2010–2022) with aphorism-verified model answers.
+- [Final BHMS Solved PYQ Bank](https://ayushuniverse.in/final-bhms-pyqs): Subject-wise and year-wise Final Professional BHMS previous year questions (2010–2019) with model answers across Community Medicine, Materia Medica, Organon, Practice of Medicine, and Repertory.
+- [AIAPGET Homoeopathy PYQs](https://ayushuniverse.in/aiapget-pyqs): Year-wise AIAPGET previous year papers (2019–2025) in interactive NTA CBT exam mode.
+- [AIAPGET Preparation Hub](https://ayushuniverse.in/aiapget-prep): 120-question NTA subject blueprint, weightage breakdown, and postgraduate entrance strategy.
+- [Subject-wise Digital Notes](https://ayushuniverse.in/notes): Concise NCH CBDC-aligned BHMS monographs, comparison tables, flowcharts, and revision sheets.
+- [MCQ Practice Bank](https://ayushuniverse.in/mcq-practice): Source-labeled, topic-filtered MCQs with explanations and textbook references.
+- [CBT Mock Test Series](https://ayushuniverse.in/mock-tests): Timed full-length and subject-wise computer-based mock tests with +4/-1 scoring analytics.
+
+## Clinical, Practical & Institutional Pages
+
+- [Clinical Case Learning](https://ayushuniverse.in/clinical-cases): Structured bedside case analysis, differential diagnosis, and homoeopathic case-taking synthesis.
+- [Practical, OSPE & Viva Preparation](https://ayushuniverse.in/practical-viva): Spotters, instruments, checklists, and viva-voce preparation modules.
+- [University Exam Preparation](https://ayushuniverse.in/university-exam-prep): Long-answer and short-note university examination writing strategies.
+- [Founder — Dr. Harshika Singh](https://ayushuniverse.in/founder): Academic profile, credentials, vision, and official links of Dr. Harshika Singh.
+- [About AYUSH Universe](https://ayushuniverse.in/about): Academic mission, NCH CBDC alignment, and editorial standards.
+- [Faculty Editorial Panels](https://ayushuniverse.in/faculty): Subject specialists and academic review scope.
+- [Contact Us](https://ayushuniverse.in/contact): Direct academic inquiries and platform support.
+
+## Extended AI Reference
+
+- [Full Structured Academic Reference](https://ayushuniverse.in/llms-full.txt): Detailed breakdown of all 4 BHMS professional years, 24 NCH CBDC subjects, AIAPGET 120-question blueprint, and verified FAQs.

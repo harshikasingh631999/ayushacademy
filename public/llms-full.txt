@@ -1,0 +1,104 @@
+# AYUSH Universe — Full Structured Academic Reference
+
+Canonical Website: https://ayushuniverse.in
+Founder & Creator: Dr. Harshika Singh (BHMS, MD Hom. Scholar)
+Official Founder Profiles: https://www.drharshika.in | https://www.instagram.com/drharshikawellness/ | https://www.facebook.com/drharshikawellness/
+Academic Standard: National Commission for Homoeopathy (NCH) Competency-Based Dynamic Curriculum (CBDC) Regulations 2022
+Geographic Focus: India (en-IN)
+
+---
+
+## 1. Platform Summary
+
+AYUSH Universe is a free-to-access digital academic platform designed specifically for Indian BHMS (Bachelor of Homoeopathic Medicine and Surgery) students and AIAPGET (All India AYUSH Post Graduate Entrance Test — Homoeopathy) aspirants. It unifies four core study workflows:
+
+1. **NCH CBDC Curriculum Explorer** across 1st, 2nd, 3rd, and Final Professional BHMS.
+2. **University Examination PYQs with Structured Model Answers**, organized year-wise and subject-wise with bookmarking and search.
+3. **Subject-Wise Digital Notes, Clinical Cases, and Practical/OSPE/Viva Modules**.
+4. **AIAPGET Homoeopathy Preparation**, including NTA-style Computer-Based Test (CBT) mock exams, year-wise AIAPGET papers, and subject-wise MCQ practice.
+
+---
+
+## 2. BHMS Curriculum Structure (24 NCH CBDC Subjects)
+
+### First Professional BHMS (1.5 Years) — https://ayushuniverse.in/bhms-curriculum/1st-professional
+- `HomUG-AN`: Human Anatomy, Histology & Embryology (2 Theory Papers + Practical/Dissection & OSPE)
+- `HomUG-PHY`: Human Physiology & Biochemistry (2 Theory Papers + Lab)
+- `HomUG-HP`: Homoeopathic Pharmacy (1 Theory Paper + Pharmacognosy & Potentisation Lab)
+- `HomUG-OM-I`: Organon of Medicine, Homoeopathic Philosophy & Fundamentals of Psychology (1 Theory Paper + Viva)
+- `HomUG-HMM-I`: Homoeopathic Materia Medica — I (1 Theory Paper + Viva)
+- `HomUG-R-I`: Homoeopathic Repertory & Case Taking — I (Foundational orientation)
+
+### Second Professional BHMS (1 Year) — https://ayushuniverse.in/bhms-curriculum/2nd-professional
+- `HomUG-PAT`: Pathology & Microbiology (2 Theory Papers + Practical)
+- `HomUG-FMT`: Forensic Medicine & Toxicology (1 Theory Paper + Medico-Legal Viva)
+- `HomUG-OM-II`: Organon of Medicine & Homoeopathic Philosophy — II (1 Theory Paper + Viva)
+- `HomUG-HMM-II`: Homoeopathic Materia Medica — II (1 Theory Paper + Practical/Viva)
+
+### Third Professional BHMS (1 Year) — https://ayushuniverse.in/bhms-curriculum/3rd-professional
+- `HomUG-HMM-III`: Homoeopathic Materia Medica (200 hrs, FUE)
+- `HomUG-OM-III`: Organon of Medicine and Homoeopathic Philosophy (200 hrs, FUE)
+- `HomUG-R-III`: Homoeopathic Repertory and Case Taking (150 hrs, FUE)
+- `HomUG-PM-II`: Practice of Medicine (220 hrs, Internal Assessment carried forward to IV BHMS)
+- `HomUG-Mod.Phar` (`/essentials-of-pharmacology`): Essentials of Pharmacology (45 Lecture Hours, FUE)
+- `HomUG-SUR`: Surgery (2 Theory Papers + Clinical Exam & Instruments, FUE)
+- `HomUG-OG`: Gynecology and Obstetrics (2 Theory Papers + Clinical OSCE, FUE)
+- `HomUG-CM-I`: Community Medicine (160 hrs, FUE)
+- `HomUG-YOGA-III`: Yoga for Health Promotion (20 hrs, Mandatory Non-Exam Practical)
+
+### Final Professional BHMS (1 Year) — https://ayushuniverse.in/bhms-curriculum/final-professional
+- `HomUG-PM-III`: Practice of Medicine (Paediatrics, Psychiatry, Dermatology & Therapeutics)
+- `HomUG-R-II`: Homoeopathic Repertory & Case Taking — II
+- `HomUG-OM-IV`: Organon of Medicine & Homoeopathic Philosophy — IV
+- `HomUG-HMM-IV`: Homoeopathic Materia Medica — IV
+- `HomUG-SPM`: Social and Preventive Medicine (SPM / Community Medicine)
+
+---
+
+## 3. Verified University PYQ Collections
+
+- **University Examination PYQ Hub**: https://ayushuniverse.in/university-examination-pyqs — Clickable year and subject tabs for 1st, 2nd, 3rd, and Final BHMS.
+- **3rd BHMS Surgery PYQs**: https://ayushuniverse.in/3rd-bhms-surgery-pyqs — 32 original university questions (2014–2021) organized year-wise and topic-wise with structured surgical model answers (Definition, Etiology, Clinical Features, Investigations, Differential Diagnosis, Management, Complications).
+- **3rd BHMS Organon PYQs**: https://ayushuniverse.in/3rd-bhms-organon-pyqs — 65 original university questions across 13 papers (2010–2022) with aphorism-accurate model answers grounded in Hahnemann's Organon and classical homoeopathic philosophy.
+- **Final BHMS Solved PYQ Bank**: https://ayushuniverse.in/final-bhms-pyqs — 337 solved university questions (2010–2019) across Community Medicine (SPM), Homoeopathic Materia Medica (Papers 1 & 2), Organon of Medicine (Papers 1 & 2), Practice of Medicine (Papers 1, 2 & 3), and Repertory.
+
+---
+
+## 4. AIAPGET Homoeopathy 120-Question Blueprint
+
+- Exam Format: 120 Multiple Choice Questions | 120 Minutes | +4 marks for correct answer, -1 mark for incorrect answer (Total 480 Marks).
+- Subject Distribution:
+  - Homoeopathic Materia Medica: 16 Qs (64 marks)
+  - Organon of Medicine & Philosophy: 16 Qs (64 marks)
+  - Homoeopathic Repertory: 16 Qs (64 marks)
+  - Practice of Medicine: 16 Qs (64 marks)
+  - Homoeopathic Pharmacy: 12 Qs (48 marks)
+  - Community Medicine (PSM): 9 Qs (36 marks)
+  - Surgery: 8 Qs (32 marks)
+  - Obstetrics & Gynaecology: 8 Qs (32 marks)
+  - Pathology & Microbiology: 5 Qs (20 marks)
+  - Human Anatomy: 5 Qs (20 marks)
+  - Human Physiology & Biochemistry: 5 Qs (20 marks)
+  - Forensic Medicine & Toxicology: 4 Qs (16 marks)
+- Practice Links: https://ayushuniverse.in/aiapget-pyqs | https://ayushuniverse.in/aiapget-prep | https://ayushuniverse.in/mock-tests
+
+---
+
+## 5. Frequently Asked Questions
+
+1. **What is AYUSH Universe?**
+   AYUSH Universe (https://ayushuniverse.in) is a dedicated digital learning and exam preparation platform for BHMS undergraduates and AIAPGET Homoeopathy aspirants, aligned with the NCH CBDC 2022 syllabus.
+2. **Who founded AYUSH Universe?**
+   AYUSH Universe was founded and created by Dr. Harshika Singh (BHMS, MD Hom. Scholar) to make structured, reliable homoeopathic study resources accessible to students across India.
+3. **Which BHMS professional years and subjects are covered?**
+   All four professional years (1st, 2nd, 3rd, and Final BHMS) and 24 official NCH CBDC subjects are mapped with competencies, digital notes, clinical cases, and practical/viva modules.
+4. **Does AYUSH Universe provide BHMS previous year question papers with model answers?**
+   Yes. Students can study original year-wise and subject-wise BHMS university PYQs with structured, exam-oriented model answers, including dedicated banks for 1st–Final BHMS, 3rd BHMS Surgery, 3rd BHMS Organon, and all 5 Final BHMS subjects.
+5. **How does AYUSH Universe help with AIAPGET Homoeopathy preparation?**
+   It offers year-wise AIAPGET previous papers, NTA-style Computer-Based Test (CBT) mock simulations with +4/-1 scoring, a 120-question subject weightage blueprint, and source-labeled MCQ practice with explanations.
+6. **Are the study materials aligned with the official NCH CBDC Regulations 2022?**
+   Yes. Every subject, competency code, paper structure, and assessment blueprint is organized directly around the National Commission for Homoeopathy (NCH) CBDC framework.
+7. **Is AYUSH Universe free for BHMS and AIAPGET students?**
+   Core curriculum exploration, university PYQ model answers, digital study notes, and practice modules are openly accessible, with optional Google sign-in to save bookmarks, progress, and mock test history.
+8. **Will BAMS, BUMS, BSMS, and BNYS courses be added?**
+   Yes. While BHMS is currently active in full depth, the platform architecture is built to expand across BAMS, BUMS, BSMS, and BNYS curricula in upcoming releases.
