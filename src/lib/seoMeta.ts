@@ -79,11 +79,40 @@ function syncFounderJsonLd(isFounderPage: boolean, pageUrl: string) {
   script.textContent = JSON.stringify(schema);
 }
 
+const THIRD_BHMS_SURGERY_PYQ_SEO = {
+  title: '3rd BHMS – Surgery Previous Year Questions (PYQ) & Model Answers | AYUSH UNIVERSE',
+  description:
+    'Study original 3rd Professional BHMS Surgery university previous year questions (2014–2021) organised year-wise and topic-wise with textbook-accurate model answers.',
+  ogType: 'website',
+};
+
+const THIRD_BHMS_ORGANON_PYQ_SEO = {
+  title: '3rd BHMS – Organon of Medicine & Philosophy PYQs & Model Answers | AYUSH UNIVERSE',
+  description:
+    'Study original 3rd Professional BHMS Organon of Medicine & Homoeopathic Philosophy university previous year questions (2010–2022) organised year-wise and topic-wise with aphorism-verified model answers.',
+  ogType: 'website',
+};
+
+const FINAL_BHMS_PYQ_SEO = {
+  title: 'Final BHMS Previous Year Question Papers (PYQ) & Model Answers | AYUSH UNIVERSE',
+  description:
+    'Study Final Professional BHMS previous year university questions organized subject-wise and year-wise with structured, exam-oriented model answers across all 5 subjects.',
+  ogType: 'website',
+};
+
 export function applyRouteSeoMetadata(activeView: AppView) {
   if (typeof document === 'undefined' || typeof window === 'undefined') return;
 
   const isFounder = activeView === 'founder';
-  const meta = isFounder ? FOUNDER_SEO : DEFAULT_SEO;
+  const meta = isFounder
+    ? FOUNDER_SEO
+    : activeView === 'third-bhms-surgery-pyqs'
+      ? THIRD_BHMS_SURGERY_PYQ_SEO
+      : activeView === 'third-bhms-organon-pyqs'
+        ? THIRD_BHMS_ORGANON_PYQ_SEO
+        : activeView === 'final-bhms-pyqs'
+          ? FINAL_BHMS_PYQ_SEO
+          : DEFAULT_SEO;
   const currentUrl = window.location.origin + window.location.pathname;
 
   document.title = meta.title;

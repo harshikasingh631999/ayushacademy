@@ -13,6 +13,9 @@ import { McqPracticeView } from './components/McqPracticeView';
 import { PyqBankView } from './components/PyqBankView';
 import { AiapgetPyqView } from './components/AiapgetPyqView';
 import { UniversityPyqView } from './components/UniversityPyqView';
+import { ThirdBhmsSurgeryPyqSection } from './components/ThirdBhmsSurgeryPyqSection';
+import { ThirdBhmsOrganonPyqSection } from './components/ThirdBhmsOrganonPyqSection';
+import { FinalBhmsPyqSection } from './components/FinalBhmsPyqSection';
 import { TestEngineView } from './components/TestEngineView';
 import { AiapgetPrepView } from './components/AiapgetPrepView';
 import {
@@ -81,6 +84,9 @@ function AcademyRouter() {
           {activeView === 'mcq' && <McqPracticeView />}
           {activeView === 'pyq' && <PyqBankView />}
           {activeView === 'university-pyqs' && <UniversityPyqView />}
+          {activeView === 'third-bhms-surgery-pyqs' && <ThirdBhmsSurgeryPyqSection />}
+          {activeView === 'third-bhms-organon-pyqs' && <ThirdBhmsOrganonPyqSection />}
+          {activeView === 'final-bhms-pyqs' && <FinalBhmsPyqSection />}
           {activeView === 'aiapget-pyq' && <AiapgetPyqView />}
           {activeView === 'tests' && <TestEngineView />}
           {activeView === 'aiapget' && <AiapgetPrepView />}

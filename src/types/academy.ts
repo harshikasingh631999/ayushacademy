@@ -407,6 +407,9 @@ export type AppView =
   | 'mcq'
   | 'pyq'
   | 'university-pyqs'
+  | 'third-bhms-surgery-pyqs'
+  | 'third-bhms-organon-pyqs'
+  | 'final-bhms-pyqs'
   | 'aiapget-pyq'
   | 'tests'
   | 'university-exam'
@@ -768,6 +771,16 @@ export const BHMS_SUBJECTS: BhmsSubjectMeta[] = [
     nchPaperStructure: '2 Theory Papers + Comparative Viva',
     practicalComponent: true,
     aiapgetWeightage: 4,
+  },
+  {
+    code: 'HomUG-SPM',
+    name: 'Social and Preventive Medicine (SPM / Community Medicine)',
+    shortName: 'SPM (Community Medicine)',
+    profYear: 'final_prof',
+    streamId: 'homoeopathy',
+    nchPaperStructure: '1 Theory Paper (100 Marks) + Epidemiological Spotters & Field Viva',
+    practicalComponent: true,
+    aiapgetWeightage: 9,
   },
 ];
 

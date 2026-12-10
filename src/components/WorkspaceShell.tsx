@@ -18,6 +18,7 @@ import {
   Menu,
   PenSquare,
   Scale,
+  ScrollText,
   Search,
   Shield,
   Sparkles,
@@ -37,6 +38,9 @@ import {
   type AppView,
   type BhmsProfYear,
 } from '../types/academy';
+import { FINAL_BHMS_PYQ_QUESTIONS } from '../data/finalBhmsPyq';
+import { THIRD_BHMS_SURGERY_PYQS } from '../data/thirdBhmsSurgeryPyq';
+import { THIRD_BHMS_ORGANON_PYQS } from '../data/thirdBhmsOrganonPyq';
 import { ThemeToggleButton } from './ThemeControls';
 
 interface NavGroup {
@@ -67,6 +71,9 @@ const DASHBOARD_PRIMARY_ITEMS: {
   { view: 'dashboard', label: 'Dashboard', icon: Home },
   { view: 'cbdc', label: 'BHMS Curriculum', icon: BookOpen, hasChevron: true },
   { view: 'university-pyqs', label: 'University Exam PYQs', icon: FileCheck2 },
+  { view: 'third-bhms-organon-pyqs', label: '3rd BHMS Organon PYQs', icon: ScrollText },
+  { view: 'third-bhms-surgery-pyqs', label: '3rd BHMS Surgery PYQs', icon: Stethoscope },
+  { view: 'final-bhms-pyqs', label: 'Final BHMS PYQs', icon: GraduationCap },
   { view: 'aiapget', label: 'AIAPGET Prep', icon: Target, hasChevron: true },
   { view: 'aiapget-pyq', label: 'AIAPGET PYQs', icon: FileText },
   { view: 'tests', label: 'Mock Tests', icon: ClipboardCheck },
@@ -271,6 +278,64 @@ export function WorkspaceShell({
       if (results.length >= 7) break;
     }
 
+    for (const oq of THIRD_BHMS_ORGANON_PYQS) {
+      if (
+        oq.question.toLowerCase().includes(q) ||
+        oq.topicName.toLowerCase().includes(q) ||
+        oq.paperCode.toLowerCase().includes(q) ||
+        String(oq.year).includes(q) ||
+        oq.keywords.some((k) => k.toLowerCase().includes(q)) ||
+        (oq.subQuestions && oq.subQuestions.some((sub) => sub.toLowerCase().includes(q)))
+      ) {
+        results.push({
+          id: `organon-pyq-${oq.id}`,
+          title: oq.question,
+          subtitle: `3rd BHMS Organon · ${oq.year} (${oq.paperCode}) · ${oq.topicName}`,
+          view: 'third-bhms-organon-pyqs',
+          kind: 'Organon PYQ',
+        });
+      }
+      if (results.length >= 9) break;
+    }
+
+    for (const sq of THIRD_BHMS_SURGERY_PYQS) {
+      if (
+        sq.question.toLowerCase().includes(q) ||
+        sq.topicName.toLowerCase().includes(q) ||
+        sq.paperCode.toLowerCase().includes(q) ||
+        String(sq.year).includes(q) ||
+        sq.keywords.some((k) => k.toLowerCase().includes(q)) ||
+        (sq.subQuestions && sq.subQuestions.some((sub) => sub.toLowerCase().includes(q)))
+      ) {
+        results.push({
+          id: `surgery-pyq-${sq.id}`,
+          title: sq.question,
+          subtitle: `3rd BHMS Surgery · ${sq.year} (${sq.paperCode}) · ${sq.topicName}`,
+          view: 'third-bhms-surgery-pyqs',
+          kind: 'Surgery PYQ',
+        });
+      }
+      if (results.length >= 10) break;
+    }
+
+    for (const fq of FINAL_BHMS_PYQ_QUESTIONS) {
+      if (
+        fq.question.toLowerCase().includes(q) ||
+        fq.subjectName.toLowerCase().includes(q) ||
+        String(fq.year).includes(q) ||
+        fq.keywords.some((k) => k.toLowerCase().includes(q))
+      ) {
+        results.push({
+          id: `final-pyq-${fq.id}`,
+          title: fq.question,
+          subtitle: `${fq.subjectName} · ${fq.year} · Final BHMS PYQ`,
+          view: 'final-bhms-pyqs',
+          kind: 'Final PYQ',
+        });
+      }
+      if (results.length >= 10) break;
+    }
+
     for (const p of universityPyqPapers) {
       if (
         p.title.toLowerCase().includes(q) ||
@@ -287,7 +352,7 @@ export function WorkspaceShell({
           kind: 'Univ PYQ',
         });
       }
-      if (results.length >= 9) break;
+      if (results.length >= 10) break;
     }
 
     for (const p of aiapgetPapers) {

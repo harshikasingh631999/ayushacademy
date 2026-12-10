@@ -50,6 +50,18 @@ import {
   type UniversityExamType,
   type UniversityPyqPaper,
 } from '../types/academy';
+import { FINAL_BHMS_PYQ_QUESTIONS, FINAL_BHMS_SUBJECTS } from '../data/finalBhmsPyq';
+import {
+  THIRD_BHMS_SURGERY_PYQS,
+  THIRD_BHMS_SURGERY_YEARS,
+} from '../data/thirdBhmsSurgeryPyq';
+import {
+  THIRD_BHMS_ORGANON_PAPERS,
+  THIRD_BHMS_ORGANON_PYQS,
+} from '../data/thirdBhmsOrganonPyq';
+import { FinalBhmsPyqSection } from './FinalBhmsPyqSection';
+import { ThirdBhmsSurgeryPyqSection } from './ThirdBhmsSurgeryPyqSection';
+import { ThirdBhmsOrganonPyqSection } from './ThirdBhmsOrganonPyqSection';
 
 type ActivePyqBranch = 'mcqs' | 'subjective' | 'papers';
 type SubjectiveTypeFilter = 'all' | 'saq_5' | 'laq_10' | 'short_note_diff';
@@ -80,15 +92,28 @@ const PROF_YEAR_CARDS: Array<{
   },
   {
     id: 'final_prof',
-    label: 'Final BHMS',
-    shortLabel: 'Final BHMS',
-    subtitle: 'Practice of Medicine, Repertory, Organon IV & HMM IV',
+    label: 'Fourth (Final) BHMS',
+    shortLabel: '4th / Final BHMS',
+    subtitle: 'SPM (Community Medicine), Practice of Medicine, Repertory, Organon IV & HMM IV',
   },
 ];
+
+const PYQ_SUBJECT_TAB_LABELS: Record<string, string> = {
+  'HomUG-AN': 'Human Anatomy',
+  'HomUG-PHY': 'Physiology & Biochemistry',
+  'HomUG-HP': 'Homoeopathic Pharmacy',
+  'HomUG-OM-I': 'Organon of Medicine I',
+  'HomUG-HMM-I': 'Materia Medica I',
+  'HomUG-PAT': 'Pathology & Microbiology',
+  'HomUG-FMT': 'Forensic Medicine & Toxicology',
+  'HomUG-OM-II': 'Organon of Medicine II',
+  'HomUG-HMM-II': 'Materia Medica II',
+};
 
 function isSafePdfHref(url: string): boolean {
   if (!url) return false;
   if (url.startsWith('/papers/university/')) return true;
+  if (url.startsWith('/assets/aistudio/') && url.toLowerCase().endsWith('.pdf')) return true;
   try {
     const parsed = new URL(url);
     return parsed.protocol === 'https:';
@@ -175,6 +200,7 @@ export function UniversityPyqView() {
   }, [profile]);
 
   const [selectedProfYear, setSelectedProfYear] = useState<BhmsProfYear>(initialProfYear);
+  const [thirdProfSubject, setThirdProfSubject] = useState<'organon' | 'surgery'>('organon');
   const [activeBranch, setActiveBranch] = useState<ActivePyqBranch>('subjective');
   const [universityFilter, setUniversityFilter] = useState<string>('all');
   const [examYearFilter, setExamYearFilter] = useState<string>('all');
@@ -250,6 +276,56 @@ export function UniversityPyqView() {
   const papersInSelectedProfYear = useMemo(
     () => universityPyqPapers.filter((p) => p.profYear === selectedProfYear),
     [universityPyqPapers, selectedProfYear]
+  );
+
+  const subjectTabsForSelectedYear = useMemo(() => {
+    const countsByCode = new Map<
+      string,
+      { papers: number; mcqs: number; subjective: number; totalQuestions: number }
+    >();
+    for (const paper of papersInSelectedProfYear) {
+      const current = countsByCode.get(paper.subjectCode) || {
+        papers: 0,
+        mcqs: 0,
+        subjective: 0,
+        totalQuestions: 0,
+      };
+      current.papers += 1;
+      const sol = UNIVERSITY_PYQ_SOLUTIONS[paper.id];
+      if (sol) {
+        const mcqs = sol.sectionA.questions.length;
+        const subjective = sol.sectionB.questions.length + sol.sectionC.questions.length;
+        current.mcqs += mcqs;
+        current.subjective += subjective;
+        current.totalQuestions += mcqs + subjective;
+      }
+      countsByCode.set(paper.subjectCode, current);
+    }
+
+    return profYearSubjects
+      .filter((s) => s.code !== 'HomUG-R-I' || countsByCode.has(s.code))
+      .map((s) => {
+        const counts = countsByCode.get(s.code) || {
+          papers: 0,
+          mcqs: 0,
+          subjective: 0,
+          totalQuestions: 0,
+        };
+        return {
+          code: s.code,
+          label: PYQ_SUBJECT_TAB_LABELS[s.code] || s.shortName || s.name,
+          fullName: s.name,
+          ...counts,
+        };
+      });
+  }, [profYearSubjects, papersInSelectedProfYear]);
+
+  const activeSubjectTab = useMemo(
+    () =>
+      subjectFilter === 'all'
+        ? null
+        : subjectTabsForSelectedYear.find((s) => s.code === subjectFilter) || null,
+    [subjectFilter, subjectTabsForSelectedYear]
   );
 
   const availableUniversities = useMemo(() => {
@@ -448,8 +524,20 @@ export function UniversityPyqView() {
         }
       };
 
-      pushSection('B', solution.sectionB.questions, 'Section B — Short Answer Questions (5 Marks)');
-      pushSection('C', solution.sectionC.questions, 'Section C — Long Answer Questions (10 Marks)');
+      pushSection(
+        'B',
+        solution.sectionB.questions,
+        solution.sectionB.subheading
+          ? `${solution.sectionB.heading} — ${solution.sectionB.subheading}`
+          : solution.sectionB.heading
+      );
+      pushSection(
+        'C',
+        solution.sectionC.questions,
+        solution.sectionC.subheading
+          ? `${solution.sectionC.heading} — ${solution.sectionC.subheading}`
+          : solution.sectionC.heading
+      );
     }
     return list;
   }, [papersMatchingFacetFilters, subjectiveTypeFilter, searchQuery]);
@@ -596,17 +684,29 @@ export function UniversityPyqView() {
             </span>
             <span className="text-ink-muted">·</span>
             <span className="text-ink-secondary">
-              Two-Branch PYQ System (MCQs · Subjective · Original PDFs)
+              {selectedProfYear === 'third_prof' || selectedProfYear === 'final_prof'
+                ? 'Original University Questions & Exam-Oriented Model Answers'
+                : 'Two-Branch PYQ System (MCQs · Subjective · Original Papers)'}
             </span>
           </div>
           <h1 className="font-serif text-3xl sm:text-4xl font-bold text-ink tracking-tight">
             University Examination PYQs
           </h1>
           <p className="text-sm text-ink-secondary max-w-2xl leading-relaxed">
-            Study original BHMS university papers in two dedicated branches — interactive{' '}
-            <strong className="text-ink font-semibold">MCQs</strong> and exam-oriented{' '}
-            <strong className="text-ink font-semibold">Subjective Model Answers</strong> — with
-            every authentic scanned question paper preserved for instant PDF download.
+            {selectedProfYear === 'third_prof' || selectedProfYear === 'final_prof' ? (
+              <>
+                Study original BHMS university examination questions organised year-wise and
+                subject/topic-wise with structured, academically verified{' '}
+                <strong className="text-ink font-semibold">Model Answers</strong>, search, and
+                bookmarks.
+              </>
+            ) : (
+              <>
+                Study original BHMS university papers in two dedicated branches — interactive{' '}
+                <strong className="text-ink font-semibold">MCQs</strong> and exam-oriented{' '}
+                <strong className="text-ink font-semibold">Subjective Model Answers</strong>.
+              </>
+            )}
           </p>
         </div>
 
@@ -637,6 +737,8 @@ export function UniversityPyqView() {
         {PROF_YEAR_CARDS.map((card) => {
           const active = selectedProfYear === card.id;
           const st = statsByProfYear[card.id];
+          const isThirdProf = card.id === 'third_prof';
+          const isFinalProf = card.id === 'final_prof';
           return (
             <button
               key={card.id}
@@ -657,7 +759,15 @@ export function UniversityPyqView() {
                       : 'bg-subtle text-ink-secondary border border-line'
                   }`}
                 >
-                  {st.papers} {st.papers === 1 ? 'Paper' : 'Papers'}
+                  {isFinalProf
+                    ? `${FINAL_BHMS_SUBJECTS.length} Subjects`
+                    : isThirdProf
+                      ? `2 Subjects · ${THIRD_BHMS_ORGANON_PAPERS.length + THIRD_BHMS_SURGERY_YEARS.length} Papers`
+                      : card.id === 'first_prof'
+                        ? `5 Subjects · ${st.papers} ${st.papers === 1 ? 'Paper' : 'Papers'}`
+                        : st.papers > 0
+                          ? `4 Subjects · ${st.papers} ${st.papers === 1 ? 'Paper' : 'Papers'}`
+                          : '4 Subjects'}
                 </span>
               </div>
               <p
@@ -667,7 +777,29 @@ export function UniversityPyqView() {
               >
                 {card.subtitle}
               </p>
-              {(st.mcqs > 0 || st.subjective > 0) && (
+              {isFinalProf ? (
+                <div
+                  className={`mt-2.5 pt-2 border-t flex items-center gap-3 text-[10.5px] font-mono tabular-nums ${
+                    active ? 'border-white/15 text-white/90' : 'border-line text-ink-secondary'
+                  }`}
+                >
+                  <span>{FINAL_BHMS_PYQ_QUESTIONS.length} Solved PYQs</span>
+                  <span>·</span>
+                  <span>2010–2019</span>
+                </div>
+              ) : isThirdProf ? (
+                <div
+                  className={`mt-2.5 pt-2 border-t flex items-center gap-3 text-[10.5px] font-mono tabular-nums ${
+                    active ? 'border-white/15 text-white/90' : 'border-line text-ink-secondary'
+                  }`}
+                >
+                  <span>
+                    {THIRD_BHMS_ORGANON_PYQS.length + THIRD_BHMS_SURGERY_PYQS.length} Solved PYQs
+                  </span>
+                  <span>·</span>
+                  <span>Organon &amp; Surgery</span>
+                </div>
+              ) : st.mcqs > 0 || st.subjective > 0 ? (
                 <div
                   className={`mt-2.5 pt-2 border-t flex items-center gap-3 text-[10.5px] font-mono tabular-nums ${
                     active ? 'border-white/15 text-white/90' : 'border-line text-ink-secondary'
@@ -677,14 +809,163 @@ export function UniversityPyqView() {
                   <span>·</span>
                   <span>{st.subjective} Subjective</span>
                 </div>
+              ) : (
+                <div
+                  className={`mt-2.5 pt-2 border-t flex items-center gap-2 text-[10.5px] font-mono ${
+                    active ? 'border-white/15 text-white/90' : 'border-line text-ink-secondary'
+                  }`}
+                >
+                  <span>Pathology · FMT · Organon · HMM</span>
+                </div>
               )}
             </button>
           );
         })}
       </div>
 
-      {/* Step 2: Dedicated Two-Branch Switcher + Original Papers PDF Archive */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      {selectedProfYear === 'final_prof' ? (
+        <FinalBhmsPyqSection />
+      ) : selectedProfYear === 'third_prof' ? (
+        <div className="space-y-4">
+          <div
+            role="tablist"
+            aria-label="Select 3rd BHMS PYQ subject"
+            className="flex flex-wrap items-center gap-2.5 bg-white dark:bg-[#0B1524] border border-[#DCE4EE] dark:border-[#1B2D47] rounded-xl p-2"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={thirdProfSubject === 'organon'}
+              onClick={() => setThirdProfSubject('organon')}
+              className={`min-h-[40px] px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap border ${
+                thirdProfSubject === 'organon'
+                  ? 'bg-[#0F2744] text-white border-[#0F2744] shadow-xs'
+                  : 'bg-[#F8FAFD] dark:bg-[#112035] text-[#2C4462] dark:text-[#B9CBE3] border-[#DCE4EE] dark:border-[#1E314D] hover:border-[#0F2744]'
+              }`}
+            >
+              Organon of Medicine &amp; Homoeopathic Philosophy{' '}
+              <span
+                className={`ml-1 tabular-nums ${
+                  thirdProfSubject === 'organon' ? 'text-[#E5C57B]' : 'text-[#667D99]'
+                }`}
+              >
+                ({THIRD_BHMS_ORGANON_PYQS.length} Qs · 2010–2022)
+              </span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={thirdProfSubject === 'surgery'}
+              onClick={() => setThirdProfSubject('surgery')}
+              className={`min-h-[40px] px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap border ${
+                thirdProfSubject === 'surgery'
+                  ? 'bg-[#0F2744] text-white border-[#0F2744] shadow-xs'
+                  : 'bg-[#F8FAFD] dark:bg-[#112035] text-[#2C4462] dark:text-[#B9CBE3] border-[#DCE4EE] dark:border-[#1E314D] hover:border-[#0F2744]'
+              }`}
+            >
+              Surgery{' '}
+              <span
+                className={`ml-1 tabular-nums ${
+                  thirdProfSubject === 'surgery' ? 'text-[#E5C57B]' : 'text-[#667D99]'
+                }`}
+              >
+                ({THIRD_BHMS_SURGERY_PYQS.length} Qs · 2014–2021)
+              </span>
+            </button>
+          </div>
+          {thirdProfSubject === 'organon' ? (
+            <ThirdBhmsOrganonPyqSection />
+          ) : (
+            <ThirdBhmsSurgeryPyqSection />
+          )}
+        </div>
+      ) : (
+        <>
+          {/* Clickable Subject Selector Tabs (matching 3rd & 4th BHMS UX) */}
+          <div
+            role="tablist"
+            aria-label={`Select ${activeProfMeta.label} PYQ subject`}
+            className="flex flex-wrap items-center gap-2 bg-white dark:bg-[#0B1524] border border-[#DCE4EE] dark:border-[#1B2D47] rounded-xl p-2"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={subjectFilter === 'all'}
+              onClick={() => {
+                setSubjectFilter('all');
+                setPaperFilter('all');
+              }}
+              className={`min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap border ${
+                subjectFilter === 'all'
+                  ? 'bg-[#0F2744] text-white border-[#0F2744] shadow-xs'
+                  : 'bg-[#F8FAFD] dark:bg-[#112035] text-[#2C4462] dark:text-[#B9CBE3] border-[#DCE4EE] dark:border-[#1E314D] hover:border-[#0F2744] dark:hover:border-[#C5A059]'
+              }`}
+            >
+              All Subjects{' '}
+              <span
+                className={`ml-1 tabular-nums ${
+                  subjectFilter === 'all'
+                    ? 'text-[#E5C57B]'
+                    : 'text-[#667D99] dark:text-[#869DBB]'
+                }`}
+              >
+                (
+                {activeProfStats.mcqs + activeProfStats.subjective > 0
+                  ? `${activeProfStats.mcqs + activeProfStats.subjective} Qs · ${activeProfStats.papers} ${
+                      activeProfStats.papers === 1 ? 'Paper' : 'Papers'
+                    }`
+                  : `${subjectTabsForSelectedYear.length} Subjects`}
+                )
+              </span>
+            </button>
+
+            {subjectTabsForSelectedYear.map((subj) => {
+              const isSelected = subjectFilter === subj.code;
+              return (
+                <button
+                  key={subj.code}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => {
+                    setSubjectFilter(subj.code);
+                    setPaperFilter('all');
+                  }}
+                  className={`min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap border ${
+                    isSelected
+                      ? 'bg-[#0F2744] text-white border-[#0F2744] shadow-xs'
+                      : 'bg-[#F8FAFD] dark:bg-[#112035] text-[#2C4462] dark:text-[#B9CBE3] border-[#DCE4EE] dark:border-[#1E314D] hover:border-[#0F2744] dark:hover:border-[#C5A059]'
+                  }`}
+                >
+                  {subj.label}
+                  {subj.totalQuestions > 0 ? (
+                    <span
+                      className={`ml-1.5 tabular-nums ${
+                        isSelected
+                          ? 'text-[#E5C57B]'
+                          : 'text-[#667D99] dark:text-[#869DBB]'
+                      }`}
+                    >
+                      ({subj.totalQuestions} Qs)
+                    </span>
+                  ) : subj.papers > 0 ? (
+                    <span
+                      className={`ml-1.5 tabular-nums ${
+                        isSelected
+                          ? 'text-[#E5C57B]'
+                          : 'text-[#667D99] dark:text-[#869DBB]'
+                      }`}
+                    >
+                      ({subj.papers} {subj.papers === 1 ? 'Paper' : 'Papers'})
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Step 2: Dedicated Two-Branch Switcher + Original Papers Archive */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <button
           type="button"
           onClick={() => setActiveBranch('mcqs')}
@@ -992,8 +1273,8 @@ export function UniversityPyqView() {
                 className="w-full px-3 py-2 text-xs bg-subtle text-ink border border-line rounded-xl focus:outline-none focus:border-brand"
               >
                 <option value="all">All Subjective (SAQ + LAQ)</option>
-                <option value="saq_5">Section B — Short Answer (5 Marks)</option>
-                <option value="laq_10">Section C — Long Answer (10 Marks)</option>
+                <option value="saq_5">Short Answer Questions</option>
+                <option value="laq_10">Long Answer Questions (10–20 Marks)</option>
                 <option value="short_note_diff">Short Notes, Definitions &amp; Differentiate</option>
               </select>
             </div>
@@ -1115,12 +1396,16 @@ export function UniversityPyqView() {
             <EmptyBranchState
               title={
                 papersInSelectedProfYear.length === 0
-                  ? `No uploaded MCQ papers for ${activeProfMeta.label} yet`
+                  ? activeSubjectTab
+                    ? `No uploaded MCQ papers for ${activeSubjectTab.label} (${activeProfMeta.label}) yet`
+                    : `No uploaded MCQ papers for ${activeProfMeta.label} yet`
                   : 'No MCQs match your current filter'
               }
               description={
                 papersInSelectedProfYear.length === 0
-                  ? 'AYUSH Universe publishes only real extracted questions from uploaded original university papers. Select First BHMS to explore verified papers.'
+                  ? activeSubjectTab
+                    ? `${activeSubjectTab.fullName} MCQs will appear here as soon as original ${activeProfMeta.label} papers are added. Switch to First, Third, or Final BHMS to study verified PYQs now.`
+                    : 'AYUSH Universe publishes only real extracted questions from uploaded original university papers. Select First, Third, or Final BHMS to explore verified papers.'
                   : 'Try resetting your subject, paper, or keyword filter to see all verified Section-A MCQs.'
               }
               hasActiveFilters={hasActiveFilters}
@@ -1327,10 +1612,10 @@ export function UniversityPyqView() {
               <div className="text-xs text-ink leading-relaxed space-y-0.5">
                 <p>
                   <strong className="font-semibold">
-                    AI-Prepared Exam-Oriented Model Answers (Not Official University Keys):
+                    AI-Prepared Model Answer – Not Official University Answer:
                   </strong>{' '}
-                  Every Short Answer (5 Marks) and Long Answer (10 Marks) question from the
-                  uploaded papers is extracted verbatim with structured headings, key points,
+                  Every subjective question from the uploaded university papers is extracted
+                  verbatim in its original sequence with exam-oriented model answers, headings,
                   comparison tables, and labelled schematic diagrams.
                 </p>
               </div>
@@ -1366,12 +1651,16 @@ export function UniversityPyqView() {
             <EmptyBranchState
               title={
                 papersInSelectedProfYear.length === 0
-                  ? `No uploaded subjective papers for ${activeProfMeta.label} yet`
+                  ? activeSubjectTab
+                    ? `No uploaded subjective papers for ${activeSubjectTab.label} (${activeProfMeta.label}) yet`
+                    : `No uploaded subjective papers for ${activeProfMeta.label} yet`
                   : 'No subjective questions match your current filter'
               }
               description={
                 papersInSelectedProfYear.length === 0
-                  ? 'AYUSH Universe displays only genuine subjective questions extracted from uploaded university papers. Switch to First BHMS to study all 78 verified subjective questions.'
+                  ? activeSubjectTab
+                    ? `${activeSubjectTab.fullName} subjective PYQs and structured model answers will appear here once original ${activeProfMeta.label} papers are added.`
+                    : 'AYUSH Universe displays only genuine subjective questions extracted from uploaded university papers. Switch to First, Third, or Final BHMS to study solved PYQs.'
                   : 'Try clearing your subject, paper, question type, or search filter.'
               }
               hasActiveFilters={hasActiveFilters}
@@ -1398,7 +1687,9 @@ export function UniversityPyqView() {
                           {paper.paperNumber}
                         </span>
                         <span className="font-mono px-2 py-0.5 rounded-full bg-surface border border-line text-ink-secondary">
-                          {sectionB.length} SAQ (5m) · {sectionC.length} LAQ (10m)
+                          {sectionB.length > 0
+                            ? `${sectionB.length} SAQ (5m) · ${sectionC.length} LAQ (10m)`
+                            : `${sectionC.length} Subjective Questions`}
                         </span>
                         <span className="text-ink-muted">
                           Session: {paper.examSession || 'Not Specified'} · Exam Type:{' '}
@@ -1412,33 +1703,47 @@ export function UniversityPyqView() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => openPaperInBranch(paper, 'mcqs')}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface hover:bg-elevated border border-line text-xs font-semibold text-ink cursor-pointer transition-colors"
-                      >
-                        <ListChecks className="w-3.5 h-3.5 text-brand-ink" />
-                        MCQs ({solution.sectionA.questions.length})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setStudyModalState({ paper, solution, initialTab: 'scans' })
-                        }
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface hover:bg-elevated border border-line text-xs font-semibold text-ink cursor-pointer transition-colors"
-                      >
-                        <ImageIcon className="w-3.5 h-3.5 text-brand-ink" />
-                        Scans
-                      </button>
-                      {isSafePdfHref(paper.pdfUrl) && (
-                        <a
-                          href={paper.pdfUrl}
-                          download={paper.pdfFileName}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold transition-colors"
+                      {solution.sectionA.questions.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => openPaperInBranch(paper, 'mcqs')}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface hover:bg-elevated border border-line text-xs font-semibold text-ink cursor-pointer transition-colors"
                         >
-                          <Download className="w-3.5 h-3.5" />
-                          Download Original Question Paper
-                        </a>
+                          <ListChecks className="w-3.5 h-3.5 text-brand-ink" />
+                          MCQs ({solution.sectionA.questions.length})
+                        </button>
+                      )}
+                      {solution.originalPageImages.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setStudyModalState({ paper, solution, initialTab: 'scans' })
+                          }
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface hover:bg-elevated border border-line text-xs font-semibold text-ink cursor-pointer transition-colors"
+                        >
+                          <ImageIcon className="w-3.5 h-3.5 text-brand-ink" />
+                          Scans
+                        </button>
+                      )}
+                      {isSafePdfHref(paper.pdfUrl) && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setViewerPaper(paper)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface hover:bg-elevated border border-line text-xs font-semibold text-ink cursor-pointer transition-colors"
+                          >
+                            <Eye className="w-3.5 h-3.5 text-brand-ink" />
+                            View PDF
+                          </button>
+                          <a
+                            href={paper.pdfUrl}
+                            download={paper.pdfFileName}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold transition-colors"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            Download Original Question Paper
+                          </a>
+                        </>
                       )}
                     </div>
                   </div>
@@ -1488,14 +1793,16 @@ export function UniversityPyqView() {
                         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-line">
                           <div>
                             <h3 className="font-serif text-base sm:text-lg font-bold text-ink">
-                              Section C — Long Answer Questions
+                              {sectionB.length > 0
+                                ? 'Section C — Long Answer Questions'
+                                : solution.sectionC.heading}
                             </h3>
                             <p className="text-xs text-ink-muted">
-                              {solution.sectionC.instruction}
+                              {solution.sectionC.instruction || solution.sectionC.subheading}
                             </p>
                           </div>
                           <span className="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-subtle border border-line text-ink-secondary">
-                            {sectionC.length} Questions · 10 Marks Each
+                            {sectionC.length} Questions · {sectionC[0]?.entry.marks ?? 10} Marks Each
                           </span>
                         </div>
 
@@ -1542,12 +1849,16 @@ export function UniversityPyqView() {
             <EmptyBranchState
               title={
                 papersInSelectedProfYear.length === 0
-                  ? `No uploaded question papers for ${activeProfMeta.label} yet`
+                  ? activeSubjectTab
+                    ? `No uploaded question papers for ${activeSubjectTab.label} (${activeProfMeta.label}) yet`
+                    : `No uploaded question papers for ${activeProfMeta.label} yet`
                   : 'No uploaded papers match your current filters'
               }
               description={
                 papersInSelectedProfYear.length === 0
-                  ? 'AYUSH Universe displays only real uploaded university PDFs and never generates imaginary question papers. Check another BHMS professional year or upload your university PDF archive.'
+                  ? activeSubjectTab
+                    ? `Original university papers for ${activeSubjectTab.fullName} (${activeProfMeta.label}) will be listed here once uploaded.`
+                    : 'AYUSH Universe displays only real uploaded university papers and never generates imaginary question papers. Check First, Third, or Final BHMS to explore verified PYQs.'
                   : 'Try clearing your university, year, subject, or search filters to browse all uploaded papers for this professional year.'
               }
               hasActiveFilters={hasActiveFilters}
@@ -1786,6 +2097,8 @@ export function UniversityPyqView() {
           onClose={() => setStudyModalState(null)}
         />
       )}
+        </>
+      )}
     </div>
   );
 }
@@ -1932,7 +2245,7 @@ function SubjectiveToggleCard({
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-secondary bg-subtle/80 border border-line rounded-xl px-3.5 py-2">
             <span className="inline-flex items-center gap-1.5 font-medium">
               <Info className="w-3.5 h-3.5 text-brand-ink shrink-0" />
-              AI-Prepared Exam-Oriented Model Answer — Not an official university answer key.
+              AI-Prepared Model Answer – Not Official University Answer
             </span>
             <span className="font-mono text-ink-muted">Target: {entry.marks} Marks</span>
           </div>
@@ -2092,7 +2405,7 @@ function PaperRowCard({
             {paper.incompleteNotice && (
               <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
                 <AlertTriangle className="w-3 h-3" />
-                Page 2 Only
+                Incomplete Upload
               </span>
             )}
           </div>
@@ -2100,8 +2413,9 @@ function PaperRowCard({
             {paper.title}
           </p>
           <p className="text-[11px] text-ink-muted mt-0.5">
-            Session: {paper.examSession || 'Not Specified'} · {mcqCount} MCQs · {subjCount}{' '}
-            Subjective
+            Session: {paper.examSession || 'Not Specified'} ·{' '}
+            {mcqCount > 0 ? `${mcqCount} MCQs · ` : ''}
+            {subjCount} Subjective
           </p>
         </div>
         <FileText className="w-4 h-4 text-brand-ink shrink-0 mt-0.5" />
@@ -2137,24 +2451,28 @@ function PaperRowCard({
 
         {solution && (
           <>
-            {!safeHref && (
-              <button
-                type="button"
-                onClick={() => onOpenStudy('answers')}
-                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-semibold cursor-pointer transition-colors"
-              >
-                <BookCheck className="w-3.5 h-3.5" />
-                Paper &amp; Model Answers
-              </button>
-            )}
             <button
               type="button"
-              onClick={onJumpMcqs}
-              className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-subtle hover:bg-elevated border border-line text-brand-ink text-xs font-semibold cursor-pointer transition-colors"
+              onClick={() => onOpenStudy('answers')}
+              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                safeHref
+                  ? 'bg-subtle hover:bg-elevated border border-line text-ink'
+                  : 'bg-brand hover:bg-brand-hover text-white'
+              }`}
             >
-              <ListChecks className="w-3.5 h-3.5" />
-              MCQs ({mcqCount})
+              <BookCheck className="w-3.5 h-3.5" />
+              Paper &amp; Model Answers
             </button>
+            {mcqCount > 0 && (
+              <button
+                type="button"
+                onClick={onJumpMcqs}
+                className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-subtle hover:bg-elevated border border-line text-brand-ink text-xs font-semibold cursor-pointer transition-colors"
+              >
+                <ListChecks className="w-3.5 h-3.5" />
+                MCQs ({mcqCount})
+              </button>
+            )}
             <button
               type="button"
               onClick={onJumpSubjective}
@@ -2163,14 +2481,16 @@ function PaperRowCard({
               <PenTool className="w-3.5 h-3.5" />
               Subjective ({subjCount})
             </button>
-            <button
-              type="button"
-              onClick={() => onOpenStudy('scans')}
-              className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-subtle hover:bg-elevated border border-line text-ink-secondary hover:text-ink text-xs font-semibold cursor-pointer transition-colors"
-            >
-              <ImageIcon className="w-3.5 h-3.5" />
-              Scans
-            </button>
+            {solution.originalPageImages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onOpenStudy('scans')}
+                className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-subtle hover:bg-elevated border border-line text-ink-secondary hover:text-ink text-xs font-semibold cursor-pointer transition-colors"
+              >
+                <ImageIcon className="w-3.5 h-3.5" />
+                Scans
+              </button>
+            )}
           </>
         )}
       </div>
@@ -2335,18 +2655,20 @@ function PaperStudyModal({
               <FileText className="w-3.5 h-3.5" />
               Verbatim Question Paper Only
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('scans')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
-                activeTab === 'scans'
-                  ? 'bg-brand text-white shadow-xs'
-                  : 'bg-surface text-ink-secondary hover:text-ink border border-line'
-              }`}
-            >
-              <ImageIcon className="w-3.5 h-3.5" />
-              Original Scanned Pages ({solution.originalPageImages.length})
-            </button>
+            {solution.originalPageImages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('scans')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+                  activeTab === 'scans'
+                    ? 'bg-brand text-white shadow-xs'
+                    : 'bg-surface text-ink-secondary hover:text-ink border border-line'
+                }`}
+              >
+                <ImageIcon className="w-3.5 h-3.5" />
+                Original Scanned Pages ({solution.originalPageImages.length})
+              </button>
+            )}
           </div>
 
           {activeTab === 'verbatim' && (
@@ -2369,7 +2691,7 @@ function PaperStudyModal({
             </button>
           )}
 
-          {activeTab === 'answers' && (
+          {activeTab === 'answers' && solution.sectionA.questions.length > 0 && (
             <button
               type="button"
               onClick={() => setRevealMcqAnswers((prev) => !prev)}
@@ -2416,8 +2738,11 @@ function PaperStudyModal({
             <div className="bg-brand-soft border border-line rounded-xl px-4 py-2.5 flex items-center gap-2 text-xs text-ink">
               <Info className="w-4 h-4 text-brand-ink shrink-0" />
               <span>
-                <strong className="font-semibold">Disclaimer:</strong> All model answers below are
-                AI-prepared exam-oriented study guides, not official university answer keys.
+                <strong className="font-semibold">
+                  AI-Prepared Model Answer – Not Official University Answer:
+                </strong>{' '}
+                All model answers below are AI-prepared exam-oriented study guides, not official
+                university answer keys.
               </span>
             </div>
           )}
@@ -2453,115 +2778,123 @@ function PaperStudyModal({
             </div>
           ) : (
             <>
-              <section className="space-y-3.5">
-                <div className="border-b border-line pb-2">
-                  <h4 className="font-serif text-lg font-bold text-ink">
-                    {solution.sectionA.heading} — {solution.sectionA.subheading}
-                  </h4>
-                  <p className="text-xs text-ink-secondary mt-0.5">
-                    {solution.sectionA.instruction}
-                  </p>
-                </div>
+              {solution.sectionA.questions.length > 0 && (
+                <section className="space-y-3.5">
+                  <div className="border-b border-line pb-2">
+                    <h4 className="font-serif text-lg font-bold text-ink">
+                      {solution.sectionA.heading} — {solution.sectionA.subheading}
+                    </h4>
+                    <p className="text-xs text-ink-secondary mt-0.5">
+                      {solution.sectionA.instruction}
+                    </p>
+                  </div>
 
-                <div className="space-y-3">
-                  {solution.sectionA.questions.map((q) => (
-                    <article
-                      key={q.number}
-                      className="bg-surface border border-line rounded-2xl p-4 space-y-2.5"
-                    >
-                      <p className="text-sm font-semibold text-ink leading-snug">
-                        <span className="font-mono text-brand-ink mr-1.5">{q.number}.</span>
-                        {q.question}
-                      </p>
-                      {q.needsVerificationNote && (
-                        <p className="text-xs text-amber-900 dark:text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-1.5">
-                          <strong>Needs Verification:</strong> {q.needsVerificationNote}
+                  <div className="space-y-3">
+                    {solution.sectionA.questions.map((q) => (
+                      <article
+                        key={q.number}
+                        className="bg-surface border border-line rounded-2xl p-4 space-y-2.5"
+                      >
+                        <p className="text-sm font-semibold text-ink leading-snug">
+                          <span className="font-mono text-brand-ink mr-1.5">{q.number}.</span>
+                          {q.question}
                         </p>
-                      )}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pl-1">
-                        {q.options.map((opt) => {
-                          const isCorrect =
-                            activeTab === 'answers' &&
-                            revealMcqAnswers &&
-                            opt.key === q.correctOption;
-                          return (
-                            <div
-                              key={opt.key}
-                              className={`px-3 py-1.5 rounded-xl text-xs sm:text-[13px] border flex items-start gap-2 ${
-                                isCorrect
-                                  ? 'bg-emerald-600/12 border-emerald-600/40 text-emerald-950 dark:text-emerald-200 font-semibold'
-                                  : 'bg-subtle/60 border-line text-ink-secondary'
-                              }`}
-                            >
-                              <span className="font-mono font-bold uppercase shrink-0">
-                                {opt.key}.
-                              </span>
-                              <span>{opt.text}</span>
-                              {isCorrect && (
-                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 ml-auto mt-0.5" />
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      {activeTab === 'answers' && revealMcqAnswers && (
-                        <div className="pt-2.5 border-t border-line text-xs space-y-1">
-                          <p className="font-semibold text-brand-ink">
-                            Correct Option: ({q.correctOption}) {q.correctAnswer}
+                        {q.needsVerificationNote && (
+                          <p className="text-xs text-amber-900 dark:text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-1.5">
+                            <strong>Needs Verification:</strong> {q.needsVerificationNote}
                           </p>
-                          <p className="text-ink leading-relaxed">{q.explanation}</p>
-                          <p className="text-[11px] font-mono text-ink-muted">
-                            Reference: {q.reference}
-                          </p>
+                        )}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pl-1">
+                          {q.options.map((opt) => {
+                            const isCorrect =
+                              activeTab === 'answers' &&
+                              revealMcqAnswers &&
+                              opt.key === q.correctOption;
+                            return (
+                              <div
+                                key={opt.key}
+                                className={`px-3 py-1.5 rounded-xl text-xs sm:text-[13px] border flex items-start gap-2 ${
+                                  isCorrect
+                                    ? 'bg-emerald-600/12 border-emerald-600/40 text-emerald-950 dark:text-emerald-200 font-semibold'
+                                    : 'bg-subtle/60 border-line text-ink-secondary'
+                                }`}
+                              >
+                                <span className="font-mono font-bold uppercase shrink-0">
+                                  {opt.key}.
+                                </span>
+                                <span>{opt.text}</span>
+                                {isCorrect && (
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 ml-auto mt-0.5" />
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
-                      )}
-                    </article>
-                  ))}
-                </div>
-              </section>
 
-              <section className="space-y-3.5">
-                <div className="border-b border-line pb-2">
-                  <h4 className="font-serif text-lg font-bold text-ink">
-                    {solution.sectionB.heading} — {solution.sectionB.subheading}
-                  </h4>
-                  <p className="text-xs text-ink-secondary mt-0.5">
-                    {solution.sectionB.instruction}
-                  </p>
-                </div>
+                        {activeTab === 'answers' && revealMcqAnswers && (
+                          <div className="pt-2.5 border-t border-line text-xs space-y-1">
+                            <p className="font-semibold text-brand-ink">
+                              Correct Option: ({q.correctOption}) {q.correctAnswer}
+                            </p>
+                            <p className="text-ink leading-relaxed">{q.explanation}</p>
+                            <p className="text-[11px] font-mono text-ink-muted">
+                              Reference: {q.reference}
+                            </p>
+                          </div>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              )}
 
-                <div className="space-y-3">
-                  {solution.sectionB.questions.map((item) => (
-                    <EssayAnswerCard
-                      key={item.number}
-                      item={item}
-                      showAnswer={activeTab === 'answers'}
-                    />
-                  ))}
-                </div>
-              </section>
+              {solution.sectionB.questions.length > 0 && (
+                <section className="space-y-3.5">
+                  <div className="border-b border-line pb-2">
+                    <h4 className="font-serif text-lg font-bold text-ink">
+                      {solution.sectionB.heading}
+                      {solution.sectionB.subheading ? ` — ${solution.sectionB.subheading}` : ''}
+                    </h4>
+                    <p className="text-xs text-ink-secondary mt-0.5">
+                      {solution.sectionB.instruction}
+                    </p>
+                  </div>
 
-              <section className="space-y-3.5">
-                <div className="border-b border-line pb-2">
-                  <h4 className="font-serif text-lg font-bold text-ink">
-                    {solution.sectionC.heading} — {solution.sectionC.subheading}
-                  </h4>
-                  <p className="text-xs text-ink-secondary mt-0.5">
-                    {solution.sectionC.instruction}
-                  </p>
-                </div>
+                  <div className="space-y-3">
+                    {solution.sectionB.questions.map((item) => (
+                      <EssayAnswerCard
+                        key={item.number}
+                        item={item}
+                        showAnswer={activeTab === 'answers'}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
 
-                <div className="space-y-3">
-                  {solution.sectionC.questions.map((item) => (
-                    <EssayAnswerCard
-                      key={item.number}
-                      item={item}
-                      showAnswer={activeTab === 'answers'}
-                    />
-                  ))}
-                </div>
-              </section>
+              {solution.sectionC.questions.length > 0 && (
+                <section className="space-y-3.5">
+                  <div className="border-b border-line pb-2">
+                    <h4 className="font-serif text-lg font-bold text-ink">
+                      {solution.sectionC.heading}
+                      {solution.sectionC.subheading ? ` — ${solution.sectionC.subheading}` : ''}
+                    </h4>
+                    <p className="text-xs text-ink-secondary mt-0.5">
+                      {solution.sectionC.instruction}
+                    </p>
+                  </div>
+
+                  <div className="space-y-3">
+                    {solution.sectionC.questions.map((item) => (
+                      <EssayAnswerCard
+                        key={item.number}
+                        item={item}
+                        showAnswer={activeTab === 'answers'}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
             </>
           )}
         </div>
