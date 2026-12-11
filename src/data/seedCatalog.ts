@@ -44,6 +44,7 @@ import {
   AIAPGET_2020_QUESTIONS,
   AIAPGET_2020_TEST_DEFINITION,
 } from './aiapget2020Paper';
+import { THORAX_ANATOMY_STUDY_NOTE } from './anatomyThoraxNotes';
 
 export const VISUAL_ASSETS = {
   readingRoom: '/src/assets/images/clay_cbt_engine_1796732317750.jpg',
@@ -553,6 +554,7 @@ The unprejudiced observer perceives nothing in each individual disease except th
     authorName: 'AYUSH Universe Academic Editorial Board',
     updatedLabel: '2026-11-20',
   },
+  THORAX_ANATOMY_STUDY_NOTE,
   {
     id: 'note_rep_comparative',
     streamId: 'homoeopathy',

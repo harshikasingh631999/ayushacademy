@@ -14,6 +14,8 @@ import {
   Layers,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
+import { THORAX_ANATOMY_NOTE_ID } from '../data/anatomyThoraxNotes';
+import { ThoraxAnatomyNotesRenderer } from './ThoraxAnatomyNotesRenderer';
 import {
   YEAR_PAGE_TITLES,
   slugifySegment,
@@ -245,9 +247,13 @@ function NoteAccordionList({
                     {note.summary}
                   </p>
                 )}
-                <div className="text-sm text-[#173329] dark:text-[#DCF0E6] whitespace-pre-line leading-relaxed bg-[#F8FCF9] dark:bg-[#182A23] border border-[#E5F0E9] dark:border-[#243B32] rounded-xl p-4">
-                  {note.content}
-                </div>
+                {note.id === THORAX_ANATOMY_NOTE_ID ? (
+                  <ThoraxAnatomyNotesRenderer />
+                ) : (
+                  <div className="text-sm text-[#173329] dark:text-[#DCF0E6] whitespace-pre-line leading-relaxed bg-[#F8FCF9] dark:bg-[#182A23] border border-[#E5F0E9] dark:border-[#243B32] rounded-xl p-4">
+                    {note.content}
+                  </div>
+                )}
                 {note.bibliography && (
                   <p className="text-xs text-[#5B776B] dark:text-[#8FAEA0]">
                     Reference: {note.bibliography}

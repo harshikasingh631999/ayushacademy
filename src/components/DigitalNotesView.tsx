@@ -10,6 +10,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
+import { THORAX_ANATOMY_NOTE_ID } from '../data/anatomyThoraxNotes';
+import { ThoraxAnatomyNotesRenderer } from './ThoraxAnatomyNotesRenderer';
 import { BHMS_SUBJECTS, NOTE_CATEGORIES, type StudyNote } from '../types/academy';
 
 function RenderFormattedNote({ content }: { content: string }) {
@@ -165,7 +167,7 @@ export function DigitalNotesView() {
       if (formatFilter !== 'all' && n.format !== formatFilter) return false;
       if (search.trim()) {
         const q = search.toLowerCase();
-        const hay = `${n.title} ${n.subjectName} ${n.topic} ${n.competencyCode} ${n.summary} ${n.category}`.toLowerCase();
+        const hay = `${n.title} ${n.subjectName} ${n.unit} ${n.chapter} ${n.topic} ${n.competencyCode} ${n.summary} ${n.category} ${n.content}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -400,9 +402,13 @@ export function DigitalNotesView() {
                 </div>
               )}
 
-              <div className="max-w-[70ch]">
-                <RenderFormattedNote content={activeNote.content} />
-              </div>
+              {activeNote.id === THORAX_ANATOMY_NOTE_ID ? (
+                <ThoraxAnatomyNotesRenderer />
+              ) : (
+                <div className="max-w-[70ch]">
+                  <RenderFormattedNote content={activeNote.content} />
+                </div>
+              )}
 
               <div className="mt-10 pt-6 border-t border-line space-y-4">
                 <div>
