@@ -12,6 +12,11 @@ import {
 import { useAcademy } from '../context/AcademyContext';
 import { THORAX_ANATOMY_NOTE_ID } from '../data/anatomyThoraxNotes';
 import { ThoraxAnatomyNotesRenderer } from './ThoraxAnatomyNotesRenderer';
+import {
+  PATHOLOGY_INFLAMMATION_FULL_SEARCH_TEXT,
+  PATHOLOGY_INFLAMMATION_NOTE_ID,
+} from '../data/pathologyInflammationNotes';
+import { PathologyInflammationNotesRenderer } from './PathologyInflammationNotesRenderer';
 import { BHMS_SUBJECTS, NOTE_CATEGORIES, type StudyNote } from '../types/academy';
 
 function RenderFormattedNote({ content }: { content: string }) {
@@ -167,7 +172,11 @@ export function DigitalNotesView() {
       if (formatFilter !== 'all' && n.format !== formatFilter) return false;
       if (search.trim()) {
         const q = search.toLowerCase();
-        const hay = `${n.title} ${n.subjectName} ${n.unit} ${n.chapter} ${n.topic} ${n.competencyCode} ${n.summary} ${n.category} ${n.content}`.toLowerCase();
+        const searchableBody =
+          n.id === PATHOLOGY_INFLAMMATION_NOTE_ID
+            ? PATHOLOGY_INFLAMMATION_FULL_SEARCH_TEXT
+            : n.content;
+        const hay = `${n.title} ${n.subjectName} ${n.unit} ${n.chapter} ${n.topic} ${n.competencyCode} ${n.summary} ${n.category} ${searchableBody}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -404,6 +413,8 @@ export function DigitalNotesView() {
 
               {activeNote.id === THORAX_ANATOMY_NOTE_ID ? (
                 <ThoraxAnatomyNotesRenderer />
+              ) : activeNote.id === PATHOLOGY_INFLAMMATION_NOTE_ID ? (
+                <PathologyInflammationNotesRenderer />
               ) : (
                 <div className="max-w-[70ch]">
                   <RenderFormattedNote content={activeNote.content} />

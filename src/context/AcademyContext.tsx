@@ -30,6 +30,7 @@ import {
 } from '../data/seedCatalog';
 import { VERIFIED_UPLOADED_UNIVERSITY_PAPERS } from '../data/verifiedUniversityPapers';
 import { isLegacyAnatomyThoraxNote } from '../data/anatomyThoraxNotes';
+import { isLegacyPathologyNote } from '../data/pathologyInflammationNotes';
 import {
   buildAppPath,
   parsePathname,
@@ -369,7 +370,9 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
   }, [liveCurriculumNodes, activeStreamId, isFacultyOrAdmin]);
 
   const notes = useMemo(() => {
-    const cleanedLiveNotes = liveNotes.filter((n) => !isLegacyAnatomyThoraxNote(n));
+    const cleanedLiveNotes = liveNotes.filter(
+      (n) => !isLegacyAnatomyThoraxNote(n) && !isLegacyPathologyNote(n)
+    );
     const merged = mergeById(INITIAL_NOTES, cleanedLiveNotes);
     return merged.filter(
       (n) => n.streamId === activeStreamId && (n.approvalStatus === 'published' || isFacultyOrAdmin)

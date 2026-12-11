@@ -16,6 +16,8 @@ import {
 import { useAcademy } from '../context/AcademyContext';
 import { THORAX_ANATOMY_NOTE_ID } from '../data/anatomyThoraxNotes';
 import { ThoraxAnatomyNotesRenderer } from './ThoraxAnatomyNotesRenderer';
+import { PATHOLOGY_INFLAMMATION_NOTE_ID } from '../data/pathologyInflammationNotes';
+import { PathologyInflammationNotesRenderer } from './PathologyInflammationNotesRenderer';
 import {
   YEAR_PAGE_TITLES,
   slugifySegment,
@@ -249,6 +251,8 @@ function NoteAccordionList({
                 )}
                 {note.id === THORAX_ANATOMY_NOTE_ID ? (
                   <ThoraxAnatomyNotesRenderer />
+                ) : note.id === PATHOLOGY_INFLAMMATION_NOTE_ID ? (
+                  <PathologyInflammationNotesRenderer />
                 ) : (
                   <div className="text-sm text-[#173329] dark:text-[#DCF0E6] whitespace-pre-line leading-relaxed bg-[#F8FCF9] dark:bg-[#182A23] border border-[#E5F0E9] dark:border-[#243B32] rounded-xl p-4">
                     {note.content}
