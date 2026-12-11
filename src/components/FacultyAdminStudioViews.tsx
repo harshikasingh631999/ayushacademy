@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   BarChart3,
   CheckCircle2,
+  CreditCard,
   Database,
   FileCheck2,
   FileText,
@@ -16,6 +17,7 @@ import { useAcademy } from '../context/AcademyContext';
 import { AdminAiapgetPapersPanel } from './AdminAiapgetPapersPanel';
 import { AdminUniversityPyqPanel } from './AdminUniversityPyqPanel';
 import { AdminStudentAnalyticsPanel } from './AdminStudentAnalyticsPanel';
+import { NtetAccessAdminPanel } from './ntet/NtetAccessAdminPanel';
 import {
   createCurriculumNodeDocument,
   createNoteDocument,
@@ -752,6 +754,7 @@ export function AdminConsoleView() {
     | 'approvals'
     | 'users'
     | 'streams'
+    | 'ntet-access'
     | 'audit'
   >('student-analytics');
   const [users, setUsers] = useState<UserProfile[]>([]);
@@ -917,6 +920,18 @@ export function AdminConsoleView() {
         )}
         <button
           type="button"
+          onClick={() => setTab('ntet-access')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+            tab === 'ntet-access'
+              ? 'bg-surface text-brand-ink shadow-xs'
+              : 'text-ink-secondary hover:text-ink'
+          }`}
+        >
+          <CreditCard className="w-3.5 h-3.5" />
+          NTET Paid Access
+        </button>
+        <button
+          type="button"
           onClick={() => setTab('audit')}
           className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
             tab === 'audit'
@@ -934,6 +949,14 @@ export function AdminConsoleView() {
       {tab === 'university-pyqs' && <AdminUniversityPyqPanel />}
 
       {tab === 'aiapget-papers' && <AdminAiapgetPapersPanel />}
+
+      {tab === 'ntet-access' && (
+        <NtetAccessAdminPanel
+          adminUid={firebaseUser.uid}
+          adminEmail={profile.email}
+          onNotify={showToast}
+        />
+      )}
 
       {tab === 'approvals' && (
         <div className="space-y-4">

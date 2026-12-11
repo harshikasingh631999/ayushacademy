@@ -152,6 +152,15 @@ const VIEW_SEO_MAP: Record<AppView, RouteSeoConfig> = {
     schemaType: 'collection',
     educationalLevel: 'BHMS & AIAPGET',
   },
+  ntet: {
+    title: 'NTET Homoeopathy CBT Mock Tests & Previous Year Papers | AYUSH Universe',
+    description:
+      'Practice NTET Homoeopathy (National Teachers Eligibility Test) in authentic NTA-style CBT mode with live countdown timer, 5-state question palette, verified answer keys, and subject-wise performance analysis.',
+    ogType: 'website',
+    breadcrumbLabel: 'NTET Homoeopathy',
+    schemaType: 'collection',
+    educationalLevel: 'AYUSH Faculty & PG Aspirants',
+  },
   'university-exam': {
     title: 'BHMS University Exam Writing Strategy & Prep | AYUSH Universe',
     description:

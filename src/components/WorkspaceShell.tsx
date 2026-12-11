@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Award,
   BarChart3,
   BookOpen,
   CalendarDays,
@@ -76,6 +77,7 @@ const DASHBOARD_PRIMARY_ITEMS: {
   { view: 'final-bhms-pyqs', label: 'Final BHMS PYQs', icon: GraduationCap },
   { view: 'aiapget', label: 'AIAPGET Prep', icon: Target, hasChevron: true },
   { view: 'aiapget-pyq', label: 'AIAPGET PYQs', icon: FileText },
+  { view: 'ntet', label: 'NTET Homoeopathy', icon: Award },
   { view: 'tests', label: 'Mock Tests', icon: ClipboardCheck },
   { view: 'notes', label: 'Notes & Resources', icon: FolderOpen },
   { view: 'revision', label: 'Performance', icon: BarChart3 },

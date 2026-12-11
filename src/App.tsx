@@ -18,6 +18,7 @@ import { ThirdBhmsOrganonPyqSection } from './components/ThirdBhmsOrganonPyqSect
 import { FinalBhmsPyqSection } from './components/FinalBhmsPyqSection';
 import { TestEngineView } from './components/TestEngineView';
 import { AiapgetPrepView } from './components/AiapgetPrepView';
+import { NtetSectionView } from './components/ntet/NtetSectionView';
 import {
   ClinicalCaseLearningView,
   PracticalVivaView,
@@ -89,6 +90,7 @@ function AcademyRouter() {
           {activeView === 'third-bhms-organon-pyqs' && <ThirdBhmsOrganonPyqSection />}
           {activeView === 'final-bhms-pyqs' && <FinalBhmsPyqSection />}
           {activeView === 'aiapget-pyq' && <AiapgetPyqView />}
+          {activeView === 'ntet' && <NtetSectionView />}
           {activeView === 'tests' && <TestEngineView />}
           {activeView === 'aiapget' && <AiapgetPrepView />}
           {activeView === 'university-exam' && <UniversityExamPrepView />}

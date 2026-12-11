@@ -96,21 +96,17 @@ export function McqPracticeView() {
 
   const handleSelectOption = (q: QuestionItem, idx: number) => {
     if (mode === 'timed' && submittedTimed) return;
-    if (mode !== 'timed' && answers[q.id] !== undefined) return;
+    // Lock selection once an answer has been chosen and instant feedback is revealed
+    if (answers[q.id] !== undefined) return;
     setAnswers((prev) => ({ ...prev, [q.id]: idx }));
-    if (mode !== 'timed' && idx !== q.correctIndex) {
+    const hasVerifiedKey = q.correctIndex >= 0 && q.correctIndex < q.options.length;
+    if (hasVerifiedKey && idx !== q.correctIndex) {
       void recordIncorrectQuestion(q);
     }
   };
 
   const handleSubmitTimed = () => {
     setSubmittedTimed(true);
-    mcqPool.forEach((q) => {
-      const chosen = answers[q.id];
-      if (chosen !== undefined && chosen !== q.correctIndex) {
-        void recordIncorrectQuestion(q);
-      }
-    });
     showToast('Timed practice session graded.');
   };
 
@@ -171,7 +167,7 @@ export function McqPracticeView() {
           <span>
             Attempted: <strong className="text-ink">{answeredCount}</strong>/{mcqPool.length}
           </span>
-          {(mode !== 'timed' || submittedTimed) && answeredCount > 0 && (
+          {answeredCount > 0 && (
             <span>
               Accuracy:{' '}
               <strong className="text-brand-ink">
@@ -304,7 +300,11 @@ export function McqPracticeView() {
         <div className="space-y-5">
           {mcqPool.map((q, qIdx) => {
             const chosen = answers[q.id];
-            const reveal = mode === 'timed' ? submittedTimed : chosen !== undefined;
+            const hasChosen = chosen !== undefined;
+            const hasVerifiedKey = q.correctIndex >= 0 && q.correctIndex < q.options.length;
+            const reveal = hasChosen || (mode === 'timed' && submittedTimed);
+            const isSelectionCorrect = hasChosen && hasVerifiedKey && chosen === q.correctIndex;
+            const storedExplanation = (q.explanation || '').trim();
             const isBookmarked = bookmarkedIds.has(q.id);
             const sourceMeta = SOURCE_TYPE_META[q.sourceType];
 
@@ -355,30 +355,32 @@ export function McqPracticeView() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {q.options.map((opt, oIdx) => {
                     const isPicked = chosen === oIdx;
-                    const isCorrect = oIdx === q.correctIndex;
+                    const isCorrect = hasVerifiedKey && oIdx === q.correctIndex;
+                    const isLocked = hasChosen || (mode === 'timed' && submittedTimed);
                     let cls =
-                      'bg-subtle border-line text-ink hover:border-brand/60';
+                      'bg-subtle border-line text-ink hover:border-brand/60 cursor-pointer';
 
                     if (reveal) {
                       if (isCorrect) {
                         cls =
-                          'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-600 dark:border-emerald-500 text-emerald-900 dark:text-emerald-200 font-medium';
-                      } else if (isPicked && !isCorrect) {
+                          'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-600 dark:border-emerald-500 text-emerald-900 dark:text-emerald-200 font-semibold cursor-default';
+                      } else if (isPicked && !isCorrect && hasVerifiedKey) {
                         cls =
-                          'bg-red-50 dark:bg-red-950/50 border-red-600 dark:border-red-500 text-red-900 dark:text-red-200';
+                          'bg-red-50 dark:bg-red-950/50 border-red-600 dark:border-red-500 text-red-900 dark:text-red-200 font-semibold cursor-default';
+                      } else if (isPicked) {
+                        cls = 'bg-brand-soft border-brand text-brand-ink font-medium cursor-default';
                       } else {
-                        cls = 'bg-subtle border-line text-ink-secondary opacity-75';
+                        cls = 'bg-subtle border-line text-ink-secondary opacity-75 cursor-default';
                       }
-                    } else if (isPicked) {
-                      cls = 'bg-brand-soft border-brand text-brand-ink font-medium';
                     }
 
                     return (
                       <button
                         key={oIdx}
                         type="button"
+                        disabled={isLocked}
                         onClick={() => handleSelectOption(q, oIdx)}
-                        className={`text-left px-4 py-3 rounded-xl border text-sm transition-colors flex items-start justify-between gap-2 cursor-pointer ${cls}`}
+                        className={`text-left px-4 py-3 rounded-xl border text-sm transition-colors flex items-start justify-between gap-2 ${cls}`}
                       >
                         <span>
                           <span className="font-mono text-xs mr-2">
@@ -389,7 +391,7 @@ export function McqPracticeView() {
                         {reveal && isCorrect && (
                           <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                         )}
-                        {reveal && isPicked && !isCorrect && (
+                        {reveal && hasVerifiedKey && isPicked && !isCorrect && (
                           <XCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
                         )}
                       </button>
@@ -398,15 +400,47 @@ export function McqPracticeView() {
                 </div>
 
                 {reveal && (
-                  <div className="mt-4 pt-4 border-t border-line bg-subtle p-4 rounded-xl text-sm space-y-2">
-                    <p className="text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-400">
-                      Correct Answer: Option {String.fromCharCode(65 + q.correctIndex)}
-                    </p>
-                    <p className="text-ink leading-relaxed">{q.explanation}</p>
-                    <p className="text-xs text-ink-secondary">
-                      Reference: {q.reference} · {q.examName}
-                      {q.pyqYear > 0 ? ` (${q.pyqYear})` : ''}
-                    </p>
+                  <div className="mt-4 space-y-2.5" aria-live="polite">
+                    {hasChosen && hasVerifiedKey && (
+                      <div
+                        className={`rounded-xl border px-3.5 py-2.5 flex items-center gap-2 text-xs sm:text-sm font-semibold ${
+                          isSelectionCorrect
+                            ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500/70 dark:border-emerald-600 text-emerald-900 dark:text-emerald-200'
+                            : 'bg-red-50 dark:bg-red-950/50 border-red-500/70 dark:border-red-600 text-red-900 dark:text-red-200'
+                        }`}
+                      >
+                        {isSelectionCorrect ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        ) : (
+                          <XCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
+                        )}
+                        <span>
+                          {isSelectionCorrect
+                            ? 'Correct Answer!'
+                            : 'Incorrect Answer! Correct answer is highlighted in green.'}
+                        </span>
+                      </div>
+                    )}
+
+                    {(storedExplanation.length > 0 || (q.reference && q.reference.trim().length > 0)) && (
+                      <div className="border border-line bg-subtle p-4 rounded-xl text-sm space-y-1.5">
+                        {storedExplanation.length > 0 && (
+                          <>
+                            <p className="text-xs font-mono font-semibold text-brand-ink">
+                              Explanation
+                            </p>
+                            <p className="text-ink leading-relaxed">{storedExplanation}</p>
+                          </>
+                        )}
+                        {q.reference && q.reference.trim().length > 0 && (
+                          <p className="text-xs text-ink-secondary">
+                            Reference: {q.reference}
+                            {q.examName ? ` · ${q.examName}` : ''}
+                            {q.pyqYear > 0 ? ` (${q.pyqYear})` : ''}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
 

@@ -12,6 +12,7 @@ import {
   ExternalLink,
   FileText,
   Layers,
+  XCircle,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 import { THORAX_ANATOMY_NOTE_ID } from '../data/anatomyThoraxNotes';
@@ -347,40 +348,79 @@ function PracticeQuestionList({
             </p>
 
             {q.questionFormat === 'mcq' && q.options.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {q.options.map((opt, optIdx) => {
-                  const isSelected = chosen === optIdx;
-                  const isCorrectOption = hasVerifiedAnswer && optIdx === q.correctIndex;
-                  let tone =
-                    'bg-[#F8FCF9] dark:bg-[#182A23] border-[#DCEAE0] dark:border-[#243B32] text-[#173329] dark:text-[#DCF0E6] hover:border-[#9EC6B0]';
-                  if (hasChosen) {
-                    if (isCorrectOption) {
-                      tone =
-                        'bg-[#E8F6EE] dark:bg-[#173528] border-[#167B56] dark:border-[#34D399] text-[#0E4A34] dark:text-[#A7F3D0] font-semibold';
-                    } else if (isSelected) {
-                      tone =
-                        'bg-red-50 dark:bg-red-950/30 border-red-400 dark:border-red-700 text-red-900 dark:text-red-200';
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {q.options.map((opt, optIdx) => {
+                    const isSelected = chosen === optIdx;
+                    const isCorrectOption = hasVerifiedAnswer && optIdx === q.correctIndex;
+                    const isIncorrectSelected =
+                      hasChosen && hasVerifiedAnswer && isSelected && !isCorrectOption;
+                    let tone =
+                      'bg-[#F8FCF9] dark:bg-[#182A23] border-[#DCEAE0] dark:border-[#243B32] text-[#173329] dark:text-[#DCF0E6] hover:border-[#9EC6B0] cursor-pointer';
+                    if (hasChosen) {
+                      if (isCorrectOption) {
+                        tone =
+                          'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-600 dark:border-emerald-500 text-emerald-950 dark:text-emerald-100 font-semibold cursor-default';
+                      } else if (isIncorrectSelected) {
+                        tone =
+                          'bg-red-50 dark:bg-red-950/50 border-red-600 dark:border-red-500 text-red-950 dark:text-red-100 font-semibold cursor-default';
+                      } else {
+                        tone =
+                          'bg-[#F8FCF9] dark:bg-[#182A23] border-[#DCEAE0] dark:border-[#243B32] text-[#5B776B] dark:text-[#8FAEA0] opacity-80 cursor-default';
+                      }
                     }
-                  }
-                  return (
-                    <button
-                      key={optIdx}
-                      type="button"
-                      onClick={() => {
-                        setSelectedAnswers((prev) => ({ ...prev, [q.id]: optIdx }));
-                        if (hasVerifiedAnswer && optIdx !== q.correctIndex) {
-                          onRecordIncorrect(q);
-                        }
-                      }}
-                      className={`text-left px-4 py-3 rounded-xl border text-xs sm:text-sm transition-colors cursor-pointer ${tone}`}
-                    >
-                      <span className="font-mono font-bold mr-2">
-                        {String.fromCharCode(65 + optIdx)}.
-                      </span>
-                      {opt}
-                    </button>
-                  );
-                })}
+                    return (
+                      <button
+                        key={optIdx}
+                        type="button"
+                        disabled={hasChosen}
+                        onClick={() => {
+                          if (hasChosen) return;
+                          setSelectedAnswers((prev) => ({ ...prev, [q.id]: optIdx }));
+                          if (hasVerifiedAnswer && optIdx !== q.correctIndex) {
+                            onRecordIncorrect(q);
+                          }
+                        }}
+                        className={`text-left px-4 py-3 rounded-xl border text-xs sm:text-sm transition-colors flex items-start justify-between gap-2 ${tone}`}
+                      >
+                        <span>
+                          <span className="font-mono font-bold mr-2">
+                            {String.fromCharCode(65 + optIdx)}.
+                          </span>
+                          {opt}
+                        </span>
+                        {hasChosen && isCorrectOption && (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                        )}
+                        {isIncorrectSelected && (
+                          <XCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {hasChosen && hasVerifiedAnswer && (
+                  <div
+                    aria-live="polite"
+                    className={`rounded-xl border px-3.5 py-2.5 flex items-center gap-2 text-xs sm:text-sm font-semibold ${
+                      chosen === q.correctIndex
+                        ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500/70 dark:border-emerald-600 text-emerald-900 dark:text-emerald-200'
+                        : 'bg-red-50 dark:bg-red-950/50 border-red-500/70 dark:border-red-600 text-red-900 dark:text-red-200'
+                    }`}
+                  >
+                    {chosen === q.correctIndex ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    ) : (
+                      <XCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
+                    )}
+                    <span>
+                      {chosen === q.correctIndex
+                        ? 'Correct Answer!'
+                        : 'Incorrect Answer! Correct answer is highlighted in green.'}
+                    </span>
+                  </div>
+                )}
               </div>
             ) : (
               <div>
@@ -396,24 +436,26 @@ function PracticeQuestionList({
               </div>
             )}
 
-            {(hasChosen || revealed) && (q.explanation || q.modelAnswer) && (
-              <div className="p-4 rounded-xl bg-[#F4F9F6] dark:bg-[#172821] border border-[#DDECE2] dark:border-[#243B32] space-y-1.5 text-xs sm:text-sm text-[#244337] dark:text-[#C4DDD1]">
-                {q.modelAnswer && (
-                  <p className="whitespace-pre-line leading-relaxed">{q.modelAnswer}</p>
-                )}
-                {q.explanation && (
-                  <p className="leading-relaxed">
-                    <strong className="text-[#112A22] dark:text-white">Explanation: </strong>
-                    {q.explanation}
-                  </p>
-                )}
-                {q.reference && (
-                  <p className="text-xs text-[#5B776B] dark:text-[#8FAEA0]">
-                    Reference: {q.reference}
-                  </p>
-                )}
-              </div>
-            )}
+            {(hasChosen || revealed) &&
+              ((q.explanation && q.explanation.trim().length > 0) ||
+                (q.modelAnswer && q.modelAnswer.trim().length > 0)) && (
+                <div className="p-4 rounded-xl bg-[#F4F9F6] dark:bg-[#172821] border border-[#DDECE2] dark:border-[#243B32] space-y-1.5 text-xs sm:text-sm text-[#244337] dark:text-[#C4DDD1]">
+                  {q.modelAnswer && q.modelAnswer.trim().length > 0 && (
+                    <p className="whitespace-pre-line leading-relaxed">{q.modelAnswer}</p>
+                  )}
+                  {q.explanation && q.explanation.trim().length > 0 && (
+                    <p className="leading-relaxed">
+                      <strong className="text-[#112A22] dark:text-white">Explanation: </strong>
+                      {q.explanation}
+                    </p>
+                  )}
+                  {q.reference && q.reference.trim().length > 0 && (
+                    <p className="text-xs text-[#5B776B] dark:text-[#8FAEA0]">
+                      Reference: {q.reference}
+                    </p>
+                  )}
+                </div>
+              )}
           </div>
         );
       })}

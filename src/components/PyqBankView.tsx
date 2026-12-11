@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, CheckCircle2, Eye, EyeOff, GraduationCap, Info, ShieldCheck } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Eye, EyeOff, GraduationCap, Info, ShieldCheck, XCircle } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 import { BHMS_SUBJECTS, SOURCE_TYPE_META, type QuestionSourceType } from '../types/academy';
 import { FINAL_BHMS_TOTAL_PAPERS, FINAL_BHMS_TOTAL_QUESTIONS } from '../data/finalBhmsPyq';
@@ -192,41 +192,92 @@ export function PyqBankView() {
 
                 <p className="text-base font-medium text-ink leading-relaxed">{q.prompt}</p>
 
-                {q.questionFormat === 'mcq' && q.options.length > 0 && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {q.options.map((opt, idx) => {
-                      const showResult = picked !== undefined || isRevealed;
-                      const isCorrect = idx === q.correctIndex;
-                      const isPicked = picked === idx;
-                      let style = 'bg-subtle border-line text-ink hover:border-brand/60';
-                      if (showResult && isCorrect) {
-                        style =
-                          'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-600 dark:border-emerald-500 text-emerald-900 dark:text-emerald-200 font-medium';
-                      } else if (showResult && isPicked && !isCorrect) {
-                        style =
-                          'bg-red-50 dark:bg-red-950/50 border-red-600 dark:border-red-500 text-red-900 dark:text-red-200';
-                      }
-                      return (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => setSelectedOptions((prev) => ({ ...prev, [q.id]: idx }))}
-                          className={`text-left px-3.5 py-2.5 rounded-xl border text-sm flex items-center justify-between gap-2 cursor-pointer ${style}`}
-                        >
-                          <span>
-                            <span className="font-mono text-xs mr-2">
-                              {String.fromCharCode(65 + idx)}.
+                {q.questionFormat === 'mcq' && q.options.length > 0 && (() => {
+                  const hasVerifiedKey = q.correctIndex >= 0 && q.correctIndex < q.options.length;
+                  const showResult = picked !== undefined || isRevealed;
+                  const isSelectionCorrect = picked !== undefined && hasVerifiedKey && picked === q.correctIndex;
+                  const storedExplanation = (q.explanation || '').trim();
+
+                  return (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {q.options.map((opt, idx) => {
+                          const isCorrect = hasVerifiedKey && idx === q.correctIndex;
+                          const isPicked = picked === idx;
+                          let style = 'bg-subtle border-line text-ink hover:border-brand/60 cursor-pointer';
+                          if (showResult) {
+                            if (isCorrect) {
+                              style =
+                                'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-600 dark:border-emerald-500 text-emerald-900 dark:text-emerald-200 font-semibold cursor-default';
+                            } else if (isPicked && !isCorrect && hasVerifiedKey) {
+                              style =
+                                'bg-red-50 dark:bg-red-950/50 border-red-600 dark:border-red-500 text-red-900 dark:text-red-200 font-semibold cursor-default';
+                            } else {
+                              style = 'bg-subtle border-line text-ink-secondary opacity-80 cursor-default';
+                            }
+                          }
+                          return (
+                            <button
+                              key={idx}
+                              type="button"
+                              disabled={picked !== undefined}
+                              onClick={() => {
+                                if (picked !== undefined) return;
+                                setSelectedOptions((prev) => ({ ...prev, [q.id]: idx }));
+                              }}
+                              className={`text-left px-3.5 py-2.5 rounded-xl border text-sm flex items-center justify-between gap-2 ${style}`}
+                            >
+                              <span>
+                                <span className="font-mono text-xs mr-2">
+                                  {String.fromCharCode(65 + idx)}.
+                                </span>
+                                {opt}
+                              </span>
+                              {showResult && isCorrect && (
+                                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                              )}
+                              {showResult && hasVerifiedKey && isPicked && !isCorrect && (
+                                <XCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {picked !== undefined && hasVerifiedKey && (
+                        <div className="space-y-2" aria-live="polite">
+                          <div
+                            className={`rounded-xl border px-3.5 py-2.5 flex items-center gap-2 text-xs sm:text-sm font-semibold ${
+                              isSelectionCorrect
+                                ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500/70 dark:border-emerald-600 text-emerald-900 dark:text-emerald-200'
+                                : 'bg-red-50 dark:bg-red-950/50 border-red-500/70 dark:border-red-600 text-red-900 dark:text-red-200'
+                            }`}
+                          >
+                            {isSelectionCorrect ? (
+                              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            ) : (
+                              <XCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
+                            )}
+                            <span>
+                              {isSelectionCorrect
+                                ? 'Correct Answer!'
+                                : 'Incorrect Answer! Correct answer is highlighted in green.'}
                             </span>
-                            {opt}
-                          </span>
-                          {showResult && isCorrect && (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          </div>
+
+                          {!isRevealed && storedExplanation.length > 0 && (
+                            <div className="p-3.5 bg-subtle border border-line rounded-xl text-xs sm:text-sm space-y-1">
+                              <p className="text-xs font-mono font-semibold text-brand-ink">
+                                Explanation
+                              </p>
+                              <p className="text-ink leading-relaxed">{storedExplanation}</p>
+                            </div>
                           )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-line">
                   <span className="text-xs text-ink-secondary">Topic: {q.topic}</span>

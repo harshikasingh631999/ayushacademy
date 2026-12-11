@@ -326,6 +326,189 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["streamId", "course", "profYear", "universityName", "examYear", "examType", "paperNumber", "subjectCode", "subjectName", "title", "pdfUrl", "pdfFileName", "fileSizeBytes", "notes", "approvalStatus", "authorUid", "createdAt", "updatedAt"]
+    },
+    "NtetTest": {
+      "title": "NTET Homoeopathy CBT Test",
+      "description": "Structured NTET Homoeopathy examination paper metadata (text-only MCQs; never exposes uploaded PDF/DOCX source files to students).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 1200 },
+        "category": { "type": "string", "enum": ["previous_year", "full_mock", "subject_wise", "practice"] },
+        "examYear": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "published", "upcoming"] },
+        "durationMins": { "type": "number" },
+        "marksPerQuestion": { "type": "number" },
+        "negativeMarks": { "type": "number" },
+        "allowRetake": { "type": "boolean" },
+        "allowAnswerReview": { "type": "boolean" },
+        "instructions": { "type": "string", "minLength": 0, "maxLength": 4000 },
+        "totalQuestions": { "type": "number" },
+        "totalMarks": { "type": "number" },
+        "allVerified": { "type": "boolean" },
+        "sourceNote": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "isSeed": { "type": "boolean" },
+        "deleted": { "type": "boolean" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "category", "examYear", "status", "durationMins", "marksPerQuestion", "negativeMarks", "allowRetake", "instructions", "totalQuestions", "totalMarks", "allVerified", "authorUid", "createdAt", "updatedAt"]
+    },
+    "NtetTestQuestion": {
+      "title": "NTET Homoeopathy Question",
+      "description": "Individual verified MCQ belonging to an NTET Homoeopathy CBT test.",
+      "type": "object",
+      "properties": {
+        "questionNumber": { "type": "number" },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 3000 },
+        "options": { "type": "array", "items": { "type": "string" } },
+        "correctIndex": { "type": "number" },
+        "explanation": { "type": "string", "minLength": 0, "maxLength": 3000 },
+        "verified": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["questionNumber", "subject", "prompt", "options", "correctIndex", "explanation", "verified", "updatedAt"]
+    },
+    "NtetSession": {
+      "title": "NTET Active CBT Exam Session",
+      "description": "Private auto-saved candidate examination state for timer persistence and recovery across refreshes.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "testId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "testTitle": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "startedAtMs": { "type": "number" },
+        "durationSec": { "type": "number" },
+        "remainingSec": { "type": "number" },
+        "currentIndex": { "type": "number" },
+        "answers": { "type": "object" },
+        "visited": { "type": "object" },
+        "markedForReview": { "type": "object" },
+        "submitted": { "type": "boolean" },
+        "attemptId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAtMs": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "testId", "testTitle", "startedAtMs", "durationSec", "remainingSec", "currentIndex", "answers", "visited", "markedForReview", "submitted", "attemptId", "updatedAtMs", "updatedAt"]
+    },
+    "NtetAttempt": {
+      "title": "NTET Completed Exam Attempt",
+      "description": "Immutable candidate NTET CBT attempt with score, accuracy, timing, and subject-wise breakdown.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "testId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "testTitle": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "category": { "type": "string", "enum": ["previous_year", "full_mock", "subject_wise", "practice"] },
+        "examYear": { "type": "number" },
+        "score": { "type": "number" },
+        "maxScore": { "type": "number" },
+        "correctCount": { "type": "number" },
+        "incorrectCount": { "type": "number" },
+        "unattemptedCount": { "type": "number" },
+        "accuracy": { "type": "number" },
+        "timeSpentSec": { "type": "number" },
+        "totalDurationSec": { "type": "number" },
+        "answers": { "type": "object" },
+        "subjectStats": { "type": "array", "items": { "type": "object" } },
+        "status": { "type": "string", "enum": ["completed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "testId", "testTitle", "category", "examYear", "score", "maxScore", "correctCount", "incorrectCount", "unattemptedCount", "accuracy", "timeSpentSec", "totalDurationSec", "answers", "subjectStats", "status", "createdAt"]
+    },
+    "CourseConfig": {
+      "title": "Paid Course Configuration",
+      "description": "Publicly readable course pricing, syllabus overview, and manual payment instructions editable only by authorized admins.",
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "subtitle": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 2000 },
+        "priceInr": { "type": "number" },
+        "originalPriceInr": { "type": "number" },
+        "currency": { "type": "string", "enum": ["INR"] },
+        "defaultValidityDays": { "type": "number" },
+        "upiId": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "upiAccountName": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "bankDetails": { "type": "string", "minLength": 0, "maxLength": 600 },
+        "paymentInstructions": { "type": "string", "minLength": 0, "maxLength": 2000 },
+        "supportContact": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["courseId", "title", "subtitle", "description", "priceInr", "originalPriceInr", "currency", "defaultValidityDays", "upiId", "upiAccountName", "bankDetails", "paymentInstructions", "supportContact", "active", "updatedAt", "updatedBy"]
+    },
+    "CoursePaymentRequest": {
+      "title": "Paid Course Purchase Request",
+      "description": "Manual payment verification submission created by an authenticated student and reviewed exclusively by admins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "courseId": { "type": "string", "enum": ["ntet_homoeopathy"] },
+        "studentName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "studentEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "mobileNumber": { "type": "string", "minLength": 7, "maxLength": 20 },
+        "transactionId": { "type": "string", "minLength": 4, "maxLength": 100 },
+        "amountPaid": { "type": "number" },
+        "screenshotFileName": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "paymentStatus": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "adminNote": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "validityDays": { "type": "number" },
+        "expiryDate": { "type": "string", "format": "date-time" },
+        "submittedAt": { "type": "string", "format": "date-time" },
+        "reviewedAt": { "type": "string", "format": "date-time" },
+        "reviewedBy": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "reviewedByEmail": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "courseId", "studentName", "studentEmail", "mobileNumber", "transactionId", "amountPaid", "screenshotFileName", "paymentStatus", "adminNote", "validityDays", "expiryDate", "submittedAt", "reviewedAt", "reviewedBy", "reviewedByEmail", "updatedAt"]
+    },
+    "CourseEnrollment": {
+      "title": "Paid Course Enrollment Access Record",
+      "description": "Authoritative per-student paid course access record keyed by {userId}__{courseId}. Only admin approval activates ACTIVE status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "courseId": { "type": "string", "enum": ["ntet_homoeopathy"] },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "studentEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "mobileNumber": { "type": "string", "minLength": 0, "maxLength": 20 },
+        "paymentStatus": { "type": "string", "enum": ["UNPAID", "PENDING", "APPROVED", "REJECTED", "REVOKED"] },
+        "accessStatus": { "type": "string", "enum": ["LOCKED", "PENDING", "ACTIVE", "REJECTED", "REVOKED"] },
+        "latestRequestId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "latestTransactionId": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "purchaseDate": { "type": "string", "format": "date-time" },
+        "approvedAt": { "type": "string", "format": "date-time" },
+        "approvedBy": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "approvedByEmail": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "expiryDate": { "type": "string", "format": "date-time" },
+        "adminNote": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "courseId", "studentName", "studentEmail", "mobileNumber", "paymentStatus", "accessStatus", "latestRequestId", "latestTransactionId", "purchaseDate", "approvedAt", "approvedBy", "approvedByEmail", "expiryDate", "adminNote", "updatedAt"]
+    },
+    "CourseAccessHistory": {
+      "title": "Paid Course Access Audit History",
+      "description": "Immutable append-only audit log tracking payment submissions, admin approvals, rejections, revocations, and expiry updates.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "courseId": { "type": "string", "enum": ["ntet_homoeopathy"] },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "studentEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "requestId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "action": { "type": "string", "enum": ["SUBMITTED", "APPROVED", "REJECTED", "REVOKED", "EXPIRY_UPDATED", "REACTIVATED"] },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "note": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "expiryDate": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "courseId", "studentName", "studentEmail", "requestId", "action", "actorUid", "actorEmail", "note", "expiryDate", "createdAt"]
     }
   },
   "firestore": {
@@ -384,6 +567,38 @@
     "/universityPyqPapers/{paperId}": {
       "schema": { "$ref": "#/entities/UniversityPyqPaper" },
       "description": "Uploaded original BHMS University Examination Previous Year Question Paper PDFs organized by Professional Year, University, Examination Year, and Subject."
+    },
+    "/ntetTests/{testId}": {
+      "schema": { "$ref": "#/entities/NtetTest" },
+      "description": "Paid NTET Homoeopathy CBT examinations (Mock Tests & Previous Year Papers) gated strictly behind active enrollment or admin role."
+    },
+    "/ntetTests/{testId}/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/NtetTestQuestion" },
+      "description": "Protected text-only MCQs belonging to a paid NTET Homoeopathy CBT test."
+    },
+    "/users/{userId}/ntetSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/NtetSession" },
+      "description": "Auto-saved in-progress NTET CBT exam sessions for active enrolled students."
+    },
+    "/users/{userId}/ntetAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/NtetAttempt" },
+      "description": "Immutable completed NTET CBT examination attempts with subject-wise analytics."
+    },
+    "/courseConfigs/{courseId}": {
+      "schema": { "$ref": "#/entities/CourseConfig" },
+      "description": "Public course pricing, description, and manual payment instructions for paid courses such as ntet_homoeopathy."
+    },
+    "/coursePaymentRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/CoursePaymentRequest" },
+      "description": "Student payment verification requests with UTR/transaction ID and private screenshot reference; strictly isolated to owner and admins."
+    },
+    "/courseEnrollments/{enrollmentId}": {
+      "schema": { "$ref": "#/entities/CourseEnrollment" },
+      "description": "Authoritative per-student paid course access record keyed by {userId}__ntet_homoeopathy controlling active access and automatic expiry."
+    },
+    "/courseAccessHistory/{eventId}": {
+      "schema": { "$ref": "#/entities/CourseAccessHistory" },
+      "description": "Immutable audit trail of paid course purchase submissions, approvals, rejections, revocations, and expiry modifications."
     }
   }
 }

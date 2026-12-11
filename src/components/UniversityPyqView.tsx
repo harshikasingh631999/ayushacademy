@@ -1522,16 +1522,17 @@ export function UniversityPyqView() {
                               const isRight = opt.key === entry.correctOption;
 
                               let optionStyle =
-                                'bg-surface hover:bg-elevated border-line text-ink hover:border-brand/50';
+                                'bg-surface hover:bg-elevated border-line text-ink hover:border-brand/50 cursor-pointer';
                               if (showResult) {
                                 if (isRight) {
                                   optionStyle =
-                                    'bg-emerald-600/12 border-emerald-600/45 text-emerald-950 dark:text-emerald-200 font-semibold';
+                                    'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-600 dark:border-emerald-500 text-emerald-950 dark:text-emerald-100 font-semibold cursor-default';
                                 } else if (isSelected && !isRight) {
                                   optionStyle =
-                                    'bg-rose-600/12 border-rose-600/45 text-rose-950 dark:text-rose-200 font-semibold';
+                                    'bg-red-50 dark:bg-red-950/50 border-red-600 dark:border-red-500 text-red-950 dark:text-red-100 font-semibold cursor-default';
                                 } else {
-                                  optionStyle = 'bg-surface/60 border-line text-ink-muted';
+                                  optionStyle =
+                                    'bg-surface/60 border-line text-ink-muted opacity-80 cursor-default';
                                 }
                               }
 
@@ -1539,13 +1540,15 @@ export function UniversityPyqView() {
                                 <button
                                   key={opt.key}
                                   type="button"
-                                  onClick={() =>
+                                  disabled={Boolean(chosen)}
+                                  onClick={() => {
+                                    if (chosen) return;
                                     setSelectedMcqChoices((prev) => ({
                                       ...prev,
                                       [uid]: opt.key,
-                                    }))
-                                  }
-                                  className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-[13px] flex items-start gap-2.5 transition-all cursor-pointer ${optionStyle}`}
+                                    }));
+                                  }}
+                                  className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-[13px] flex items-start gap-2.5 transition-all ${optionStyle}`}
                                 >
                                   <span className="font-mono font-bold uppercase shrink-0 mt-0.5">
                                     {opt.key}.
@@ -1555,7 +1558,7 @@ export function UniversityPyqView() {
                                     <CircleCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                                   )}
                                   {showResult && isSelected && !isRight && (
-                                    <CircleX className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                                    <CircleX className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
                                   )}
                                 </button>
                               );
@@ -1563,27 +1566,35 @@ export function UniversityPyqView() {
                           </div>
 
                           {showResult ? (
-                            <div className="pt-3 border-t border-line space-y-1.5 text-xs">
-                              <div className="flex flex-wrap items-center gap-2">
-                                {chosen && (
-                                  <span
-                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold ${
-                                      isCorrectChoice
-                                        ? 'bg-emerald-600/15 text-emerald-800 dark:text-emerald-300'
-                                        : 'bg-rose-600/15 text-rose-800 dark:text-rose-300'
-                                    }`}
-                                  >
-                                    {isCorrectChoice ? 'Correct!' : `You selected (${chosen})`}
+                            <div className="pt-3 border-t border-line space-y-2 text-xs" aria-live="polite">
+                              {chosen && (
+                                <div
+                                  className={`rounded-xl border px-3.5 py-2.5 flex items-center gap-2 font-semibold ${
+                                    isCorrectChoice
+                                      ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500/70 dark:border-emerald-600 text-emerald-900 dark:text-emerald-200'
+                                      : 'bg-red-50 dark:bg-red-950/50 border-red-500/70 dark:border-red-600 text-red-900 dark:text-red-200'
+                                  }`}
+                                >
+                                  {isCorrectChoice ? (
+                                    <CircleCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                  ) : (
+                                    <CircleX className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
+                                  )}
+                                  <span>
+                                    {isCorrectChoice
+                                      ? 'Correct Answer!'
+                                      : 'Incorrect Answer! Correct answer is highlighted in green.'}
                                   </span>
-                                )}
-                                <span className="font-semibold text-brand-ink">
-                                  Correct Answer: ({entry.correctOption}) {entry.correctAnswer}
-                                </span>
-                              </div>
-                              <p className="text-ink leading-relaxed">{entry.explanation}</p>
-                              <p className="text-[11px] font-mono text-ink-muted">
-                                Reference: {entry.reference}
-                              </p>
+                                </div>
+                              )}
+                              {entry.explanation && entry.explanation.trim().length > 0 && (
+                                <p className="text-ink leading-relaxed">{entry.explanation}</p>
+                              )}
+                              {entry.reference && entry.reference.trim().length > 0 && (
+                                <p className="text-[11px] font-mono text-ink-muted">
+                                  Reference: {entry.reference}
+                                </p>
+                              )}
                             </div>
                           ) : (
                             <div className="flex items-center justify-between pt-1 text-[11px] text-ink-muted">

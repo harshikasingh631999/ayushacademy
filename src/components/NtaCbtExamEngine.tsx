@@ -12,6 +12,7 @@ import {
   Grid,
   HelpCircle,
   Info,
+  Lock,
   Menu,
   Play,
   RotateCcw,
@@ -806,6 +807,15 @@ export function NtaCbtExamEngine({
     [questions]
   );
 
+  const handleSelectOption = useCallback((questionId: string, optionIdx: number) => {
+    setAnswers((prev) => {
+      // Lock selection once an answer has been chosen and instant feedback is revealed
+      if (prev[questionId] !== undefined) return prev;
+      return { ...prev, [questionId]: optionIdx };
+    });
+    setVisited((prev) => (prev[questionId] ? prev : { ...prev, [questionId]: true }));
+  }, []);
+
   // Keyboard navigation during active exam (A-D / 1-4 / Left / Right)
   useEffect(() => {
     if (
@@ -830,13 +840,13 @@ export function NtaCbtExamEngine({
         e.preventDefault();
         goToQuestion(currentIndex + 1);
       } else if (key === 'a' || key === '1') {
-        setAnswers((prev) => ({ ...prev, [currentQ.id]: 0 }));
+        handleSelectOption(currentQ.id, 0);
       } else if (key === 'b' || key === '2') {
-        setAnswers((prev) => ({ ...prev, [currentQ.id]: 1 }));
+        handleSelectOption(currentQ.id, 1);
       } else if (key === 'c' || key === '3') {
-        setAnswers((prev) => ({ ...prev, [currentQ.id]: 2 }));
+        handleSelectOption(currentQ.id, 2);
       } else if (key === 'd' || key === '4') {
-        setAnswers((prev) => ({ ...prev, [currentQ.id]: 3 }));
+        handleSelectOption(currentQ.id, 3);
       }
     };
 
@@ -850,6 +860,7 @@ export function NtaCbtExamEngine({
     currentIndex,
     questions,
     goToQuestion,
+    handleSelectOption,
   ]);
 
   // Live 5-state NTA palette counts
@@ -1186,11 +1197,13 @@ export function NtaCbtExamEngine({
                     cleared.
                   </li>
                   <li>
-                    No answer keys, correctness highlights, or explanations are shown during the
-                    live test. When the timer reaches{' '}
-                    <strong className="text-ink font-mono">00:00:00</strong>, the examination is
-                    submitted automatically and your full scorecard and Answer Review unlock
-                    immediately.
+                    <strong className="text-ink">Instant Answer Feedback Mode:</strong> Selecting an
+                    option immediately highlights whether your response is correct (green) or
+                    incorrect (red, with the verified correct answer in green), saves your answer
+                    automatically, and locks that question so answers cannot be changed after
+                    feedback is revealed. When the timer reaches{' '}
+                    <strong className="text-ink font-mono">00:00:00</strong>, the test submits
+                    automatically with your full scorecard and analytics.
                   </li>
                 </ol>
               </div>
@@ -1797,13 +1810,16 @@ export function NtaCbtExamEngine({
   }
 
   // =========================================================================
-  // STAGE 2: REAL NTA COMPUTER-BASED EXAMINATION INTERFACE
-  // STRICT EXAM INTEGRITY: ZERO ANSWERS, HINTS, OR EXPLANATIONS REVEALED HERE
+  // STAGE 2: INTERACTIVE CBT INTERFACE (INSTANT ANSWER FEEDBACK MODE)
   // =========================================================================
   const currentQ = questions[currentIndex];
   if (!currentQ) return null;
 
   const selectedOpt = answers[currentQ.id];
+  const hasSelected = selectedOpt !== undefined;
+  const hasVerifiedKey = currentQ.correctIndex >= 0 && currentQ.correctIndex <= 3;
+  const isSelectionCorrect = hasSelected && hasVerifiedKey && selectedOpt === currentQ.correctIndex;
+  const storedExplanation = (currentQ.explanation || '').trim();
   const isMarked = Boolean(reviewFlags[currentQ.id]);
   const currentQid = extractQuestionIdLabel(currentQ);
   const isLowTime = secondsLeft <= 600 && secondsLeft > 120;
@@ -2169,35 +2185,57 @@ export function NtaCbtExamEngine({
                 >
                   {currentQ.options.slice(0, 4).map((opt, idx) => {
                     const isSelected = selectedOpt === idx;
+                    const isCorrectOpt = hasSelected && hasVerifiedKey && idx === currentQ.correctIndex;
+                    const isIncorrectSelected =
+                      hasSelected && hasVerifiedKey && isSelected && idx !== currentQ.correctIndex;
+
+                    let cardCls =
+                      'bg-white dark:bg-[#15241D] border-[#DCE7E0] dark:border-[#243B30] text-[#1D3026] dark:text-[#DCEAE2] hover:border-[#78B68C] dark:hover:border-[#3D7257] cursor-pointer';
+                    let radioBorderCls =
+                      'border-[#B6C7BD] dark:border-[#446253] bg-white dark:bg-transparent';
+                    let radioDotCls = 'bg-[#16663D] dark:bg-emerald-400';
+
+                    if (hasSelected) {
+                      if (isCorrectOpt) {
+                        cardCls =
+                          'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-600 dark:border-emerald-500 text-emerald-950 dark:text-emerald-100 font-semibold cursor-default';
+                        radioBorderCls =
+                          'border-emerald-600 dark:border-emerald-400 bg-white dark:bg-[#0F241A]';
+                        radioDotCls = 'bg-emerald-600 dark:bg-emerald-400';
+                      } else if (isIncorrectSelected) {
+                        cardCls =
+                          'bg-red-50 dark:bg-red-950/50 border-red-600 dark:border-red-500 text-red-950 dark:text-red-100 font-semibold cursor-default';
+                        radioBorderCls =
+                          'border-red-600 dark:border-red-400 bg-white dark:bg-[#2A1414]';
+                        radioDotCls = 'bg-red-600 dark:bg-red-400';
+                      } else if (!hasVerifiedKey && isSelected) {
+                        cardCls =
+                          'bg-[#EEF5F0] dark:bg-[#192D23] border-[#78A68B] dark:border-[#3E6B55] text-[#112A1D] dark:text-white font-semibold cursor-default';
+                        radioBorderCls =
+                          'border-[#16663D] dark:border-emerald-400 bg-white dark:bg-[#0F241A]';
+                      } else {
+                        cardCls =
+                          'bg-white dark:bg-[#15241D] border-[#DCE7E0] dark:border-[#243B30] text-[#5B7266] dark:text-[#8CA89A] opacity-80 cursor-default';
+                      }
+                    }
+
                     return (
                       <button
                         key={idx}
                         type="button"
                         role="radio"
                         aria-checked={isSelected}
-                        onClick={() =>
-                          setAnswers((prev) => ({
-                            ...prev,
-                            [currentQ.id]: idx,
-                          }))
-                        }
-                        className={`w-full text-left px-4 py-3.5 rounded-xl border flex items-start gap-3.5 transition-all cursor-pointer ${
-                          isSelected
-                            ? 'bg-[#E5F4E8] dark:bg-[#163626] border-[#61B279] dark:border-[#34A86B] text-[#112A1D] dark:text-white font-semibold'
-                            : 'bg-white dark:bg-[#15241D] border-[#DCE7E0] dark:border-[#243B30] text-[#1D3026] dark:text-[#DCEAE2] hover:border-[#78B68C] dark:hover:border-[#3D7257]'
-                        }`}
+                        disabled={hasSelected}
+                        onClick={() => handleSelectOption(currentQ.id, idx)}
+                        className={`w-full text-left px-4 py-3.5 rounded-xl border flex items-start gap-3.5 transition-all ${cardCls}`}
                       >
                         {/* Authentic NTA Radio Circle */}
                         <span
                           aria-hidden="true"
-                          className={`mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
-                            isSelected
-                              ? 'border-[#16663D] dark:border-emerald-400 bg-white dark:bg-[#0F241A]'
-                              : 'border-[#B6C7BD] dark:border-[#446253] bg-white dark:bg-transparent'
-                          }`}
+                          className={`mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${radioBorderCls}`}
                         >
-                          {isSelected && (
-                            <span className="w-2.5 h-2.5 rounded-full bg-[#16663D] dark:bg-emerald-400" />
+                          {(isSelected || isCorrectOpt) && (
+                            <span className={`w-2.5 h-2.5 rounded-full ${radioDotCls}`} />
                           )}
                         </span>
 
@@ -2205,10 +2243,78 @@ export function NtaCbtExamEngine({
                           {OPTION_LETTERS[idx]}.
                         </span>
                         <span className={`leading-relaxed flex-1 ${optionFontClass}`}>{opt}</span>
+
+                        {isCorrectOpt && (
+                          <CheckCircle2
+                            aria-label="Correct option"
+                            className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"
+                          />
+                        )}
+                        {isIncorrectSelected && (
+                          <XCircle
+                            aria-label="Incorrect option"
+                            className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5"
+                          />
+                        )}
                       </button>
                     );
                   })}
                 </div>
+
+                {/* Instant Answer Feedback Message & Stored Database Explanation */}
+                {hasSelected && (
+                  <div className="space-y-3" aria-live="polite">
+                    {hasVerifiedKey ? (
+                      <div
+                        className={`rounded-xl border px-4 py-3 flex items-center gap-2.5 text-sm font-semibold ${
+                          isSelectionCorrect
+                            ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500/70 dark:border-emerald-600 text-emerald-900 dark:text-emerald-200'
+                            : 'bg-red-50 dark:bg-red-950/50 border-red-500/70 dark:border-red-600 text-red-900 dark:text-red-200'
+                        }`}
+                      >
+                        {isSelectionCorrect ? (
+                          <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        ) : (
+                          <XCircle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0" />
+                        )}
+                        <span>
+                          {isSelectionCorrect
+                            ? 'Correct Answer!'
+                            : 'Incorrect Answer! Correct answer is highlighted in green.'}
+                        </span>
+                      </div>
+                    ) : currentQ.modelAnswer?.toLowerCase().includes('dropped') ? (
+                      <div className="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 flex items-center gap-2.5 text-xs sm:text-sm font-medium text-amber-900 dark:text-amber-200">
+                        <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <span>{currentQ.modelAnswer}</span>
+                      </div>
+                    ) : (
+                      <div className="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 flex items-center gap-2.5 text-xs sm:text-sm font-medium text-amber-900 dark:text-amber-200">
+                        <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <span>
+                          Answer saved. Official answer key for this question is pending
+                          verification.
+                        </span>
+                      </div>
+                    )}
+
+                    {storedExplanation.length > 0 && (
+                      <div className="rounded-xl border border-[#DCEAE0] dark:border-[#243B30] bg-[#F5FAF7] dark:bg-[#16271F] p-4 space-y-1.5">
+                        <p className="text-xs font-bold uppercase tracking-wide text-[#145334] dark:text-[#8CE0B3]">
+                          Explanation
+                        </p>
+                        <p className="text-xs sm:text-sm text-[#1B3327] dark:text-[#DCECE3] leading-relaxed whitespace-pre-line">
+                          {storedExplanation}
+                        </p>
+                        {currentQ.reference && currentQ.reference.trim().length > 0 && (
+                          <p className="text-[11px] font-mono text-ink-muted pt-0.5">
+                            Reference: {currentQ.reference}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* BOTTOM NAVIGATION CONTROLS (All 4 Required Buttons) */}
@@ -2232,21 +2338,24 @@ export function NtaCbtExamEngine({
                     {isMarked ? 'Marked for Review' : 'Mark for Review'}
                   </button>
 
-                  <button
-                    type="button"
-                    disabled={selectedOpt === undefined}
-                    onClick={() =>
-                      setAnswers((prev) => {
-                        const copy = { ...prev };
-                        delete copy[currentQ.id];
-                        return copy;
-                      })
-                    }
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#2E483A] dark:text-[#C5DDD0] bg-white dark:bg-[#16261E] border border-[#CEDFD5] dark:border-[#2B4538] hover:border-[#145334] disabled:opacity-40 disabled:cursor-not-allowed rounded-xl cursor-pointer transition-colors whitespace-nowrap"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    Clear Response
-                  </button>
+                  {hasSelected ? (
+                    <span
+                      title="Answer is saved and locked once instant feedback is shown"
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#5A7567] dark:text-[#8CA89A] bg-[#EEF5F0] dark:bg-[#15241D] border border-[#DCEAE0] dark:border-[#243B30] rounded-xl select-none whitespace-nowrap"
+                    >
+                      <Lock className="w-4 h-4" />
+                      Answer Saved
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#2E483A] dark:text-[#C5DDD0] bg-white dark:bg-[#16261E] border border-[#CEDFD5] dark:border-[#2B4538] disabled:opacity-40 disabled:cursor-not-allowed rounded-xl transition-colors whitespace-nowrap"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      Clear Response
+                    </button>
+                  )}
 
                   <button
                     type="button"

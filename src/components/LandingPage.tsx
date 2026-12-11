@@ -177,6 +177,12 @@ const LEARNING_ECOSYSTEM: EcosystemItem[] = [
     view: 'aiapget',
     icon: Target,
   },
+  {
+    title: 'NTET Homoeopathy CBT',
+    subtitle: 'National Teachers Eligibility Test · Verified Mock Series',
+    view: 'ntet',
+    icon: Award,
+  },
 ];
 
 const NOTES_MENU_ITEMS: { label: string; description: string; view: AppView }[] = [
@@ -222,6 +228,11 @@ const TESTS_MENU_ITEMS: { label: string; description: string; view: AppView }[] 
     label: 'AIAPGET Preparation Hub',
     description: 'Competitive entrance roadmap and strategy',
     view: 'aiapget',
+  },
+  {
+    label: 'NTET Homoeopathy CBT',
+    description: 'National Teachers Eligibility Test mock series & previous year papers',
+    view: 'ntet',
   },
 ];
 

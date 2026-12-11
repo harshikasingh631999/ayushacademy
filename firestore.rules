@@ -66,6 +66,28 @@ service cloud.firestore {
       return arr is list && arr.size() <= maxItems && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 500));
     }
 
+    function hasActiveNtetAccess() {
+      return isAdmin() || (
+        isVerified()
+        && exists(/databases/$(database)/documents/courseEnrollments/$(request.auth.uid + '__ntet_homoeopathy'))
+        && get(/databases/$(database)/documents/courseEnrollments/$(request.auth.uid + '__ntet_homoeopathy')).data.accessStatus == 'ACTIVE'
+        && (
+          get(/databases/$(database)/documents/courseEnrollments/$(request.auth.uid + '__ntet_homoeopathy')).data.expiryDate == null
+          || get(/databases/$(database)/documents/courseEnrollments/$(request.auth.uid + '__ntet_homoeopathy')).data.expiryDate > request.time
+        )
+      );
+    }
+
+    function canStudentSubmitNtetPurchase(uid) {
+      return !exists(/databases/$(database)/documents/courseEnrollments/$(uid + '__ntet_homoeopathy'))
+        || get(/databases/$(database)/documents/courseEnrollments/$(uid + '__ntet_homoeopathy')).data.accessStatus in ['LOCKED', 'REJECTED', 'REVOKED']
+        || (
+          get(/databases/$(database)/documents/courseEnrollments/$(uid + '__ntet_homoeopathy')).data.accessStatus == 'ACTIVE'
+          && get(/databases/$(database)/documents/courseEnrollments/$(uid + '__ntet_homoeopathy')).data.expiryDate != null
+          && get(/databases/$(database)/documents/courseEnrollments/$(uid + '__ntet_homoeopathy')).data.expiryDate <= request.time
+        );
+    }
+
     // ------------------------------------------------------------------
     // Entity Validation Blueprints (Anti-Update-Gap)
     // ------------------------------------------------------------------
@@ -354,6 +376,167 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidNtetTest(data) {
+      return data.keys().hasAll(['title', 'description', 'category', 'examYear', 'status', 'durationMins', 'marksPerQuestion', 'negativeMarks', 'allowRetake', 'instructions', 'totalQuestions', 'totalMarks', 'allVerified', 'authorUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'description', 'category', 'examYear', 'status', 'durationMins', 'marksPerQuestion', 'negativeMarks', 'allowRetake', 'allowAnswerReview', 'instantFeedback', 'instructions', 'totalQuestions', 'totalMarks', 'allVerified', 'sourceNote', 'isSeed', 'deleted', 'authorUid', 'createdAt', 'updatedAt'])
+        && isStringBounded(data.title, 2, 180)
+        && isStringBounded(data.description, 0, 1200)
+        && data.category in ['previous_year', 'full_mock', 'subject_wise', 'practice']
+        && data.examYear is number && data.examYear >= 2015 && data.examYear <= 2040
+        && data.status in ['draft', 'published', 'upcoming']
+        && data.durationMins is number && data.durationMins >= 5 && data.durationMins <= 360
+        && data.marksPerQuestion is number && data.marksPerQuestion >= 0.25 && data.marksPerQuestion <= 10
+        && data.negativeMarks is number && data.negativeMarks >= 0 && data.negativeMarks <= 5
+        && data.allowRetake is bool
+        && isStringBounded(data.instructions, 0, 4000)
+        && data.totalQuestions is number && data.totalQuestions >= 0 && data.totalQuestions <= 300
+        && data.totalMarks is number && data.totalMarks >= 0 && data.totalMarks <= 3000
+        && data.allVerified is bool
+        && (!(data.status == 'published') || (data.allVerified == true && data.totalQuestions > 0))
+        && (!('allowAnswerReview' in data) || data.allowAnswerReview is bool)
+        && (!('instantFeedback' in data) || data.instantFeedback is bool)
+        && (!('sourceNote' in data) || isStringBounded(data.sourceNote, 0, 300))
+        && (!('isSeed' in data) || data.isSeed is bool)
+        && (!('deleted' in data) || data.deleted is bool)
+        && isValidId(data.authorUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNtetQuestion(data) {
+      return data.keys().hasAll(['questionNumber', 'subject', 'prompt', 'options', 'correctIndex', 'explanation', 'verified', 'updatedAt'])
+        && data.keys().hasOnly(['questionNumber', 'subject', 'prompt', 'options', 'correctIndex', 'explanation', 'verified', 'updatedAt'])
+        && data.questionNumber is number && data.questionNumber >= 1 && data.questionNumber <= 500
+        && isStringBounded(data.subject, 1, 120)
+        && isStringBounded(data.prompt, 1, 3000)
+        && data.options is list && data.options.size() == 4
+        && data.correctIndex is number && data.correctIndex >= -1 && data.correctIndex <= 3
+        && isStringBounded(data.explanation, 0, 3000)
+        && data.verified is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNtetSession(data) {
+      return data.keys().hasAll(['ownerId', 'testId', 'testTitle', 'startedAtMs', 'durationSec', 'remainingSec', 'currentIndex', 'answers', 'visited', 'markedForReview', 'submitted', 'attemptId', 'updatedAtMs', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'testId', 'testTitle', 'startedAtMs', 'durationSec', 'remainingSec', 'currentIndex', 'answers', 'visited', 'markedForReview', 'submitted', 'attemptId', 'updatedAtMs', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && isValidId(data.testId)
+        && isStringBounded(data.testTitle, 1, 180)
+        && data.startedAtMs is number && data.startedAtMs > 0
+        && data.durationSec is number && data.durationSec >= 60 && data.durationSec <= 21600
+        && data.remainingSec is number && data.remainingSec >= 0 && data.remainingSec <= 21600
+        && data.currentIndex is number && data.currentIndex >= 0 && data.currentIndex <= 500
+        && data.answers is map
+        && data.visited is map
+        && data.markedForReview is map
+        && data.submitted is bool
+        && isValidId(data.attemptId)
+        && data.updatedAtMs is number && data.updatedAtMs > 0
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNtetAttempt(data) {
+      return data.keys().hasAll(['ownerId', 'testId', 'testTitle', 'category', 'examYear', 'score', 'maxScore', 'correctCount', 'incorrectCount', 'unattemptedCount', 'accuracy', 'timeSpentSec', 'totalDurationSec', 'answers', 'subjectStats', 'status', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'testId', 'testTitle', 'category', 'examYear', 'score', 'maxScore', 'correctCount', 'incorrectCount', 'unattemptedCount', 'accuracy', 'timeSpentSec', 'totalDurationSec', 'answers', 'subjectStats', 'status', 'createdAt'])
+        && isValidId(data.ownerId)
+        && isValidId(data.testId)
+        && isStringBounded(data.testTitle, 1, 180)
+        && data.category in ['previous_year', 'full_mock', 'subject_wise', 'practice']
+        && data.examYear is number && data.examYear >= 2015 && data.examYear <= 2040
+        && data.score is number && data.score >= -1500 && data.score <= 3000
+        && data.maxScore is number && data.maxScore >= 0 && data.maxScore <= 3000
+        && data.correctCount is number && data.correctCount >= 0 && data.correctCount <= 500
+        && data.incorrectCount is number && data.incorrectCount >= 0 && data.incorrectCount <= 500
+        && data.unattemptedCount is number && data.unattemptedCount >= 0 && data.unattemptedCount <= 500
+        && data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100
+        && data.timeSpentSec is number && data.timeSpentSec >= 0 && data.timeSpentSec <= 21600
+        && data.totalDurationSec is number && data.totalDurationSec >= 60 && data.totalDurationSec <= 21600
+        && data.answers is map
+        && data.subjectStats is list && data.subjectStats.size() <= 50
+        && data.status == 'completed'
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCourseConfig(data) {
+      return data.keys().hasAll(['courseId', 'title', 'subtitle', 'description', 'priceInr', 'originalPriceInr', 'currency', 'defaultValidityDays', 'upiId', 'upiAccountName', 'bankDetails', 'paymentInstructions', 'supportContact', 'active', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['courseId', 'title', 'subtitle', 'description', 'priceInr', 'originalPriceInr', 'currency', 'defaultValidityDays', 'upiId', 'upiAccountName', 'bankDetails', 'paymentInstructions', 'supportContact', 'active', 'updatedAt', 'updatedBy'])
+        && isValidId(data.courseId)
+        && isStringBounded(data.title, 2, 160)
+        && isStringBounded(data.subtitle, 0, 240)
+        && isStringBounded(data.description, 0, 2000)
+        && data.priceInr is number && data.priceInr >= 0 && data.priceInr <= 500000
+        && data.originalPriceInr is number && data.originalPriceInr >= 0 && data.originalPriceInr <= 500000
+        && data.currency == 'INR'
+        && data.defaultValidityDays is number && data.defaultValidityDays >= 0 && data.defaultValidityDays <= 3650
+        && isStringBounded(data.upiId, 0, 120)
+        && isStringBounded(data.upiAccountName, 0, 120)
+        && isStringBounded(data.bankDetails, 0, 600)
+        && isStringBounded(data.paymentInstructions, 0, 2000)
+        && isStringBounded(data.supportContact, 0, 240)
+        && data.active is bool
+        && data.updatedAt is timestamp
+        && isValidId(data.updatedBy);
+    }
+
+    function isValidCoursePaymentRequest(data) {
+      return data.keys().hasAll(['userId', 'courseId', 'studentName', 'studentEmail', 'mobileNumber', 'transactionId', 'amountPaid', 'screenshotFileName', 'paymentStatus', 'adminNote', 'validityDays', 'expiryDate', 'submittedAt', 'reviewedAt', 'reviewedBy', 'reviewedByEmail', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'courseId', 'studentName', 'studentEmail', 'mobileNumber', 'transactionId', 'amountPaid', 'screenshotFileName', 'paymentStatus', 'adminNote', 'validityDays', 'expiryDate', 'submittedAt', 'reviewedAt', 'reviewedBy', 'reviewedByEmail', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.courseId == 'ntet_homoeopathy'
+        && isStringBounded(data.studentName, 2, 120)
+        && isStringBounded(data.studentEmail, 3, 160)
+        && isStringBounded(data.mobileNumber, 7, 20)
+        && isStringBounded(data.transactionId, 4, 100)
+        && data.amountPaid is number && data.amountPaid >= 0 && data.amountPaid <= 500000
+        && isStringBounded(data.screenshotFileName, 1, 180)
+        && data.paymentStatus in ['PENDING', 'APPROVED', 'REJECTED']
+        && isStringBounded(data.adminNote, 0, 500)
+        && data.validityDays is number && data.validityDays >= 0 && data.validityDays <= 3650
+        && (data.expiryDate == null || data.expiryDate is timestamp)
+        && data.submittedAt is timestamp
+        && (data.reviewedAt == null || data.reviewedAt is timestamp)
+        && isStringBounded(data.reviewedBy, 0, 128)
+        && isStringBounded(data.reviewedByEmail, 0, 160)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCourseEnrollment(data) {
+      return data.keys().hasAll(['userId', 'courseId', 'studentName', 'studentEmail', 'mobileNumber', 'paymentStatus', 'accessStatus', 'latestRequestId', 'latestTransactionId', 'purchaseDate', 'approvedAt', 'approvedBy', 'approvedByEmail', 'expiryDate', 'adminNote', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'courseId', 'studentName', 'studentEmail', 'mobileNumber', 'paymentStatus', 'accessStatus', 'latestRequestId', 'latestTransactionId', 'purchaseDate', 'approvedAt', 'approvedBy', 'approvedByEmail', 'expiryDate', 'adminNote', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.courseId == 'ntet_homoeopathy'
+        && isStringBounded(data.studentName, 1, 120)
+        && isStringBounded(data.studentEmail, 3, 160)
+        && isStringBounded(data.mobileNumber, 0, 20)
+        && data.paymentStatus in ['UNPAID', 'PENDING', 'APPROVED', 'REJECTED', 'REVOKED']
+        && data.accessStatus in ['LOCKED', 'PENDING', 'ACTIVE', 'REJECTED', 'REVOKED']
+        && isStringBounded(data.latestRequestId, 0, 128)
+        && isStringBounded(data.latestTransactionId, 0, 100)
+        && (data.purchaseDate == null || data.purchaseDate is timestamp)
+        && (data.approvedAt == null || data.approvedAt is timestamp)
+        && isStringBounded(data.approvedBy, 0, 128)
+        && isStringBounded(data.approvedByEmail, 0, 160)
+        && (data.expiryDate == null || data.expiryDate is timestamp)
+        && isStringBounded(data.adminNote, 0, 500)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCourseAccessHistory(data) {
+      return data.keys().hasAll(['userId', 'courseId', 'studentName', 'studentEmail', 'requestId', 'action', 'actorUid', 'actorEmail', 'note', 'expiryDate', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'courseId', 'studentName', 'studentEmail', 'requestId', 'action', 'actorUid', 'actorEmail', 'note', 'expiryDate', 'createdAt'])
+        && isValidId(data.userId)
+        && data.courseId == 'ntet_homoeopathy'
+        && isStringBounded(data.studentName, 1, 120)
+        && isStringBounded(data.studentEmail, 3, 160)
+        && isStringBounded(data.requestId, 0, 128)
+        && data.action in ['SUBMITTED', 'APPROVED', 'REJECTED', 'REVOKED', 'EXPIRY_UPDATED', 'REACTIVATED']
+        && isValidId(data.actorUid)
+        && isStringBounded(data.actorEmail, 3, 160)
+        && isStringBounded(data.note, 0, 500)
+        && (data.expiryDate == null || data.expiryDate is timestamp)
+        && data.createdAt is timestamp;
+    }
+
     // ------------------------------------------------------------------
     // Collection Match Blocks
     // ------------------------------------------------------------------
@@ -435,6 +618,48 @@ service cloud.firestore {
           && incoming().status == 'completed'
           && incoming().createdAt == request.time
           && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      match /ntetSessions/{sessionId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(sessionId) && isOwner(userId) && hasActiveNtetAccess();
+        allow list: if isSignedIn() && isOwner(userId) && existing().ownerId == request.auth.uid && hasActiveNtetAccess();
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId)
+          && isValidNtetSession(incoming())
+          && incoming().ownerId == request.auth.uid
+          && incoming().updatedAt == request.time
+          && hasActiveNtetAccess();
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId)
+          && isValidNtetSession(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().testId == existing().testId
+          && incoming().updatedAt == request.time
+          && hasActiveNtetAccess();
+        allow delete: if isVerified()
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId);
+      }
+
+      match /ntetAttempts/{attemptId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(attemptId) && ((isOwner(userId) && hasActiveNtetAccess()) || isAdmin());
+        allow list: if isSignedIn() && ((isOwner(userId) && existing().ownerId == request.auth.uid && hasActiveNtetAccess()) || isAdmin());
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(attemptId)
+          && isOwner(userId)
+          && isValidNtetAttempt(incoming())
+          && incoming().ownerId == request.auth.uid
+          && incoming().status == 'completed'
+          && incoming().createdAt == request.time
+          && hasActiveNtetAccess();
         allow update: if false;
         allow delete: if false;
       }
@@ -674,6 +899,192 @@ service cloud.firestore {
           || (isFacultyOrAdmin() && existing().authorUid == request.auth.uid && incoming().approvalStatus in ['draft', 'faculty_review'] && incoming().diff(existing()).affectedKeys().hasOnly(['profYear', 'universityName', 'examYear', 'examType', 'paperNumber', 'subjectCode', 'subjectName', 'title', 'pdfUrl', 'pdfFileName', 'fileSizeBytes', 'notes', 'approvalStatus', 'updatedAt']))
         );
       allow delete: if isVerified() && isValidId(paperId) && isAdmin();
+    }
+
+    match /ntetTests/{testId} {
+      allow get: if isValidId(testId) && ((hasActiveNtetAccess() && resource != null && existing().status in ['published', 'upcoming'] && (!('deleted' in existing()) || existing().deleted == false)) || isAdmin());
+      allow list: if (hasActiveNtetAccess() && existing().status in ['published', 'upcoming']) || isAdmin();
+      allow create: if isVerified()
+        && isValidId(testId)
+        && isAdmin()
+        && isValidNtetTest(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(testId)
+        && isAdmin()
+        && isValidNtetTest(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isVerified() && isValidId(testId) && isAdmin();
+
+      match /questions/{questionId} {
+        allow get: if isValidId(testId) && isValidId(questionId) && ((hasActiveNtetAccess() && exists(/databases/$(database)/documents/ntetTests/$(testId)) && get(/databases/$(database)/documents/ntetTests/$(testId)).data.status == 'published') || isAdmin());
+        allow list: if isValidId(testId) && ((hasActiveNtetAccess() && exists(/databases/$(database)/documents/ntetTests/$(testId)) && get(/databases/$(database)/documents/ntetTests/$(testId)).data.status == 'published') || isAdmin());
+        allow create: if isVerified()
+          && isValidId(testId)
+          && isValidId(questionId)
+          && isAdmin()
+          && isValidNtetQuestion(incoming())
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified()
+          && isValidId(testId)
+          && isValidId(questionId)
+          && isAdmin()
+          && isValidNtetQuestion(incoming())
+          && incoming().updatedAt == request.time;
+        allow delete: if isVerified() && isValidId(testId) && isValidId(questionId) && isAdmin();
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // Paid Course Locking & Manual Admin Approval (NTET Homoeopathy)
+    // ------------------------------------------------------------------
+
+    match /courseConfigs/{courseId} {
+      allow get: if isValidId(courseId) && (resource == null || existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isVerified()
+        && isValidId(courseId)
+        && isValidCourseConfig(incoming())
+        && incoming().courseId == courseId
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerified()
+        && isValidId(courseId)
+        && isValidCourseConfig(incoming())
+        && incoming().courseId == existing().courseId
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'description', 'priceInr', 'originalPriceInr', 'currency', 'defaultValidityDays', 'upiId', 'upiAccountName', 'bankDetails', 'paymentInstructions', 'supportContact', 'active', 'updatedAt', 'updatedBy']);
+      allow delete: if false;
+    }
+
+    match /coursePaymentRequests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(requestId)
+        && isValidCoursePaymentRequest(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().studentEmail == request.auth.token.email
+        && incoming().paymentStatus == 'PENDING'
+        && incoming().adminNote == ''
+        && incoming().validityDays == 0
+        && incoming().expiryDate == null
+        && incoming().reviewedAt == null
+        && incoming().reviewedBy == ''
+        && incoming().reviewedByEmail == ''
+        && incoming().submittedAt == request.time
+        && incoming().updatedAt == request.time
+        && canStudentSubmitNtetPurchase(request.auth.uid)
+        && getAfter(/databases/$(database)/documents/courseEnrollments/$(request.auth.uid + '__ntet_homoeopathy')).data.latestRequestId == requestId
+        && getAfter(/databases/$(database)/documents/courseEnrollments/$(request.auth.uid + '__ntet_homoeopathy')).data.accessStatus == 'PENDING';
+      allow update: if isVerified()
+        && isValidId(requestId)
+        && isValidCoursePaymentRequest(incoming())
+        && incoming().userId == existing().userId
+        && incoming().courseId == existing().courseId
+        && incoming().studentName == existing().studentName
+        && incoming().studentEmail == existing().studentEmail
+        && incoming().mobileNumber == existing().mobileNumber
+        && incoming().transactionId == existing().transactionId
+        && incoming().amountPaid == existing().amountPaid
+        && incoming().screenshotFileName == existing().screenshotFileName
+        && incoming().submittedAt == existing().submittedAt
+        && incoming().reviewedBy == request.auth.uid
+        && incoming().reviewedAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().paymentStatus in ['APPROVED', 'REJECTED']
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'adminNote', 'validityDays', 'expiryDate', 'reviewedAt', 'reviewedBy', 'reviewedByEmail', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /courseEnrollments/{enrollmentId} {
+      allow get: if isSignedIn() && isValidId(enrollmentId) && (isAdmin() || enrollmentId == request.auth.uid + '__ntet_homoeopathy');
+      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(enrollmentId)
+        && isValidCourseEnrollment(incoming())
+        && enrollmentId == incoming().userId + '__ntet_homoeopathy'
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            incoming().userId == request.auth.uid
+            && incoming().studentEmail == request.auth.token.email
+            && incoming().paymentStatus == 'PENDING'
+            && incoming().accessStatus == 'PENDING'
+            && incoming().approvedAt == null
+            && incoming().approvedBy == ''
+            && incoming().approvedByEmail == ''
+            && incoming().expiryDate == null
+            && incoming().adminNote == ''
+            && incoming().purchaseDate == request.time
+            && isValidId(incoming().latestRequestId)
+            && getAfter(/databases/$(database)/documents/coursePaymentRequests/$(incoming().latestRequestId)).data.userId == request.auth.uid
+            && getAfter(/databases/$(database)/documents/coursePaymentRequests/$(incoming().latestRequestId)).data.paymentStatus == 'PENDING'
+          )
+        );
+      allow update: if isVerified()
+        && isValidId(enrollmentId)
+        && isValidCourseEnrollment(incoming())
+        && incoming().userId == existing().userId
+        && incoming().courseId == existing().courseId
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['studentName', 'studentEmail', 'mobileNumber', 'paymentStatus', 'accessStatus', 'latestRequestId', 'latestTransactionId', 'purchaseDate', 'approvedAt', 'approvedBy', 'approvedByEmail', 'expiryDate', 'adminNote', 'updatedAt']))
+          || (
+            incoming().userId == request.auth.uid
+            && incoming().studentEmail == existing().studentEmail
+            && incoming().studentEmail == request.auth.token.email
+            && (
+              existing().accessStatus in ['LOCKED', 'REJECTED', 'REVOKED']
+              || (existing().accessStatus == 'ACTIVE' && existing().expiryDate != null && existing().expiryDate <= request.time)
+            )
+            && incoming().paymentStatus == 'PENDING'
+            && incoming().accessStatus == 'PENDING'
+            && incoming().approvedAt == null
+            && incoming().approvedBy == ''
+            && incoming().approvedByEmail == ''
+            && incoming().expiryDate == null
+            && incoming().adminNote == ''
+            && incoming().purchaseDate == request.time
+            && isValidId(incoming().latestRequestId)
+            && getAfter(/databases/$(database)/documents/coursePaymentRequests/$(incoming().latestRequestId)).data.userId == request.auth.uid
+            && getAfter(/databases/$(database)/documents/coursePaymentRequests/$(incoming().latestRequestId)).data.paymentStatus == 'PENDING'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['studentName', 'mobileNumber', 'paymentStatus', 'accessStatus', 'latestRequestId', 'latestTransactionId', 'purchaseDate', 'approvedAt', 'approvedBy', 'approvedByEmail', 'expiryDate', 'adminNote', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /courseAccessHistory/{eventId} {
+      allow get: if isSignedIn() && isValidId(eventId) && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(eventId)
+        && isValidCourseAccessHistory(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().actorEmail == request.auth.token.email
+        && incoming().createdAt == request.time
+        && (
+          isAdmin()
+          || (
+            incoming().userId == request.auth.uid
+            && incoming().action == 'SUBMITTED'
+            && incoming().expiryDate == null
+            && isValidId(incoming().requestId)
+            && getAfter(/databases/$(database)/documents/coursePaymentRequests/$(incoming().requestId)).data.userId == request.auth.uid
+          )
+        );
+      allow update: if false;
+      allow delete: if false;
     }
   }
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bookmark,
   BookOpen,
+  CheckCircle2,
   Clock,
   Download,
   ExternalLink,
@@ -14,6 +15,7 @@ import {
   ShieldCheck,
   Upload,
   X,
+  XCircle,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 import { AIAPGET_2025_EXAM_META, AIAPGET_2025_TEST_DEFINITION } from '../data/aiapget2025Paper';
@@ -868,76 +870,100 @@ export function AiapgetPyqView() {
                         <button
                           key={optIdx}
                           type="button"
+                          disabled={revealed}
                           onClick={() => {
+                            if (revealed) return;
                             setPracticeSelections((prev) => ({ ...prev, [q.id]: optIdx }));
                             if (hasVerifiedKey && optIdx !== q.correctIndex) {
                               void recordIncorrectQuestion(q);
                             }
                           }}
-                          className={`text-left px-3.5 py-2.5 rounded-[12px] border text-xs sm:text-sm flex items-start gap-2.5 transition-colors cursor-pointer ${
+                          className={`text-left px-3.5 py-2.5 rounded-[12px] border text-xs sm:text-sm flex items-start gap-2.5 transition-colors ${
                             isVerifiedCorrect
-                              ? 'bg-emerald-500/10 border-emerald-600/40 text-ink font-semibold'
+                              ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-600 dark:border-emerald-500 text-emerald-950 dark:text-emerald-100 font-semibold cursor-default'
                               : isChosenWrong
-                                ? 'bg-rose-500/10 border-rose-600/40 text-ink'
+                                ? 'bg-red-50 dark:bg-red-950/50 border-red-600 dark:border-red-500 text-red-950 dark:text-red-100 font-semibold cursor-default'
                                 : isSelectedPending
-                                  ? 'bg-lime-accent/25 border-ink/50 text-ink font-medium'
-                                  : 'bg-subtle/60 border-line text-ink hover:border-ink/40'
+                                  ? 'bg-lime-accent/25 border-ink/50 text-ink font-medium cursor-default'
+                                  : revealed
+                                    ? 'bg-subtle/60 border-line text-ink-secondary opacity-80 cursor-default'
+                                    : 'bg-subtle/60 border-line text-ink hover:border-ink/40 cursor-pointer'
                           }`}
                         >
                           <span className="font-mono font-bold shrink-0">
                             {OPTION_LETTERS[optIdx]}.
                           </span>
-                          <span>{opt}</span>
+                          <span className="flex-1">{opt}</span>
+                          {isVerifiedCorrect && (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                          )}
+                          {isChosenWrong && (
+                            <XCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+                          )}
                         </button>
                       );
                     })}
                   </div>
 
                   {chosen !== undefined && (
-                    <div className="bg-subtle border border-line rounded-[12px] p-4 space-y-1.5">
+                    <div className="space-y-2.5" aria-live="polite">
                       {hasVerifiedKey ? (
                         <>
-                          <p
-                            className={`text-xs font-semibold ${
+                          <div
+                            className={`rounded-[12px] border px-4 py-2.5 flex items-center gap-2 text-xs sm:text-sm font-semibold ${
                               chosen === q.correctIndex
-                                ? 'text-emerald-700 dark:text-emerald-400'
-                                : 'text-rose-700 dark:text-rose-400'
+                                ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500/70 dark:border-emerald-600 text-emerald-900 dark:text-emerald-200'
+                                : 'bg-red-50 dark:bg-red-950/50 border-red-500/70 dark:border-red-600 text-red-900 dark:text-red-200'
                             }`}
                           >
-                            {chosen === q.correctIndex
-                              ? `Correct (+${selectedSettings?.positiveMarks ?? 4}) · Verified Answer: Option ${OPTION_LETTERS[q.correctIndex]}`
-                              : `Incorrect (−${selectedSettings?.negativeMarks ?? 1}) · Verified Answer: Option ${OPTION_LETTERS[q.correctIndex]}`}
-                          </p>
-                          {q.explanation && (
-                            <p className="text-xs text-ink leading-relaxed">{q.explanation}</p>
-                          )}
-                          {q.reference && (
-                            <p className="text-[11px] font-mono text-ink-muted">
-                              Reference: {q.reference}
-                            </p>
+                            {chosen === q.correctIndex ? (
+                              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            ) : (
+                              <XCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
+                            )}
+                            <span>
+                              {chosen === q.correctIndex
+                                ? 'Correct Answer!'
+                                : 'Incorrect Answer! Correct answer is highlighted in green.'}
+                            </span>
+                          </div>
+                          {((q.explanation && q.explanation.trim().length > 0) ||
+                            (q.reference && q.reference.trim().length > 0)) && (
+                            <div className="bg-subtle border border-line rounded-[12px] p-4 space-y-1.5">
+                              {q.explanation && q.explanation.trim().length > 0 && (
+                                <p className="text-xs text-ink leading-relaxed">{q.explanation}</p>
+                              )}
+                              {q.reference && q.reference.trim().length > 0 && (
+                                <p className="text-[11px] font-mono text-ink-muted">
+                                  Reference: {q.reference}
+                                </p>
+                              )}
+                            </div>
                           )}
                         </>
                       ) : q.modelAnswer?.toLowerCase().includes('dropped') ? (
-                        <>
+                        <div className="bg-subtle border border-line rounded-[12px] p-4 space-y-1.5">
                           <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
                             {q.modelAnswer}
                           </p>
-                          {q.explanation && (
+                          {q.explanation && q.explanation.trim().length > 0 && (
                             <p className="text-xs text-ink leading-relaxed">{q.explanation}</p>
                           )}
-                          {q.reference && (
+                          {q.reference && q.reference.trim().length > 0 && (
                             <p className="text-[11px] font-mono text-ink-muted">
                               Reference: {q.reference}
                             </p>
                           )}
-                        </>
+                        </div>
                       ) : (
-                        <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
-                          <span className="font-semibold">Answer Key Pending Verification:</span>{' '}
-                          This question is from the authentic {selectedPaper?.year} paper, but an
-                          official NTA final answer key has not been verified yet. Correct answer
-                          and explanation will appear once verified by Admin/Faculty.
-                        </p>
+                        <div className="bg-subtle border border-line rounded-[12px] p-4">
+                          <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+                            <span className="font-semibold">Answer Key Pending Verification:</span>{' '}
+                            This question is from the authentic {selectedPaper?.year} paper, but an
+                            official NTA final answer key has not been verified yet. Correct answer
+                            and explanation will appear once verified by Admin/Faculty.
+                          </p>
+                        </div>
                       )}
                     </div>
                   )}

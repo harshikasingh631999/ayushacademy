@@ -50,6 +50,7 @@ const VIEW_TO_PATH: Record<AppView, string> = {
   'third-bhms-organon-pyqs': '/3rd-bhms-organon-pyqs',
   'final-bhms-pyqs': '/final-bhms-pyqs',
   'aiapget-pyq': '/aiapget-pyqs',
+  ntet: '/ntet',
   tests: '/mock-tests',
   'university-exam': '/university-exam-prep',
   'practical-viva': '/practical-viva',

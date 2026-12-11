@@ -1,9 +1,12 @@
 import 'dotenv/config';
 import express from 'express';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type } from '@google/genai';
+import mammoth from 'mammoth';
+import { NTET_SEED_TESTS } from './src/data/ntetSeedPapers.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -14,11 +17,14 @@ const isProd = process.env.NODE_ENV === 'production';
 const PAPERS_ROOT = path.resolve(__dirname, 'public', 'papers');
 const AIAPGET_PAPERS_DIR = path.resolve(PAPERS_ROOT, 'aiapget');
 const UNIVERSITY_PAPERS_DIR = path.resolve(PAPERS_ROOT, 'university');
+const PRIVATE_SCREENSHOTS_DIR = path.resolve(__dirname, '.private_uploads', 'payment_screenshots');
 fs.mkdirSync(AIAPGET_PAPERS_DIR, { recursive: true });
 fs.mkdirSync(UNIVERSITY_PAPERS_DIR, { recursive: true });
+fs.mkdirSync(PRIVATE_SCREENSHOTS_DIR, { recursive: true });
 
 const BOOTSTRAPPED_ADMIN_EMAIL = 'harshikasingh631999@gmail.com';
 const MAX_PDF_BYTES = 15 * 1024 * 1024; // 15 MB free local PDF limit
+const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024; // 5 MB payment screenshot limit
 
 const ALLOWED_PAPER_HOSTS = new Set([
   'ndl.iitkgp.ac.in',
@@ -159,6 +165,170 @@ async function verifyFacultyOrAdminRequest(req: express.Request): Promise<{ acto
     return { actor: { uid: fbUser.localId, email: fbUser.email, role } };
   } catch {
     return { status: 502, error: 'Could not verify account credentials with Firebase Authentication.' };
+  }
+}
+
+interface VerifiedAuthUser {
+  uid: string;
+  email: string;
+  role: string;
+  isAdmin: boolean;
+  idToken: string;
+}
+
+function sanitizeFileUid(uid: string): string {
+  return uid.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 96);
+}
+
+async function verifyAuthenticatedFirebaseUser(
+  req: express.Request
+): Promise<{ actor?: VerifiedAuthUser; status?: number; error?: string }> {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return { status: 401, error: 'Authentication required. Please sign in to continue.' };
+  }
+  const idToken = authHeader.slice(7).trim();
+  if (!idToken || idToken.length > 5000) {
+    return { status: 401, error: 'Invalid authentication token.' };
+  }
+  if (!firebaseConfig) {
+    return { status: 503, error: 'Firebase configuration is unavailable on the server.' };
+  }
+
+  try {
+    const lookupRes = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebaseConfig.apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+        signal: AbortSignal.timeout(8000),
+      }
+    );
+    if (!lookupRes.ok) {
+      return { status: 401, error: 'Session expired or invalid token. Please sign in again.' };
+    }
+    const lookupData = (await lookupRes.json()) as {
+      users?: Array<{ localId?: string; email?: string; emailVerified?: boolean }>;
+    };
+    const fbUser = lookupData.users?.[0];
+    if (!fbUser?.localId || !fbUser?.email || !fbUser.emailVerified) {
+      return { status: 403, error: 'A verified email account is required.' };
+    }
+
+    if (fbUser.email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL) {
+      return {
+        actor: {
+          uid: fbUser.localId,
+          email: fbUser.email,
+          role: 'super_admin',
+          isAdmin: true,
+          idToken,
+        },
+      };
+    }
+
+    const dbId = firebaseConfig.firestoreDatabaseId || '(default)';
+    const userDocUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(firebaseConfig.projectId)}/databases/${encodeURIComponent(dbId)}/documents/users/${encodeURIComponent(fbUser.localId)}`;
+    let role = 'student';
+    try {
+      const userDocRes = await fetch(userDocUrl, {
+        headers: { Authorization: `Bearer ${idToken}` },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (userDocRes.ok) {
+        const userDoc = (await userDocRes.json()) as {
+          fields?: { role?: { stringValue?: string } };
+        };
+        role = userDoc.fields?.role?.stringValue || 'student';
+      }
+    } catch {
+      role = 'student';
+    }
+
+    const isAdmin = role === 'super_admin' || role === 'content_manager';
+    return {
+      actor: {
+        uid: fbUser.localId,
+        email: fbUser.email,
+        role,
+        isAdmin,
+        idToken,
+      },
+    };
+  } catch {
+    return { status: 502, error: 'Could not verify account credentials with Firebase Authentication.' };
+  }
+}
+
+async function verifyActiveNtetCourseAccess(
+  req: express.Request
+): Promise<{ actor?: VerifiedAuthUser; status?: number; error?: string }> {
+  const authResult = await verifyAuthenticatedFirebaseUser(req);
+  if (!authResult.actor) {
+    return authResult;
+  }
+  if (authResult.actor.isAdmin) {
+    return { actor: authResult.actor };
+  }
+  if (!firebaseConfig) {
+    return { status: 503, error: 'Firebase configuration is unavailable on the server.' };
+  }
+
+  try {
+    const dbId = firebaseConfig.firestoreDatabaseId || '(default)';
+    const enrollmentId = `${authResult.actor.uid}__ntet_homoeopathy`;
+    const enrollmentUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(firebaseConfig.projectId)}/databases/${encodeURIComponent(dbId)}/documents/courseEnrollments/${encodeURIComponent(enrollmentId)}`;
+    const enrollRes = await fetch(enrollmentUrl, {
+      headers: { Authorization: `Bearer ${authResult.actor.idToken}` },
+      signal: AbortSignal.timeout(8000),
+    });
+
+    if (enrollRes.status === 404) {
+      return {
+        status: 403,
+        error: 'NTET Homoeopathy Course is locked. Please purchase the course and wait for admin approval.',
+      };
+    }
+    if (!enrollRes.ok) {
+      return {
+        status: 403,
+        error: 'Unable to verify active NTET Homoeopathy course enrollment.',
+      };
+    }
+
+    const enrollDoc = (await enrollRes.json()) as {
+      fields?: {
+        accessStatus?: { stringValue?: string };
+        expiryDate?: { timestampValue?: string; nullValue?: string | null };
+      };
+    };
+    const accessStatus = enrollDoc.fields?.accessStatus?.stringValue || 'LOCKED';
+    const expiryIso = enrollDoc.fields?.expiryDate?.timestampValue || null;
+
+    if (accessStatus !== 'ACTIVE') {
+      return {
+        status: 403,
+        error:
+          accessStatus === 'PENDING'
+            ? 'Your payment is pending admin verification. Course access will unlock after approval.'
+            : 'Your NTET Homoeopathy course access is not active.',
+      };
+    }
+
+    if (expiryIso) {
+      const expiryMs = Date.parse(expiryIso);
+      if (Number.isFinite(expiryMs) && expiryMs <= Date.now()) {
+        return {
+          status: 403,
+          error: 'Your NTET Homoeopathy course access has expired. Please renew or contact support.',
+        };
+      }
+    }
+
+    return { actor: authResult.actor };
+  } catch {
+    return { status: 502, error: 'Could not verify NTET course enrollment status.' };
   }
 }
 
@@ -948,6 +1118,375 @@ ${message.trim()}`;
             : 500;
       return res.status(status).json({ error: message });
     }
+  });
+
+  // ------------------------------------------------------------------
+  // NTET Homoeopathy: Admin-Only Question Paper Extraction (PDF / DOCX / Text)
+  // NEVER saves uploaded files to disk or serves them to students.
+  // ------------------------------------------------------------------
+  app.post('/api/ntet/extract-paper', async (req, res) => {
+    try {
+      const authCheck = await verifyFacultyOrAdminRequest(req);
+      if (!authCheck.actor) {
+        return res.status(authCheck.status || 401).json({ error: authCheck.error || 'Unauthorized' });
+      }
+      if (!['super_admin', 'content_manager'].includes(authCheck.actor.role)) {
+        return res.status(403).json({ error: 'Only NTET Administrators may upload and extract question papers.' });
+      }
+
+      const { fileName, fileType, fileBase64, rawText } = req.body ?? {};
+      const safeName = typeof fileName === 'string' ? fileName.trim().slice(0, 180) : 'uploaded-paper';
+      const safeType =
+        fileType === 'pdf' || fileType === 'docx' || fileType === 'text' ? fileType : 'text';
+
+      let extractedPlainText = typeof rawText === 'string' ? rawText.trim() : '';
+      let pdfBase64Clean = '';
+
+      if (safeType === 'docx') {
+        if (typeof fileBase64 !== 'string' || !fileBase64.trim()) {
+          return res.status(400).json({ error: 'Missing DOCX file payload.' });
+        }
+        const cleaned = fileBase64.replace(/^data:[^;]+;base64,/i, '').trim();
+        const buffer = Buffer.from(cleaned, 'base64');
+        if (buffer.byteLength === 0 || buffer.byteLength > MAX_PDF_BYTES) {
+          return res.status(400).json({ error: 'DOCX file must be between 1 byte and 15 MB.' });
+        }
+        const docxResult = await mammoth.extractRawText({ buffer });
+        extractedPlainText = (docxResult.value || '').trim();
+        if (!extractedPlainText) {
+          return res.status(422).json({ error: 'Could not read any text from the uploaded DOCX file.' });
+        }
+      } else if (safeType === 'pdf') {
+        if (typeof fileBase64 !== 'string' || !fileBase64.trim()) {
+          return res.status(400).json({ error: 'Missing PDF file payload.' });
+        }
+        const cleaned = fileBase64.replace(/^data:application\/pdf;base64,/i, '').trim();
+        const buffer = Buffer.from(cleaned, 'base64');
+        if (buffer.byteLength === 0 || buffer.byteLength > MAX_PDF_BYTES) {
+          return res.status(400).json({ error: 'PDF file must be between 1 byte and 15 MB.' });
+        }
+        if (buffer.subarray(0, 4).toString('ascii') !== '%PDF') {
+          return res.status(400).json({ error: 'Uploaded file is not a valid PDF document.' });
+        }
+        pdfBase64Clean = cleaned;
+      } else if (!extractedPlainText) {
+        return res.status(400).json({ error: 'Please upload a PDF/DOCX file or paste question text.' });
+      }
+
+      const ai = getGeminiClient();
+      if (!ai) {
+        return res.status(503).json({
+          error:
+            'Server-side paper extraction is temporarily unavailable. You may paste formatted MCQ text in the Admin Panel instead.',
+        });
+      }
+      const systemInstruction = `You are a strict academic exam parser for the NTET Homoeopathy (National Teachers Eligibility Test) CBT platform.
+Extract EVERY multiple-choice question verbatim from the provided document into structured JSON.
+STRICT INTEGRITY RULES:
+1. Preserve the EXACT original wording of every question stem, match list, assertion/reason, and all four options (A, B, C, D). Do NOT paraphrase, invent, or generate dummy questions.
+2. If an answer key or answer line is explicitly present in the document, map it to correctIndex (0=A, 1=B, 2=C, 3=D).
+3. If an answer is NOT explicitly printed in the document, set correctIndex to -1 so the admin must manually verify it. NEVER guess an answer key.
+4. Preserve printed explanations verbatim when present; otherwise leave explanation as an empty string "".
+5. Infer the subject/domain label from section headings or standard NTET domains (Teaching & Training Methods, Communication, Classroom Management, Assessment Methods, Educational Technologies, Educational Psychology, Andragogy in Education, Learning and Pedagogy, Educational Policies).
+6. Skip non-MCQ cover pages, forewords, tables of contents, or advertisements. Do not emit duplicate questions.`;
+
+      const contents: Array<Record<string, unknown>> = [];
+      if (pdfBase64Clean) {
+        contents.push({
+          inlineData: {
+            mimeType: 'application/pdf',
+            data: pdfBase64Clean,
+          },
+        });
+        contents.push({
+          text: `Extract all MCQs verbatim from "${safeName}" following the JSON schema. Return every complete 4-option MCQ with exact wording.`,
+        });
+      } else {
+        contents.push({
+          text: `Document: ${safeName}\n\nExtract all MCQs verbatim from the following text:\n\n${extractedPlainText.slice(0, 120000)}`,
+        });
+      }
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: contents as never,
+        config: {
+          systemInstruction,
+          temperature: 0.1,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              questions: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    questionNumber: { type: Type.INTEGER },
+                    subject: { type: Type.STRING },
+                    prompt: { type: Type.STRING },
+                    options: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                    },
+                    correctIndex: { type: Type.INTEGER },
+                    explanation: { type: Type.STRING },
+                  },
+                  required: ['questionNumber', 'subject', 'prompt', 'options', 'correctIndex', 'explanation'],
+                },
+              },
+              notes: { type: Type.STRING },
+            },
+            required: ['questions'],
+          },
+        },
+      });
+
+      const parsed = JSON.parse(response.text || '{}') as {
+        questions?: Array<{
+          questionNumber?: number;
+          subject?: string;
+          prompt?: string;
+          options?: string[];
+          correctIndex?: number;
+          explanation?: string;
+        }>;
+        notes?: string;
+      };
+
+      const rawList = Array.isArray(parsed.questions) ? parsed.questions : [];
+      const seenStems = new Set<string>();
+      const cleanedQuestions: Array<{
+        id: string;
+        questionNumber: number;
+        subject: string;
+        prompt: string;
+        options: [string, string, string, string];
+        correctIndex: number;
+        explanation: string;
+        verified: boolean;
+      }> = [];
+
+      let duplicatesRemoved = 0;
+
+      for (const item of rawList) {
+        const prompt = typeof item.prompt === 'string' ? item.prompt.trim() : '';
+        if (!prompt) continue;
+        const normKey = prompt.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (seenStems.has(normKey)) {
+          duplicatesRemoved += 1;
+          continue;
+        }
+        seenStems.add(normKey);
+
+        const opts = Array.isArray(item.options) ? item.options.map((o) => String(o || '').trim()) : [];
+        const paddedOpts: [string, string, string, string] = [
+          opts[0] || '',
+          opts[1] || '',
+          opts[2] || '',
+          opts[3] || '',
+        ];
+        const rawIdx = typeof item.correctIndex === 'number' ? Math.trunc(item.correctIndex) : -1;
+        const correctIndex = rawIdx >= 0 && rawIdx <= 3 ? rawIdx : -1;
+        const nextNum = cleanedQuestions.length + 1;
+
+        cleanedQuestions.push({
+          id: `ntet_ext_${Date.now()}_${String(nextNum).padStart(3, '0')}`,
+          questionNumber: nextNum,
+          subject:
+            typeof item.subject === 'string' && item.subject.trim()
+              ? item.subject.trim().slice(0, 120)
+              : 'Teaching & Training Methods',
+          prompt: prompt.slice(0, 3000),
+          options: paddedOpts,
+          correctIndex,
+          explanation: typeof item.explanation === 'string' ? item.explanation.trim().slice(0, 3000) : '',
+          // Strictly unverified until admin reviews and confirms every question & answer key
+          verified: false,
+        });
+      }
+
+      return res.json({
+        questions: cleanedQuestions,
+        duplicatesRemoved,
+        notes: typeof parsed.notes === 'string' ? parsed.notes : '',
+        rawPreviewChars: extractedPlainText.length,
+      });
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Unexpected server error during NTET question extraction.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  // ------------------------------------------------------------------
+  // NTET Homoeopathy Paid Course Locking:
+  // 1. Public Overview (metadata preview ONLY — ZERO questions/answers/keys)
+  // 2. Protected Test Catalog & Questions (ACTIVE enrollment or Admin ONLY)
+  // 3. Private Payment Screenshot Upload & Owner/Admin-Only Retrieval
+  // ------------------------------------------------------------------
+  app.get('/api/ntet/public-overview', (_req, res) => {
+    const modules = NTET_SEED_TESTS.filter((t) => t.status === 'published').map((t) => ({
+      id: t.id,
+      title: t.title,
+      category: t.category,
+      examYear: t.examYear,
+      totalQuestions: t.totalQuestions,
+      totalMarks: t.totalMarks,
+      durationMins: t.durationMins,
+      status: t.status,
+    }));
+    const pyqCount = modules.filter((m) => m.category === 'previous_year').length;
+    const mockCount = modules.filter((m) => m.category !== 'previous_year').length;
+    const totalQuestions = modules.reduce((acc, m) => acc + m.totalQuestions, 0);
+    return res.json({
+      courseId: 'ntet_homoeopathy',
+      totalTests: modules.length,
+      pyqCount,
+      mockCount,
+      totalQuestions,
+      modules,
+    });
+  });
+
+  app.get('/api/ntet/tests', async (req, res) => {
+    const accessCheck = await verifyActiveNtetCourseAccess(req);
+    if (!accessCheck.actor) {
+      return res.status(accessCheck.status || 403).json({ error: accessCheck.error });
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
+    const catalog = NTET_SEED_TESTS.map(({ questions: _q, ...meta }) => meta);
+    return res.json({ tests: catalog });
+  });
+
+  app.get('/api/ntet/tests/:testId/questions', async (req, res) => {
+    const accessCheck = await verifyActiveNtetCourseAccess(req);
+    if (!accessCheck.actor) {
+      return res.status(accessCheck.status || 403).json({ error: accessCheck.error });
+    }
+    const testId = String(req.params.testId || '').trim();
+    if (!/^[a-zA-Z0-9_-]{2,128}$/.test(testId)) {
+      return res.status(400).json({ error: 'Invalid NTET test identifier.' });
+    }
+    const found = NTET_SEED_TESTS.find((t) => t.id === testId);
+    if (!found) {
+      return res.status(404).json({ error: 'NTET test paper not found.' });
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.json({
+      testId: found.id,
+      questions: found.questions,
+    });
+  });
+
+  app.post('/api/ntet/payment-screenshots', async (req, res) => {
+    const authCheck = await verifyAuthenticatedFirebaseUser(req);
+    if (!authCheck.actor) {
+      return res.status(authCheck.status || 401).json({ error: authCheck.error });
+    }
+
+    try {
+      const { imageBase64 } = req.body as { imageBase64?: string };
+      if (!imageBase64 || typeof imageBase64 !== 'string') {
+        return res.status(400).json({ error: 'Payment screenshot image is required.' });
+      }
+
+      const cleanedBase64 = imageBase64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/i, '').trim();
+      const buffer = Buffer.from(cleanedBase64, 'base64');
+
+      if (buffer.length < 100 || buffer.length > MAX_SCREENSHOT_BYTES) {
+        return res.status(400).json({
+          error: 'Payment screenshot must be between 100 bytes and 5 MB.',
+        });
+      }
+
+      // Detect and verify real image magic bytes (JPEG, PNG, or WEBP only)
+      let ext: 'jpg' | 'png' | 'webp' | null = null;
+      let mimeType = '';
+      if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+        ext = 'jpg';
+        mimeType = 'image/jpeg';
+      } else if (
+        buffer[0] === 0x89 &&
+        buffer[1] === 0x50 &&
+        buffer[2] === 0x4e &&
+        buffer[3] === 0x47
+      ) {
+        ext = 'png';
+        mimeType = 'image/png';
+      } else if (
+        buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+        buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+      ) {
+        ext = 'webp';
+        mimeType = 'image/webp';
+      }
+
+      if (!ext) {
+        return res.status(400).json({
+          error: 'Unsupported image format. Please upload a valid JPG, PNG, or WEBP payment screenshot.',
+        });
+      }
+
+      const safeUid = sanitizeFileUid(authCheck.actor.uid);
+      const randomToken = crypto.randomBytes(8).toString('hex');
+      const fileName = `${safeUid}__${Date.now().toString(36)}_${randomToken}.${ext}`;
+      const targetPath = path.resolve(PRIVATE_SCREENSHOTS_DIR, fileName);
+
+      if (!targetPath.startsWith(PRIVATE_SCREENSHOTS_DIR + path.sep)) {
+        return res.status(400).json({ error: 'Invalid screenshot target path.' });
+      }
+
+      fs.mkdirSync(PRIVATE_SCREENSHOTS_DIR, { recursive: true });
+      fs.writeFileSync(targetPath, buffer);
+
+      return res.json({
+        fileName,
+        sizeBytes: buffer.length,
+        mimeType,
+      });
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to store payment screenshot securely.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  app.get('/api/ntet/payment-screenshots/:fileName', async (req, res) => {
+    const authCheck = await verifyAuthenticatedFirebaseUser(req);
+    if (!authCheck.actor) {
+      return res.status(authCheck.status || 401).json({ error: authCheck.error });
+    }
+
+    const fileName = String(req.params.fileName || '').trim();
+    if (!/^[a-zA-Z0-9_-]{4,96}__[a-zA-Z0-9_-]{6,48}\.(jpg|png|webp)$/.test(fileName)) {
+      return res.status(400).json({ error: 'Invalid screenshot filename.' });
+    }
+
+    const safeUid = sanitizeFileUid(authCheck.actor.uid);
+    const isOwner = fileName.startsWith(`${safeUid}__`);
+    if (!authCheck.actor.isAdmin && !isOwner) {
+      return res.status(403).json({
+        error: 'Access denied. Payment screenshots are restricted to the submitting student and authorized admins.',
+      });
+    }
+
+    const resolvedPath = path.resolve(PRIVATE_SCREENSHOTS_DIR, fileName);
+    if (!resolvedPath.startsWith(PRIVATE_SCREENSHOTS_DIR + path.sep)) {
+      return res.status(400).json({ error: 'Invalid screenshot path.' });
+    }
+    if (!fs.existsSync(resolvedPath) || !fs.statSync(resolvedPath).isFile()) {
+      return res.status(404).json({ error: 'Payment screenshot not found.' });
+    }
+
+    const ext = path.extname(fileName).toLowerCase();
+    const contentType =
+      ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return res.sendFile(resolvedPath);
   });
 
   if (!isProd) {

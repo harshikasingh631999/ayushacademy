@@ -411,6 +411,7 @@ export type AppView =
   | 'third-bhms-organon-pyqs'
   | 'final-bhms-pyqs'
   | 'aiapget-pyq'
+  | 'ntet'
   | 'tests'
   | 'university-exam'
   | 'practical-viva'
