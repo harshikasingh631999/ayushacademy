@@ -48,7 +48,7 @@ export function FacultyDirectoryView() {
 }
 
 export function AboutContactView() {
-  const { firebaseUser, profile, showToast, signInWithGoogle, setActiveView } = useAcademy();
+  const { firebaseUser, profile, showToast, openAuthModal, setActiveView } = useAcademy();
   const [category, setCategory] = useState<
     'Academic Support' | 'Content Correction' | 'Institutional Partnership' | 'Technical Issue'
   >('Academic Support');
@@ -89,7 +89,7 @@ export function AboutContactView() {
           <div className="flex items-center gap-2 text-brand-ink">
             <BookOpen className="w-4 h-4" />
             <h3 className="font-display text-xl font-bold text-ink">
-              Text-First Academic Integrity for AYUSH Scholars
+              Text-First Academic Integrity for AYUSH Learners
             </h3>
           </div>
           <p className="text-sm text-ink leading-relaxed">
@@ -108,7 +108,7 @@ export function AboutContactView() {
           <div className="pt-4 border-t border-line flex flex-wrap items-center justify-between gap-3 text-xs text-ink-secondary">
             <p className="inline-flex items-center gap-1.5 text-brand-ink font-semibold">
               <ShieldCheck className="w-4 h-4" />
-              Founded by Dr. Harshika Singh (BHMS | MD (Hom.) Scholar)
+              Founded by Dr. Harshika Singh | BHMS | MD (Hom.)
             </p>
             <button
               type="button"
@@ -134,7 +134,7 @@ export function AboutContactView() {
               </p>
               <button
                 type="button"
-                onClick={() => void signInWithGoogle()}
+                onClick={() => openAuthModal('login', { stayOnCurrentView: true })}
                 className="px-4 py-2 text-xs font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl cursor-pointer transition-colors"
               >
                 Login / Register to Contact Support

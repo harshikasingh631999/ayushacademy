@@ -12,6 +12,7 @@ import {
   Save,
   ShieldCheck,
   Trash2,
+  Trophy,
   Upload,
 } from 'lucide-react';
 import {
@@ -34,6 +35,7 @@ import {
 } from '../../lib/ntetService';
 import { NtetCbtExam } from './NtetCbtExam';
 import { NtetAccessAdminPanel } from './NtetAccessAdminPanel';
+import { NtetLeaderboardAdminPanel } from './NtetLeaderboardAdminPanel';
 
 interface NtetAdminPanelProps {
   tests: NtetTestMeta[];
@@ -116,7 +118,7 @@ export const NtetAdminPanel: React.FC<NtetAdminPanelProps> = ({
   onRefreshCatalog,
   onBackToDashboard,
 }) => {
-  const [activeTab, setActiveTab] = useState<'manage' | 'editor' | 'access'>('manage');
+  const [activeTab, setActiveTab] = useState<'manage' | 'editor' | 'access' | 'rankings'>('manage');
   const [draft, setDraft] = useState<NtetTest>(createEmptyTestDraft);
   const [loadingTestId, setLoadingTestId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -523,6 +525,18 @@ export const NtetAdminPanel: React.FC<NtetAdminPanelProps> = ({
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab('rankings')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition-colors ${
+              activeTab === 'rankings'
+                ? 'bg-white text-[#0F2744]'
+                : 'bg-white/10 text-white hover:bg-white/20'
+            }`}
+          >
+            <Trophy className="w-3.5 h-3.5" />
+            Rankings &amp; Students
+          </button>
+          <button
+            type="button"
             onClick={handleCreateNew}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#B88A2E] hover:bg-[#9E7524] text-white px-4 py-2 text-xs font-bold transition-colors"
           >
@@ -554,6 +568,10 @@ export const NtetAdminPanel: React.FC<NtetAdminPanelProps> = ({
         <NtetAccessAdminPanel
           adminUid={actorUid}
           adminEmail={actorEmail}
+          onNotify={(text) => setStatusBanner({ type: 'success', text })}
+        />
+      ) : activeTab === 'rankings' ? (
+        <NtetLeaderboardAdminPanel
           onNotify={(text) => setStatusBanner({ type: 'success', text })}
         />
       ) : activeTab === 'manage' ? (

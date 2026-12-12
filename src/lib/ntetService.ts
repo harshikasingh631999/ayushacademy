@@ -24,6 +24,7 @@ import {
   NtetTestMeta,
   NtetTestStatus,
 } from '../types/ntet';
+import { isFreeNtetTest } from '../types/courseAccess';
 
 const LOCAL_SESSION_PREFIX = 'ayush_ntet_session_v1_';
 const LOCAL_ATTEMPTS_KEY = 'ayush_ntet_guest_attempts_v1';
@@ -43,6 +44,8 @@ const SEED_PAPER_ID_SET = new Set([
   'ntet_mock_test_1',
   'ntet_mock_test_2',
   'ntet_mock_test_3',
+  'ntet_mock_test_4',
+  'ntet_mock_test_5',
   'ntet_2024_original_paper',
   'ntet_2025_original_paper',
   'ntet_2026_original_paper',
@@ -58,24 +61,35 @@ async function getBearerAuthHeaders(): Promise<Record<string, string>> {
   };
 }
 
+async function getOptionalBearerAuthHeaders(): Promise<Record<string, string>> {
+  try {
+    const token = await auth.currentUser?.getIdToken();
+    if (!token) return {};
+    return { Authorization: `Bearer ${token}` };
+  } catch {
+    return {};
+  }
+}
+
 export async function fetchNtetTests(includeAdminDrafts = false): Promise<NtetTestMeta[]> {
   const map = new Map<string, NtetTestMeta>();
 
-  // 1. Fetch verified built-in NTET papers from server-side enrollment-gated API
-  const headers = await getBearerAuthHeaders();
+  // 1. Fetch verified built-in NTET catalog METADATA ONLY (zero questions/keys/explanations)
+  const headers = await getOptionalBearerAuthHeaders();
   const serverRes = await fetch('/api/ntet/tests', { headers });
   if (!serverRes.ok) {
     const errPayload = (await serverRes.json().catch(() => ({}))) as { error?: string };
-    throw new Error(
-      errPayload.error || 'Active NTET Homoeopathy course enrollment is required to view tests.'
-    );
+    throw new Error(errPayload.error || 'Unable to load NTET Homoeopathy test catalog.');
   }
   const serverData = (await serverRes.json()) as { tests?: NtetTestMeta[] };
   for (const seedMeta of Array.isArray(serverData.tests) ? serverData.tests : []) {
-    map.set(seedMeta.id, seedMeta);
+    map.set(seedMeta.id, {
+      ...seedMeta,
+      isFree: seedMeta.isFree === true || isFreeNtetTest(seedMeta.id),
+    });
   }
 
-  // 2. Merge admin-uploaded or customized Firestore tests (gated by Firestore rules)
+  // 2. Merge admin-uploaded or customized Firestore test metadata (questions subcollection stays locked)
   try {
     const q = includeAdminDrafts
       ? query(collection(db, 'ntetTests'), limit(100))
@@ -123,6 +137,7 @@ export async function fetchNtetTests(includeAdminDrafts = false): Promise<NtetTe
         sourceNote: typeof d.sourceNote === 'string' ? d.sourceNote : undefined,
         authorUid: typeof d.authorUid === 'string' ? d.authorUid : undefined,
         isSeed: d.isSeed === true,
+        isFree: isFreeNtetTest(docSnap.id),
         createdAt: toIsoString(d.createdAt),
         updatedAt: toIsoString(d.updatedAt),
       };
@@ -173,13 +188,18 @@ export async function fetchNtetTestQuestions(testId: string): Promise<NtetQuesti
     // Non-existent Firestore subcollection falls through to server-verified seed paper API
   }
 
-  // 2. Fetch protected built-in paper strictly from server-side enrollment-gated endpoint
-  const headers = await getBearerAuthHeaders();
+  // 2. Fetch protected built-in paper from server API:
+  //    - Free open-access papers (1 PYQ + 1 Mock) work without login/purchase
+  //    - Paid Test Series papers strictly require Bearer token + active admin-approved enrollment
+  const headers = isFreeNtetTest(testId)
+    ? await getOptionalBearerAuthHeaders()
+    : await getBearerAuthHeaders();
   const res = await fetch(`/api/ntet/tests/${encodeURIComponent(testId)}/questions`, { headers });
   if (!res.ok) {
     const errPayload = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(
-      errPayload.error || 'Course access denied. Active NTET Homoeopathy enrollment is required.'
+      errPayload.error ||
+        'This test is locked. Unlock with the NTET Homoeopathy Test Series (₹399 Special Offer).'
     );
   }
   const data = (await res.json()) as { questions?: NtetQuestion[] };
@@ -370,7 +390,7 @@ export async function loadNtetSession(
     localSession = null;
   }
 
-  if (uid && auth.currentUser?.emailVerified) {
+  if (uid && auth.currentUser?.uid === uid) {
     try {
       const ref = doc(db, 'users', uid, 'ntetSessions', sanitizeDocId(testId));
       const snap = await getDoc(ref);
@@ -417,7 +437,7 @@ export async function saveNtetSession(
     // Ignore quota errors
   }
 
-  if (uid && auth.currentUser?.emailVerified) {
+  if (uid && auth.currentUser?.uid === uid) {
     try {
       const ref = doc(db, 'users', uid, 'ntetSessions', sanitizeDocId(session.testId));
       await setDoc(ref, {
@@ -450,7 +470,7 @@ export async function clearNtetSession(uid: string | null, testId: string): Prom
     // ignore
   }
 
-  if (uid && auth.currentUser?.emailVerified) {
+  if (uid && auth.currentUser?.uid === uid) {
     try {
       await deleteDoc(doc(db, 'users', uid, 'ntetSessions', sanitizeDocId(testId)));
     } catch {
@@ -553,7 +573,7 @@ export async function submitNtetAttempt(
 ): Promise<NtetAttempt> {
   const safeAttemptId = sanitizeDocId(attempt.id);
 
-  if (uid && auth.currentUser?.emailVerified) {
+  if (uid && auth.currentUser?.uid === uid) {
     const ref = doc(db, 'users', uid, 'ntetAttempts', safeAttemptId);
     try {
       // Idempotent guard: prevent duplicate submission for the same attemptId

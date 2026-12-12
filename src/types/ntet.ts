@@ -53,6 +53,7 @@ export interface NtetTestMeta {
   sourceNote?: string;
   authorUid?: string;
   isSeed?: boolean;
+  isFree?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }

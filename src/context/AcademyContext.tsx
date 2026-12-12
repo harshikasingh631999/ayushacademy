@@ -1,5 +1,15 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  updateProfile,
+  type User,
+} from 'firebase/auth';
 import { auth, googleProvider, sanitizeDocId, testFirestoreConnection } from '../lib/firebase';
 import {
   deleteStudentProgressItem,
@@ -61,6 +71,14 @@ import {
   type UniversityPyqPaper,
   type UserProfile,
 } from '../types/academy';
+import {
+  fetchPublicSiteConfig,
+  verifySessionWithServer,
+} from '../lib/superAdminApi';
+import type {
+  PublicSiteConfigResponse,
+  VerifiedSessionResponse,
+} from '../types/superAdmin';
 
 export interface StudentProfileUpdatePayload {
   fullName: string;
@@ -85,10 +103,64 @@ function mergeById<T extends { id: string }>(baseline: T[], live: T[]): T[] {
   return Array.from(map.values());
 }
 
+export type AuthModalMode = 'login' | 'signup';
+
+export interface AuthActionResult {
+  ok: boolean;
+  error?: string;
+}
+
+function mapFirebaseAuthError(err: unknown): string {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code || '')
+      : '';
+  const rawMessage = err instanceof Error ? err.message : '';
+
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'Invalid email or password. Please check your credentials and try again.';
+    case 'auth/invalid-email':
+      return 'Please enter a valid email address.';
+    case 'auth/email-already-in-use':
+      return 'An account with this email already exists. Please switch to Login.';
+    case 'auth/weak-password':
+      return 'Password is too weak. Please use at least 6 characters.';
+    case 'auth/too-many-requests':
+      return 'Too many failed login attempts. Please wait a few minutes or reset your password.';
+    case 'auth/user-disabled':
+      return 'This student account has been disabled. Please contact AYUSH Universe support.';
+    case 'auth/popup-blocked':
+      return 'Sign-in popup was blocked by your browser. Please allow popups for this site and click "Continue with Google" again.';
+    case 'auth/popup-closed-by-user':
+      return 'Sign-in window was closed before completing login. Please try again.';
+    case 'auth/cancelled-popup-request':
+      return 'Another sign-in popup was already open. Please try clicking again.';
+    case 'auth/unauthorized-domain':
+      return 'This domain is not yet authorized in Firebase Authentication. Add the current hostname under Firebase Console → Authentication → Settings → Authorized domains.';
+    case 'auth/network-request-failed':
+      return 'Network error while connecting to authentication service. Please check your internet connection and try again.';
+    case 'auth/operation-not-allowed':
+      return 'Email & Password sign-in is not yet enabled in Firebase Console. Please use "Continue with Google" above, or enable Email/Password under Firebase Console → Authentication → Sign-in method.';
+    default:
+      if (rawMessage.includes('PASSWORD_LOGIN_DISABLED')) {
+        return 'Email & Password sign-in is not yet enabled in Firebase Console. Please use "Continue with Google" above.';
+      }
+      return rawMessage || 'Authentication failed. Please try again.';
+  }
+}
+
 interface AcademyContextValue {
   authReady: boolean;
   firebaseUser: User | null;
   profile: UserProfile | null;
+  verifiedSession: VerifiedSessionResponse | null;
+  publicSiteConfig: PublicSiteConfigResponse | null;
+  accountBlockedMessage: string | null;
+  clearAccountBlockedMessage: () => void;
+  refreshPublicSiteConfig: () => Promise<void>;
   isAdmin: boolean;
   isSuperAdmin: boolean;
   isFacultyOrAdmin: boolean;
@@ -121,7 +193,14 @@ interface AcademyContextValue {
   doubts: DoubtTicket[];
   toastMessage: string | null;
   showToast: (msg: string) => void;
-  signInWithGoogle: () => Promise<void>;
+  authModalOpen: boolean;
+  authModalMode: AuthModalMode;
+  openAuthModal: (mode?: AuthModalMode, options?: { stayOnCurrentView?: boolean }) => void;
+  closeAuthModal: () => void;
+  signInWithGoogle: (options?: { suppressErrorToast?: boolean }) => Promise<AuthActionResult>;
+  signInWithEmail: (email: string, password: string) => Promise<AuthActionResult>;
+  signUpWithEmail: (fullName: string, email: string, password: string) => Promise<AuthActionResult>;
+  sendPasswordReset: (email: string) => Promise<AuthActionResult>;
   signOutUser: () => Promise<void>;
   refreshCatalog: () => Promise<void>;
   refreshUserData: () => Promise<void>;
@@ -156,8 +235,17 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [verifiedSession, setVerifiedSession] = useState<VerifiedSessionResponse | null>(null);
+  const [publicSiteConfig, setPublicSiteConfig] = useState<PublicSiteConfigResponse | null>(null);
+  const [accountBlockedMessage, setAccountBlockedMessage] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
   const [catalogLoading, setCatalogLoading] = useState(true);
+
+  const verifiedRoleRef = useRef({
+    isAdmin: false,
+    isSuperAdmin: false,
+    isFacultyOrAdmin: false,
+  });
 
   const initialParsed = useMemo(
     () =>
@@ -192,16 +280,35 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const isSuperAdmin = profile?.role === 'super_admin';
-  const isAdmin = profile?.role === 'super_admin' || profile?.role === 'content_manager';
-  const isFacultyOrAdmin = isAdmin || profile?.role === 'faculty';
+  // Authoritative role flags derived strictly from server-verified session (/api/auth/verify-session)
+  const isSuperAdmin = Boolean(verifiedSession?.isSuperAdmin);
+  const isAdmin = Boolean(verifiedSession?.isAdmin);
+  const isFacultyOrAdmin = Boolean(verifiedSession?.isFacultyOrAdmin);
+
+  const clearAccountBlockedMessage = useCallback(() => {
+    setAccountBlockedMessage(null);
+  }, []);
+
+  const refreshPublicSiteConfig = useCallback(async () => {
+    try {
+      const config = await fetchPublicSiteConfig();
+      setPublicSiteConfig(config);
+    } catch {
+      // Keep default site config gracefully on transient errors
+    }
+  }, []);
 
   const setActiveView = useCallback(
     (view: AppView) => {
       const normalizedView: AppView = view === 'programs' ? 'cbdc' : view;
+      if (normalizedView === 'admin' && !verifiedRoleRef.current.isAdmin) {
+        setActiveViewState('dashboard');
+        pushPathIfChanged(buildAppPath('dashboard'));
+        return;
+      }
       setActiveViewState(normalizedView);
       if (normalizedView === 'cbdc') {
-        const policy = getCurriculumAccessPolicy(profile, isFacultyOrAdmin);
+        const policy = getCurriculumAccessPolicy(profile, verifiedRoleRef.current.isFacultyOrAdmin);
         const nextRoute: CurriculumRouteState = policy.defaultProfYear
           ? { level: 'year', year: policy.defaultProfYear }
           : { level: 'select' };
@@ -214,7 +321,7 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
         pushPathIfChanged(buildAppPath(normalizedView));
       }
     },
-    [pushPathIfChanged, profile, isFacultyOrAdmin]
+    [pushPathIfChanged, profile]
   );
 
   const navigateCurriculum = useCallback(
@@ -262,6 +369,22 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
   const [doubts, setDoubts] = useState<DoubtTicket[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [manualOnboardingOpen, setManualOnboardingOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('login');
+  const stayOnCurrentViewAfterAuthRef = useRef(false);
+
+  const openAuthModal = useCallback(
+    (mode: AuthModalMode = 'login', options?: { stayOnCurrentView?: boolean }) => {
+      stayOnCurrentViewAfterAuthRef.current = Boolean(options?.stayOnCurrentView);
+      setAuthModalMode(mode);
+      setAuthModalOpen(true);
+    },
+    []
+  );
+
+  const closeAuthModal = useCallback(() => {
+    setAuthModalOpen(false);
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -272,16 +395,59 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     void testFirestoreConnection();
-  }, []);
+    void refreshPublicSiteConfig();
+  }, [refreshPublicSiteConfig]);
+
+  const activeLoginInFlightRef = useRef(false);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (activeLoginInFlightRef.current) {
+        return;
+      }
       setFirebaseUser(user);
       if (user) {
         try {
+          const session = await verifySessionWithServer(user.displayName || undefined);
+          if (session.accountStatus === 'suspended' || session.accountStatus === 'blocked') {
+            const statusLabel = session.accountStatus === 'blocked' ? 'blocked' : 'suspended';
+            const reasonSuffix = session.statusReason ? ` Reason: ${session.statusReason}` : '';
+            const msg = `Your account has been ${statusLabel} by the administrator.${reasonSuffix} Please contact AYUSH Universe support.`;
+            setAccountBlockedMessage(msg);
+            verifiedRoleRef.current = { isAdmin: false, isSuperAdmin: false, isFacultyOrAdmin: false };
+            setVerifiedSession(null);
+            setProfile(null);
+            setFirebaseUser(null);
+            await signOut(auth).catch(() => {});
+            setAuthReady(true);
+            return;
+          }
+
+          setAccountBlockedMessage(null);
+          verifiedRoleRef.current = {
+            isAdmin: session.isAdmin,
+            isSuperAdmin: session.isSuperAdmin,
+            isFacultyOrAdmin: session.isFacultyOrAdmin,
+          };
+          setVerifiedSession(session);
+
           const prof = await getOrCreateUserProfile(user);
-          setProfile(prof);
-          const effectiveStatus = prof.academicStatus || prof.profYear;
+          const mergedProfile: UserProfile = {
+            ...prof,
+            role: session.role,
+            accountStatus: session.accountStatus,
+            statusReason: session.statusReason,
+            onboardingCompleted: session.isAdmin ? true : prof.onboardingCompleted,
+          };
+          setProfile(mergedProfile);
+
+          if (!session.isAdmin && window.location.pathname === '/admin') {
+            setActiveViewState('dashboard');
+            pushPathIfChanged(buildAppPath('dashboard'), true);
+            showToast('Administrator access is restricted to authorized administrators.');
+          }
+
+          const effectiveStatus = mergedProfile.academicStatus || mergedProfile.profYear;
           if (
             effectiveStatus === 'first_prof' ||
             effectiveStatus === 'second_prof' ||
@@ -293,9 +459,13 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
             setSelectedYearFilter('all');
           }
         } catch (err) {
-          console.error('Failed to load profile:', err);
+          console.error('Failed to verify session or load profile:', err);
+          verifiedRoleRef.current = { isAdmin: false, isSuperAdmin: false, isFacultyOrAdmin: false };
+          setVerifiedSession(null);
         }
       } else {
+        verifiedRoleRef.current = { isAdmin: false, isSuperAdmin: false, isFacultyOrAdmin: false };
+        setVerifiedSession(null);
         setProfile(null);
         setProgressItems([]);
         setTestAttempts([]);
@@ -304,7 +474,7 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
       setAuthReady(true);
     });
     return unsubscribe;
-  }, []);
+  }, [pushPathIfChanged, showToast]);
 
   const refreshCatalog = useCallback(async () => {
     setCatalogLoading(true);
@@ -434,33 +604,182 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
       });
   }, [liveUniversityPyqPapers, activeStreamId, isFacultyOrAdmin]);
 
-  const signInWithGoogle = useCallback(async () => {
+  const completeAuthenticatedSession = useCallback(
+    async (
+      user: User,
+      options?: { displayNameOverride?: string; welcomePrefix?: string }
+    ): Promise<UserProfile> => {
+      activeLoginInFlightRef.current = true;
+      try {
+        const session = await verifySessionWithServer(
+          options?.displayNameOverride || user.displayName || undefined
+        );
+
+        if (session.accountStatus === 'suspended' || session.accountStatus === 'blocked') {
+          const statusLabel = session.accountStatus === 'blocked' ? 'blocked' : 'suspended';
+          const reasonSuffix = session.statusReason ? ` Reason: ${session.statusReason}` : '';
+          const msg = `Your account has been ${statusLabel} by the administrator.${reasonSuffix} Please contact AYUSH Universe support.`;
+          setAccountBlockedMessage(msg);
+          verifiedRoleRef.current = { isAdmin: false, isSuperAdmin: false, isFacultyOrAdmin: false };
+          setVerifiedSession(null);
+          setProfile(null);
+          setFirebaseUser(null);
+          await signOut(auth).catch(() => {});
+          throw new Error(msg);
+        }
+
+        setAccountBlockedMessage(null);
+        verifiedRoleRef.current = {
+          isAdmin: session.isAdmin,
+          isSuperAdmin: session.isSuperAdmin,
+          isFacultyOrAdmin: session.isFacultyOrAdmin,
+        };
+        setVerifiedSession(session);
+
+        const prof = await getOrCreateUserProfile({
+          uid: user.uid,
+          email: user.email,
+          displayName: options?.displayNameOverride || user.displayName,
+        });
+        const mergedProfile: UserProfile = {
+          ...prof,
+          role: session.role,
+          accountStatus: session.accountStatus,
+          statusReason: session.statusReason,
+          onboardingCompleted: session.isAdmin ? true : prof.onboardingCompleted,
+        };
+
+        setFirebaseUser(user);
+        setProfile(mergedProfile);
+        setAuthReady(true);
+        setAuthModalOpen(false);
+
+        const effectiveStatus = mergedProfile.academicStatus || mergedProfile.profYear;
+        if (
+          effectiveStatus === 'first_prof' ||
+          effectiveStatus === 'second_prof' ||
+          effectiveStatus === 'third_prof' ||
+          effectiveStatus === 'final_prof'
+        ) {
+          setSelectedYearFilter(effectiveStatus);
+        } else if (effectiveStatus === 'intern' || effectiveStatus === 'passout') {
+          setSelectedYearFilter('all');
+        }
+
+        const shouldStay = stayOnCurrentViewAfterAuthRef.current;
+        stayOnCurrentViewAfterAuthRef.current = false;
+
+        if (session.isSuperAdmin) {
+          setActiveViewState('admin');
+          pushPathIfChanged(buildAppPath('admin'));
+          showToast('Welcome Super Admin! Redirected to the Admin Portal.');
+        } else if (!shouldStay) {
+          setActiveViewState('dashboard');
+          pushPathIfChanged(buildAppPath('dashboard'));
+          showToast(`${options?.welcomePrefix || 'Signed in as'} ${mergedProfile.fullName}`);
+        } else {
+          showToast(`${options?.welcomePrefix || 'Signed in as'} ${mergedProfile.fullName}`);
+        }
+
+        return mergedProfile;
+      } finally {
+        activeLoginInFlightRef.current = false;
+      }
+    },
+    [pushPathIfChanged, showToast]
+  );
+
+  const signInWithGoogle = useCallback(
+    async (options?: { suppressErrorToast?: boolean }): Promise<AuthActionResult> => {
+      setAuthLoading(true);
+      try {
+        const result = await signInWithPopup(auth, googleProvider);
+        await completeAuthenticatedSession(result.user, { welcomePrefix: 'Signed in as' });
+        return { ok: true };
+      } catch (err) {
+        const friendlyError = mapFirebaseAuthError(err);
+        if (!options?.suppressErrorToast) {
+          showToast(friendlyError);
+        }
+        return { ok: false, error: friendlyError };
+      } finally {
+        setAuthLoading(false);
+      }
+    },
+    [completeAuthenticatedSession, showToast]
+  );
+
+  const signInWithEmail = useCallback(
+    async (email: string, password: string): Promise<AuthActionResult> => {
+      setAuthLoading(true);
+      try {
+        const result = await signInWithEmailAndPassword(auth, email.trim(), password);
+        await completeAuthenticatedSession(result.user, { welcomePrefix: 'Welcome back,' });
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: mapFirebaseAuthError(err) };
+      } finally {
+        setAuthLoading(false);
+      }
+    },
+    [completeAuthenticatedSession]
+  );
+
+  const signUpWithEmail = useCallback(
+    async (fullName: string, email: string, password: string): Promise<AuthActionResult> => {
+      setAuthLoading(true);
+      try {
+        const cleanName = fullName.trim().slice(0, 120);
+        const result = await createUserWithEmailAndPassword(auth, email.trim(), password);
+        try {
+          await updateProfile(result.user, { displayName: cleanName });
+        } catch {
+          // Non-fatal; fullName is also persisted directly in Firestore profile
+        }
+        void sendEmailVerification(result.user).catch(() => {
+          // Non-fatal if email verification delivery is unavailable
+        });
+        await completeAuthenticatedSession(result.user, {
+          displayNameOverride: cleanName,
+          welcomePrefix: 'Account created! Welcome,',
+        });
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: mapFirebaseAuthError(err) };
+      } finally {
+        setAuthLoading(false);
+      }
+    },
+    [completeAuthenticatedSession]
+  );
+
+  const sendPasswordReset = useCallback(async (email: string): Promise<AuthActionResult> => {
     setAuthLoading(true);
     try {
-      const result = await signInWithPopup(auth, googleProvider);
-      const prof = await getOrCreateUserProfile(result.user);
-      setProfile(prof);
-      showToast(`Signed in as ${prof.fullName}`);
-      if (activeView === 'home') {
-        setActiveView('dashboard');
-      }
+      await sendPasswordResetEmail(auth, email.trim());
+      return { ok: true };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Sign-in was cancelled or blocked.';
-      showToast(msg);
+      return { ok: false, error: mapFirebaseAuthError(err) };
     } finally {
       setAuthLoading(false);
     }
-  }, [activeView, showToast]);
+  }, []);
 
   const signOutUser = useCallback(async () => {
+    setAuthModalOpen(false);
+    setManualOnboardingOpen(false);
+    verifiedRoleRef.current = { isAdmin: false, isSuperAdmin: false, isFacultyOrAdmin: false };
+    setVerifiedSession(null);
     await signOut(auth);
+    setFirebaseUser(null);
     setProfile(null);
     setProgressItems([]);
     setTestAttempts([]);
     setDoubts([]);
-    setActiveView('home');
+    setActiveViewState('home');
+    pushPathIfChanged(buildAppPath('home'));
     showToast('Signed out cleanly.');
-  }, [showToast]);
+  }, [pushPathIfChanged, showToast]);
 
   const saveOnboardingProfile = useCallback(
     async (updates: StudentProfileUpdatePayload, options?: { toastLabel?: string }) => {
@@ -507,11 +826,12 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
 
   const requireSignedIn = useCallback((): string | null => {
     if (!firebaseUser?.uid) {
+      openAuthModal('login', { stayOnCurrentView: true });
       showToast('Please sign in with your account to save study progress.');
       return null;
     }
     return firebaseUser.uid;
-  }, [firebaseUser?.uid, showToast]);
+  }, [firebaseUser?.uid, openAuthModal, showToast]);
 
   const setCompetencyStatus = useCallback(
     async (node: CurriculumNode, status: CompetencyProgressStatus) => {
@@ -755,6 +1075,11 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
     authReady,
     firebaseUser,
     profile,
+    verifiedSession,
+    publicSiteConfig,
+    accountBlockedMessage,
+    clearAccountBlockedMessage,
+    refreshPublicSiteConfig,
     isAdmin,
     isSuperAdmin,
     isFacultyOrAdmin,
@@ -787,7 +1112,14 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
     doubts,
     toastMessage,
     showToast,
+    authModalOpen,
+    authModalMode,
+    openAuthModal,
+    closeAuthModal,
     signInWithGoogle,
+    signInWithEmail,
+    signUpWithEmail,
+    sendPasswordReset,
     signOutUser,
     refreshCatalog,
     refreshUserData,

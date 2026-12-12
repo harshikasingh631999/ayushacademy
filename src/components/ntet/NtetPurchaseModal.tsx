@@ -151,10 +151,10 @@ export const NtetPurchaseModal: React.FC<NtetPurchaseModalProps> = ({
         <div className="bg-gradient-to-r from-[#0F2744] via-[#13355B] to-[#0D4A3E] px-6 py-5 text-white flex items-start justify-between gap-4">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-widest text-amber-300">
-              NTET Homoeopathy Course Enrollment
+              NTET Homoeopathy Test Series · ₹{config.priceInr.toLocaleString('en-IN')} Special Offer
             </p>
             <h2 id="ntet-purchase-modal-title" className="text-lg sm:text-xl font-bold mt-0.5">
-              Purchase Course &amp; Submit Payment Proof
+              Purchase Test Series &amp; Submit Payment Proof
             </h2>
             <p className="text-xs text-slate-200 mt-1">
               Signed in as <span className="font-semibold text-white">{studentEmail}</span>
@@ -205,28 +205,33 @@ export const NtetPurchaseModal: React.FC<NtetPurchaseModalProps> = ({
               <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-700">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                      Course Fee
-                    </p>
-                    <div className="flex items-baseline gap-2 mt-0.5">
-                      <span className="text-2xl font-extrabold text-[#0F2744] dark:text-amber-300 tabular-nums">
-                        ₹{config.priceInr.toLocaleString('en-IN')}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                        Payable Offer Price
+                      </p>
+                      <span className="inline-flex items-center rounded-md bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 px-2 py-0.5 text-[11px] font-bold text-amber-900 dark:text-amber-300">
+                        ₹{config.priceInr.toLocaleString('en-IN')} Special Offer
                       </span>
+                    </div>
+                    <div className="flex flex-wrap items-baseline gap-2 mt-1">
                       {config.originalPriceInr > config.priceInr && (
-                        <span className="text-sm text-slate-400 line-through tabular-nums">
+                        <span className="text-base font-semibold text-slate-400 line-through tabular-nums">
                           ₹{config.originalPriceInr.toLocaleString('en-IN')}
                         </span>
                       )}
+                      <span className="text-2xl font-extrabold text-[#0F2744] dark:text-amber-300 tabular-nums">
+                        ₹{config.priceInr.toLocaleString('en-IN')}
+                      </span>
                       <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
                         {config.defaultValidityDays > 0
-                          ? `· ${config.defaultValidityDays} Days Access`
-                          : '· Lifetime Access'}
+                          ? `· ${config.defaultValidityDays} Days Full Access`
+                          : '· Lifetime Full Access'}
                       </span>
                     </div>
                   </div>
                   <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-3 py-1.5 rounded-lg">
                     <ShieldCheck className="w-4 h-4" />
-                    Manual Admin Verification
+                    Manual Admin Approval
                   </div>
                 </div>
 
@@ -409,7 +414,7 @@ export const NtetPurchaseModal: React.FC<NtetPurchaseModalProps> = ({
                     ) : (
                       <>
                         <Upload className="w-4 h-4" />
-                        Submit Payment for Verification
+                        Submit ₹{config.priceInr.toLocaleString('en-IN')} Payment Proof
                       </>
                     )}
                   </button>

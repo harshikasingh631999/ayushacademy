@@ -40,8 +40,6 @@ import {
   INITIAL_TESTS,
 } from '../data/seedCatalog';
 
-const BOOTSTRAPPED_ADMIN_EMAIL = 'harshikasingh631999@gmail.com';
-
 export async function getOrCreateUserProfile(authUser: {
   uid: string;
   email: string | null;
@@ -56,22 +54,23 @@ export async function getOrCreateUserProfile(authUser: {
     }
 
     const email = (authUser.email || 'student@ayushuniverse.edu').slice(0, 160);
-    const role: UserRole =
-      email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL ? 'super_admin' : 'student';
-
+    // Client-side fallback ALWAYS assigns the least-privileged 'student' role.
+    // Authoritative Super Admin elevation is verified exclusively on the backend (/api/auth/verify-session)
+    // and enforced in Firestore security rules.
     const newProfile: UserProfile = {
       uid: authUser.uid,
       fullName: (authUser.displayName || 'BHMS Student').slice(0, 120),
       email,
       mobile: '',
-      profYear: role === 'super_admin' ? 'faculty' : 'first_prof',
+      profYear: 'first_prof',
       college: '',
       session: '2026-2027',
-      role,
+      role: 'student',
+      accountStatus: 'active',
       studyStreak: 1,
-      onboardingCompleted: role === 'super_admin',
+      onboardingCompleted: false,
       course: 'BHMS',
-      academicStatus: role === 'super_admin' ? 'other' : 'first_prof',
+      academicStatus: 'first_prof',
       admissionYear: '',
       expectedCompletionYear: '',
       learningGoals: [],
@@ -79,7 +78,7 @@ export async function getOrCreateUserProfile(authUser: {
       aiapgetTargetYear: '',
       aiapgetPrepLevel: '',
       aiapgetPreferredMode: '',
-      profileCompletionPct: role === 'super_admin' ? 100 : 25,
+      profileCompletionPct: 25,
     };
 
     await setDoc(ref, {
@@ -628,6 +627,92 @@ export async function createCurriculumNodeDocument(
     return id;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateNoteDocument(
+  actor: { uid: string; email: string },
+  noteId: string,
+  updates: Partial<
+    Pick<
+      StudyNote,
+      | 'title'
+      | 'subjectCode'
+      | 'subjectName'
+      | 'profYear'
+      | 'unit'
+      | 'chapter'
+      | 'topic'
+      | 'category'
+      | 'summary'
+      | 'content'
+      | 'bibliography'
+      | 'approvalStatus'
+    >
+  >
+): Promise<void> {
+  const id = sanitizeDocId(noteId);
+  const path = `notes/${id}`;
+  try {
+    const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+    if (updates.title !== undefined) payload.title = updates.title.trim().slice(0, 200);
+    if (updates.subjectCode !== undefined) payload.subjectCode = updates.subjectCode.slice(0, 40);
+    if (updates.subjectName !== undefined) payload.subjectName = updates.subjectName.slice(0, 160);
+    if (updates.profYear !== undefined) payload.profYear = updates.profYear;
+    if (updates.unit !== undefined) payload.unit = updates.unit.trim().slice(0, 160);
+    if (updates.chapter !== undefined) payload.chapter = updates.chapter.trim().slice(0, 160);
+    if (updates.topic !== undefined) payload.topic = updates.topic.trim().slice(0, 200);
+    if (updates.category !== undefined) payload.category = updates.category;
+    if (updates.summary !== undefined) payload.summary = updates.summary.trim().slice(0, 500);
+    if (updates.content !== undefined) payload.content = updates.content.trim().slice(0, 25000);
+    if (updates.bibliography !== undefined) payload.bibliography = updates.bibliography.trim().slice(0, 1000);
+    if (updates.approvalStatus !== undefined) payload.approvalStatus = updates.approvalStatus;
+    await updateDoc(doc(db, 'notes', id), payload);
+    await logAuditEvent(actor, 'UPDATE_NOTE', 'notes', id, `Updated study note ${id}`);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteNoteDocument(
+  actor: { uid: string; email: string },
+  noteId: string
+): Promise<void> {
+  const id = sanitizeDocId(noteId);
+  const path = `notes/${id}`;
+  try {
+    await deleteDoc(doc(db, 'notes', id));
+    await logAuditEvent(actor, 'DELETE_NOTE', 'notes', id, `Deleted study note ${id}`);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function deleteQuestionDocument(
+  actor: { uid: string; email: string },
+  questionId: string
+): Promise<void> {
+  const id = sanitizeDocId(questionId);
+  const path = `questions/${id}`;
+  try {
+    await deleteDoc(doc(db, 'questions', id));
+    await logAuditEvent(actor, 'DELETE_QUESTION', 'questions', id, `Deleted MCQ/question ${id}`);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function deleteCurriculumNodeDocument(
+  actor: { uid: string; email: string },
+  nodeId: string
+): Promise<void> {
+  const id = sanitizeDocId(nodeId);
+  const path = `curriculumNodes/${id}`;
+  try {
+    await deleteDoc(doc(db, 'curriculumNodes', id));
+    await logAuditEvent(actor, 'DELETE_COMPETENCY', 'curriculumNodes', id, `Deleted CBDC node ${id}`);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 

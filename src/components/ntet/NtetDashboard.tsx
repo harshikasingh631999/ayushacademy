@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Award,
   BarChart3,
   BookOpen,
@@ -7,20 +8,36 @@ import {
   CheckCircle2,
   Clock,
   FileText,
+  HelpCircle,
   History,
+  Lock,
   Play,
+  RefreshCw,
   RotateCcw,
   Search,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   TrendingUp,
+  Trophy,
 } from 'lucide-react';
+import { NtetLeaderboardPanel } from './NtetLeaderboardPanel';
 import {
   NTET_CATEGORY_LABELS,
   NtetAttempt,
   NtetCategory,
   NtetTestMeta,
 } from '../../types/ntet';
+import {
+  CourseConfig,
+  CourseEffectiveStatus,
+  CourseEnrollment,
+  CoursePaymentRequest,
+  formatCourseDate,
+  formatCourseDateTime,
+  getStatusDisplayMeta,
+  isFreeNtetTest,
+} from '../../types/courseAccess';
 
 interface NtetDashboardProps {
   tests: NtetTestMeta[];
@@ -29,10 +46,20 @@ interface NtetDashboardProps {
   isAdmin: boolean;
   isSignedIn: boolean;
   loading: boolean;
+  hasPaidAccess: boolean;
+  courseConfig: CourseConfig;
+  effectiveStatus: CourseEffectiveStatus;
+  enrollment: CourseEnrollment | null;
+  latestRequest: CoursePaymentRequest | null;
+  leaderboardRefreshKey?: number;
+  leaderboardFocusScope?: string;
   onStartTest: (test: NtetTestMeta) => void;
   onReviewAttempt: (attempt: NtetAttempt) => void;
   onOpenAdmin: () => void;
   onPromptSignIn: () => void;
+  onOpenPurchase: () => void;
+  onRefreshAccess: () => Promise<void>;
+  onContactSupport: () => void;
 }
 
 type CategoryFilter = 'all' | NtetCategory;
@@ -59,14 +86,37 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
   isAdmin,
   isSignedIn,
   loading,
+  hasPaidAccess,
+  courseConfig,
+  effectiveStatus,
+  enrollment,
+  latestRequest,
+  leaderboardRefreshKey = 0,
+  leaderboardFocusScope = 'overall',
   onStartTest,
   onReviewAttempt,
   onOpenAdmin,
   onPromptSignIn,
+  onOpenPurchase,
+  onRefreshAccess,
+  onContactSupport,
 }) => {
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedYear, setSelectedYear] = useState<string>('all');
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await onRefreshAccess();
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const statusMeta = getStatusDisplayMeta(effectiveStatus);
+  const showOriginalStrike = courseConfig.originalPriceInr > courseConfig.priceInr;
 
   const publishedTests = useMemo(
     () => tests.filter((t) => t.status === 'published'),
@@ -168,11 +218,17 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
     const hasActiveSession = activeSessionTestIds.includes(test.id);
     const isUpcoming = test.status === 'upcoming';
     const canRetake = test.allowRetake || testAttempts.length === 0;
+    const isFreePaper = test.isFree === true || isFreeNtetTest(test.id);
+    const isLocked = !hasPaidAccess && !isFreePaper;
 
     return (
       <article
         key={test.id}
-        className="flex flex-col justify-between rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs hover:border-[#1D3E6E]/40 dark:hover:border-amber-500/40 transition-colors"
+        className={`flex flex-col justify-between rounded-2xl border p-5 shadow-xs transition-colors ${
+          isLocked
+            ? 'border-amber-200/90 dark:border-amber-900/50 bg-slate-50/70 dark:bg-slate-900/90 hover:border-amber-400/70'
+            : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-[#1D3E6E]/40 dark:hover:border-amber-500/40'
+        }`}
       >
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -183,15 +239,26 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
               <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300">
                 <Calendar className="w-3.5 h-3.5" /> Upcoming
               </span>
+            ) : isFreePaper ? (
+              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                <CheckCircle2 className="w-3.5 h-3.5" /> FREE – Open Access
+              </span>
+            ) : isLocked ? (
+              <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                <Lock className="w-3 h-3" /> Unlock with Test Series
+              </span>
             ) : (
               <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Verified Key
+                <CheckCircle2 className="w-3.5 h-3.5" /> Unlocked · Verified Key
               </span>
             )}
           </div>
 
-          <h3 className="text-lg font-bold text-[#0F2744] dark:text-white leading-snug mb-2">
-            {test.title}
+          <h3 className="text-lg font-bold text-[#0F2744] dark:text-white leading-snug mb-2 flex items-start gap-2">
+            {isLocked && (
+              <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-1" />
+            )}
+            <span>{test.title}</span>
           </h3>
           <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-3 mb-4">
             {test.description}
@@ -218,7 +285,22 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
             </div>
           </dl>
 
-          {latestAttempt && (
+          {isLocked && (
+            <div className="mb-4 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/60 px-3 py-2 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2">
+              <Lock className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>
+                Test paper, verified answer key &amp; explanations unlock with Test Series (
+                {showOriginalStrike && (
+                  <span className="line-through opacity-75 mr-1">
+                    ₹{courseConfig.originalPriceInr}
+                  </span>
+                )}
+                <strong>₹{courseConfig.priceInr}</strong>).
+              </span>
+            </div>
+          )}
+
+          {latestAttempt && !isLocked && (
             <div className="mb-4 flex items-center justify-between rounded-xl bg-[#0F2744]/5 dark:bg-slate-800/60 px-3 py-2 text-xs">
               <span className="text-slate-600 dark:text-slate-300">
                 Last Score:{' '}
@@ -230,7 +312,7 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
               <button
                 type="button"
                 onClick={() => onReviewAttempt(latestAttempt)}
-                className="font-semibold text-[#1D3E6E] dark:text-amber-400 hover:underline"
+                className="font-semibold text-[#1D3E6E] dark:text-amber-400 hover:underline cursor-pointer"
               >
                 {test.allowAnswerReview === false ? 'Scorecard' : 'Review'}
               </button>
@@ -248,11 +330,28 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
               <Clock className="w-4 h-4" />
               Scheduled Upcoming Test
             </button>
+          ) : isLocked ? (
+            <button
+              type="button"
+              onClick={onOpenPurchase}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F2744] to-[#1D3E6E] hover:opacity-95 text-white px-4 py-2.5 text-sm font-semibold transition-all cursor-pointer"
+            >
+              <Lock className="w-4 h-4 text-amber-300" />
+              <span>Unlock with Test Series</span>
+              <span className="ml-1 inline-flex items-center gap-1 rounded-md bg-white/15 px-1.5 py-0.5 text-xs font-bold text-amber-200 tabular-nums">
+                {showOriginalStrike && (
+                  <span className="line-through text-slate-300 font-normal">
+                    ₹{courseConfig.originalPriceInr}
+                  </span>
+                )}
+                <span>₹{courseConfig.priceInr}</span>
+              </span>
+            </button>
           ) : hasActiveSession ? (
             <button
               type="button"
               onClick={() => onStartTest(test)}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#B88A2E] hover:bg-[#9E7524] text-white px-4 py-2.5 text-sm font-semibold transition-colors"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#B88A2E] hover:bg-[#9E7524] text-white px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
             >
               <Play className="w-4 h-4" />
               Resume In-Progress Exam
@@ -261,16 +360,20 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
             <button
               type="button"
               onClick={() => onStartTest(test)}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#0F2744] hover:bg-[#1D3E6E] dark:bg-amber-600 dark:hover:bg-amber-500 text-white px-4 py-2.5 text-sm font-semibold transition-colors"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#0F2744] hover:bg-[#1D3E6E] dark:bg-amber-600 dark:hover:bg-amber-500 text-white px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
             >
               {latestAttempt ? <RotateCcw className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-              {latestAttempt ? 'Retake CBT Test' : 'Start CBT Examination'}
+              {latestAttempt
+                ? 'Retake CBT Test'
+                : isFreePaper
+                  ? 'Start Free CBT Examination'
+                  : 'Start CBT Examination'}
             </button>
           ) : (
             <button
               type="button"
               onClick={() => latestAttempt && onReviewAttempt(latestAttempt)}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm font-semibold text-[#0F2744] dark:text-white hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm font-semibold text-[#0F2744] dark:text-white hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
             >
               <BarChart3 className="w-4 h-4" />
               View Submitted Result
@@ -303,21 +406,33 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() =>
+                document
+                  .getElementById('ntet-leaderboard-section')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              }
+              className="inline-flex items-center gap-2 rounded-xl bg-white/12 hover:bg-white/20 border border-white/20 text-white px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
+            >
+              <Trophy className="w-4 h-4 text-amber-300" />
+              All India Leaderboard
+            </button>
             {isAdmin && (
               <button
                 type="button"
                 onClick={onOpenAdmin}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#B88A2E] hover:bg-[#a17825] text-white px-4 py-2.5 text-sm font-semibold shadow-xs transition-colors"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#B88A2E] hover:bg-[#a17825] text-white px-4 py-2.5 text-sm font-semibold shadow-xs transition-colors cursor-pointer"
               >
                 <ShieldCheck className="w-4 h-4" />
-                Admin Panel · Upload &amp; Manage Papers
+                Admin Panel · Papers &amp; Rankings
               </button>
             )}
             {!isSignedIn && (
               <button
                 type="button"
                 onClick={onPromptSignIn}
-                className="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white px-4 py-2.5 text-sm font-semibold transition-colors"
+                className="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
               >
                 Sign In to Sync Scores
               </button>
@@ -347,6 +462,169 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
           ))}
         </div>
       </section>
+
+      {/* Special Offer Pricing & Access Status Card (Visible to Unpaid / Pending / Expired Students) */}
+      {!hasPaidAccess && (
+        <section
+          aria-label="NTET Test Series Special Offer Pricing"
+          className="rounded-2xl border-2 border-[#B88A2E]/40 bg-gradient-to-br from-amber-50/90 via-white to-emerald-50/60 dark:from-[#132336] dark:via-[#111E2C] dark:to-[#102620] p-5 sm:p-6 shadow-sm space-y-4"
+        >
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+            <div className="space-y-2.5 max-w-2xl">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#B88A2E] text-white px-2.5 py-1 text-xs font-extrabold tracking-wide shadow-xs">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  ₹{courseConfig.priceInr.toLocaleString('en-IN')} Special Offer
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  1 PYQ + 1 Mock Test FREE – Open Access
+                </span>
+                {isSignedIn && (
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-bold ${statusMeta.badgeClass}`}
+                  >
+                    {statusMeta.label}
+                  </span>
+                )}
+              </div>
+
+              <h2 className="text-xl sm:text-2xl font-extrabold text-[#0F2744] dark:text-white leading-snug">
+                Unlock Complete NTET Homoeopathy Test Series
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                Practice <strong>NTET 2024 Original PYQ</strong> and{' '}
+                <strong>NTET Mock Test 1</strong> completely free right below. Purchase the Test
+                Series to unlock all remaining Original PYQ papers (2025 &amp; 2026), remaining
+                Full-Length Mock Tests, verified answer keys, and detailed explanations after manual
+                admin approval.
+              </p>
+            </div>
+
+            {/* Pricing Display: ₹999 (strikethrough) -> ₹399 + Purchase CTA */}
+            <div className="rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 p-4 sm:p-5 lg:min-w-[290px] space-y-3 shadow-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Test Series Fee
+                </span>
+                <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                  {courseConfig.defaultValidityDays > 0
+                    ? `${courseConfig.defaultValidityDays} Days Access`
+                    : 'Lifetime Access'}
+                </span>
+              </div>
+
+              <div className="flex items-baseline gap-2.5">
+                {showOriginalStrike && (
+                  <span
+                    aria-label={`Original price rupees ${courseConfig.originalPriceInr}`}
+                    className="text-lg sm:text-xl font-semibold text-slate-400 line-through tabular-nums"
+                  >
+                    ₹{courseConfig.originalPriceInr.toLocaleString('en-IN')}
+                  </span>
+                )}
+                <span className="text-3xl sm:text-4xl font-extrabold text-[#0F2744] dark:text-amber-300 tabular-nums">
+                  ₹{courseConfig.priceInr.toLocaleString('en-IN')}
+                </span>
+                {showOriginalStrike && (
+                  <span className="rounded-md bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+                    Save ₹{(courseConfig.originalPriceInr - courseConfig.priceInr).toLocaleString('en-IN')}
+                  </span>
+                )}
+              </div>
+
+              {effectiveStatus === 'PENDING' ? (
+                <button
+                  type="button"
+                  disabled
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 px-4 py-2.5 text-sm font-bold cursor-not-allowed"
+                >
+                  <Clock className="w-4 h-4" />
+                  Payment Pending Admin Approval
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onOpenPurchase}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F2744] to-[#0D5944] hover:opacity-95 text-white px-4 py-2.5 text-sm font-bold shadow-sm transition-all cursor-pointer"
+                >
+                  <Lock className="w-4 h-4 text-amber-300" />
+                  Purchase Test Series · ₹{courseConfig.priceInr.toLocaleString('en-IN')}
+                </button>
+              )}
+
+              <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+                <button
+                  type="button"
+                  onClick={onContactSupport}
+                  className="inline-flex items-center gap-1 font-semibold text-[#1D3E6E] dark:text-amber-400 hover:underline cursor-pointer"
+                >
+                  <HelpCircle className="w-3.5 h-3.5" />
+                  Contact Support
+                </button>
+                {isSignedIn && (
+                  <button
+                    type="button"
+                    disabled={refreshing}
+                    onClick={() => void handleRefresh()}
+                    className="inline-flex items-center gap-1 font-semibold text-slate-600 dark:text-slate-300 hover:text-[#0F2744] dark:hover:text-white cursor-pointer disabled:opacity-60"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+                    Refresh Status
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Live Payment Status Feedback Strip */}
+          {isSignedIn && effectiveStatus === 'PENDING' && (
+            <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-4 py-3 text-xs sm:text-sm text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-start gap-2.5">
+                <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold">
+                    Your payment is submitted for verification. Course access will be activated
+                    after admin approval.
+                  </p>
+                  {latestRequest && (
+                    <p className="text-xs opacity-90 mt-0.5">
+                      UTR: <span className="font-mono font-semibold">{latestRequest.transactionId}</span>{' '}
+                      · Amount: ₹{latestRequest.amountPaid} · Submitted:{' '}
+                      {formatCourseDateTime(latestRequest.submittedAt)}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {isSignedIn &&
+            (effectiveStatus === 'REJECTED' ||
+              effectiveStatus === 'REVOKED' ||
+              effectiveStatus === 'EXPIRED') && (
+              <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-4 py-3 text-xs sm:text-sm text-rose-900 dark:text-rose-200 flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold">
+                    {effectiveStatus === 'REJECTED'
+                      ? 'Your previous payment verification request was rejected.'
+                      : effectiveStatus === 'REVOKED'
+                        ? 'Your paid Test Series access has been revoked by the administrator.'
+                        : `Your paid Test Series access expired on ${formatCourseDate(enrollment?.expiryDate)}.`}
+                  </p>
+                  {enrollment?.adminNote && (
+                    <p className="text-xs mt-0.5">Admin Note: {enrollment.adminNote}</p>
+                  )}
+                  <p className="text-xs opacity-90 mt-0.5">
+                    You can still attempt the 2 FREE – Open Access papers, or submit a fresh ₹
+                    {courseConfig.priceInr} purchase request to unlock the full Test Series.
+                  </p>
+                </div>
+              </div>
+            )}
+        </section>
+      )}
 
       {/* Two Primary Categories: Previous Year Papers & Mock Test Series */}
       <section aria-label="NTET Examination Categories" className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -385,29 +663,62 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
               </div>
             ) : (
               <ul className="mt-4 space-y-2.5">
-                {previousYearPapers.slice(0, 4).map((pyq) => (
-                  <li
-                    key={pyq.id}
-                    className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800 px-3.5 py-2.5"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-[#0F2744] dark:text-white truncate">
-                        {pyq.title}
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                        {pyq.examYear} · {pyq.totalQuestions} MCQs · {pyq.totalMarks} Marks ·{' '}
-                        {formatDurationMinutes(pyq.durationMins)}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onStartTest(pyq)}
-                      className="shrink-0 rounded-lg bg-[#0F2744] hover:bg-[#1D3E6E] dark:bg-amber-600 dark:hover:bg-amber-500 text-white px-3 py-1.5 text-xs font-semibold transition-colors"
+                {previousYearPapers.slice(0, 4).map((pyq) => {
+                  const isFreePaper = pyq.isFree === true || isFreeNtetTest(pyq.id);
+                  const isLocked = !hasPaidAccess && !isFreePaper;
+                  return (
+                    <li
+                      key={pyq.id}
+                      className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 ${
+                        isLocked
+                          ? 'bg-amber-50/40 dark:bg-slate-950/60 border-amber-200/70 dark:border-amber-900/50'
+                          : 'bg-slate-50 dark:bg-slate-950/60 border-slate-200/70 dark:border-slate-800'
+                      }`}
                     >
-                      {activeSessionTestIds.includes(pyq.id) ? 'Resume' : 'Start CBT'}
-                    </button>
-                  </li>
-                ))}
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {isLocked && (
+                            <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                          )}
+                          <p className="text-sm font-semibold text-[#0F2744] dark:text-white truncate">
+                            {pyq.title}
+                          </p>
+                          {isFreePaper ? (
+                            <span className="inline-flex items-center rounded-md bg-emerald-100 dark:bg-emerald-950/60 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-300 shrink-0">
+                              FREE – Open Access
+                            </span>
+                          ) : isLocked ? (
+                            <span className="inline-flex items-center rounded-md bg-amber-100 dark:bg-amber-950/60 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-300 shrink-0">
+                              Locked
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
+                          {pyq.examYear} · {pyq.totalQuestions} MCQs · {pyq.totalMarks} Marks ·{' '}
+                          {formatDurationMinutes(pyq.durationMins)}
+                        </p>
+                      </div>
+                      {isLocked ? (
+                        <button
+                          type="button"
+                          onClick={onOpenPurchase}
+                          className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                          <Lock className="w-3 h-3" />
+                          Unlock
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onStartTest(pyq)}
+                          className="shrink-0 rounded-lg bg-[#0F2744] hover:bg-[#1D3E6E] dark:bg-amber-600 dark:hover:bg-amber-500 text-white px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                          {activeSessionTestIds.includes(pyq.id) ? 'Resume' : 'Start CBT'}
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
@@ -455,29 +766,62 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
             </div>
 
             <ul className="mt-4 space-y-2.5">
-              {mockTests.slice(0, 4).map((mock) => (
-                <li
-                  key={mock.id}
-                  className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800 px-3.5 py-2.5"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[#0F2744] dark:text-white truncate">
-                      {mock.title}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                      {mock.totalQuestions} Verified MCQs · {formatDurationMinutes(mock.durationMins)} · +
-                      {mock.marksPerQuestion} / {mock.negativeMarks > 0 ? `-${mock.negativeMarks}` : 'No Negative'}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onStartTest(mock)}
-                    className="shrink-0 rounded-lg bg-[#0F2744] hover:bg-[#1D3E6E] dark:bg-amber-600 dark:hover:bg-amber-500 text-white px-3 py-1.5 text-xs font-semibold transition-colors"
+              {mockTests.slice(0, 6).map((mock) => {
+                const isFreePaper = mock.isFree === true || isFreeNtetTest(mock.id);
+                const isLocked = !hasPaidAccess && !isFreePaper;
+                return (
+                  <li
+                    key={mock.id}
+                    className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 ${
+                      isLocked
+                        ? 'bg-amber-50/40 dark:bg-slate-950/60 border-amber-200/70 dark:border-amber-900/50'
+                        : 'bg-slate-50 dark:bg-slate-950/60 border-slate-200/70 dark:border-slate-800'
+                    }`}
                   >
-                    {activeSessionTestIds.includes(mock.id) ? 'Resume' : 'Start CBT'}
-                  </button>
-                </li>
-              ))}
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {isLocked && (
+                          <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                        )}
+                        <p className="text-sm font-semibold text-[#0F2744] dark:text-white truncate">
+                          {mock.title}
+                        </p>
+                        {isFreePaper ? (
+                          <span className="inline-flex items-center rounded-md bg-emerald-100 dark:bg-emerald-950/60 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-300 shrink-0">
+                            FREE – Open Access
+                          </span>
+                        ) : isLocked ? (
+                          <span className="inline-flex items-center rounded-md bg-amber-100 dark:bg-amber-950/60 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-300 shrink-0">
+                            Locked
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
+                        {mock.totalQuestions} Verified MCQs · {formatDurationMinutes(mock.durationMins)} · +
+                        {mock.marksPerQuestion} / {mock.negativeMarks > 0 ? `-${mock.negativeMarks}` : 'No Negative'}
+                      </p>
+                    </div>
+                    {isLocked ? (
+                      <button
+                        type="button"
+                        onClick={onOpenPurchase}
+                        className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        <Lock className="w-3 h-3" />
+                        Unlock
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onStartTest(mock)}
+                        className="shrink-0 rounded-lg bg-[#0F2744] hover:bg-[#1D3E6E] dark:bg-amber-600 dark:hover:bg-amber-500 text-white px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        {activeSessionTestIds.includes(mock.id) ? 'Resume' : 'Start CBT'}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </div>
 
@@ -612,6 +956,14 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
         )}
       </section>
 
+      {/* Live All India Leaderboard & My Performance Overview */}
+      <NtetLeaderboardPanel
+        isSignedIn={isSignedIn}
+        refreshKey={leaderboardRefreshKey}
+        initialScope={leaderboardFocusScope}
+        onPromptSignIn={onPromptSignIn}
+      />
+
       {/* Student Performance Dashboard & Attempt History */}
       <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -700,13 +1052,24 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
                           {formatTimeSpent(attempt.timeSpentSec)}
                         </td>
                         <td className="py-3 pl-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => onReviewAttempt(attempt)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-[#1D3E6E] dark:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                          >
-                            Review
-                          </button>
+                          {!hasPaidAccess && !isFreeNtetTest(attempt.testId) ? (
+                            <button
+                              type="button"
+                              onClick={onOpenPurchase}
+                              className="inline-flex items-center gap-1 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300 hover:bg-amber-100 cursor-pointer"
+                            >
+                              <Lock className="w-3 h-3" />
+                              Unlock
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => onReviewAttempt(attempt)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-[#1D3E6E] dark:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                            >
+                              Review
+                            </button>
+                          )}
                         </td>
                       </tr>
                     );

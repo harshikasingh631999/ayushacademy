@@ -18,6 +18,20 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function isAccountActive() {
+      return isBootstrappedAdmin() || (
+        isSignedIn() && (
+          !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          || !('accountStatus' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus == 'active'
+        )
+      );
+    }
+
+    function isAuthenticatedStudent() {
+      return isSignedIn() && request.auth.token.email != null && isAccountActive();
+    }
+
     function isOwner(uid) {
       return isSignedIn() && request.auth.uid == uid;
     }
@@ -47,15 +61,15 @@ service cloud.firestore {
     }
 
     function isSuperAdmin() {
-      return isBootstrappedAdmin() || (userDocExists() && userRole() == 'super_admin');
+      return isBootstrappedAdmin() || (userDocExists() && isAccountActive() && userRole() == 'super_admin');
     }
 
     function isAdmin() {
-      return isBootstrappedAdmin() || (userDocExists() && userRole() in ['super_admin', 'content_manager']);
+      return isBootstrappedAdmin() || (userDocExists() && isAccountActive() && userRole() in ['super_admin', 'content_manager']);
     }
 
     function isFacultyOrAdmin() {
-      return isBootstrappedAdmin() || (userDocExists() && userRole() in ['super_admin', 'content_manager', 'faculty']);
+      return isBootstrappedAdmin() || (userDocExists() && isAccountActive() && userRole() in ['super_admin', 'content_manager', 'faculty']);
     }
 
     function isStringBounded(val, minLen, maxLen) {
@@ -66,9 +80,13 @@ service cloud.firestore {
       return arr is list && arr.size() <= maxItems && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 500));
     }
 
+    function isFreeNtetTestId(testId) {
+      return testId in ['ntet_2024_original_paper', 'ntet_mock_test_1'];
+    }
+
     function hasActiveNtetAccess() {
       return isAdmin() || (
-        isVerified()
+        isAuthenticatedStudent()
         && exists(/databases/$(database)/documents/courseEnrollments/$(request.auth.uid + '__ntet_homoeopathy'))
         && get(/databases/$(database)/documents/courseEnrollments/$(request.auth.uid + '__ntet_homoeopathy')).data.accessStatus == 'ACTIVE'
         && (
@@ -103,7 +121,7 @@ service cloud.firestore {
 
     function isValidUser(data) {
       return data.keys().hasAll(['uid', 'fullName', 'email', 'mobile', 'profYear', 'college', 'session', 'role', 'studyStreak', 'onboardingCompleted', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'fullName', 'email', 'mobile', 'profYear', 'college', 'session', 'role', 'studyStreak', 'onboardingCompleted', 'course', 'academicStatus', 'admissionYear', 'expectedCompletionYear', 'learningGoals', 'goalTrack', 'aiapgetTargetYear', 'aiapgetPrepLevel', 'aiapgetPreferredMode', 'profileCompletionPct', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'fullName', 'email', 'mobile', 'profYear', 'college', 'session', 'role', 'accountStatus', 'statusReason', 'statusUpdatedAt', 'statusUpdatedBy', 'studyStreak', 'onboardingCompleted', 'course', 'academicStatus', 'admissionYear', 'expectedCompletionYear', 'learningGoals', 'goalTrack', 'aiapgetTargetYear', 'aiapgetPrepLevel', 'aiapgetPreferredMode', 'profileCompletionPct', 'createdAt', 'updatedAt'])
         && isValidId(data.uid)
         && isStringBounded(data.fullName, 1, 120)
         && isStringBounded(data.email, 3, 160)
@@ -112,6 +130,10 @@ service cloud.firestore {
         && isStringBounded(data.college, 0, 160)
         && isStringBounded(data.session, 0, 40)
         && data.role in ['student', 'faculty', 'content_manager', 'super_admin']
+        && (!('accountStatus' in data) || data.accountStatus in ['active', 'suspended', 'blocked'])
+        && (!('statusReason' in data) || isStringBounded(data.statusReason, 0, 300))
+        && (!('statusUpdatedAt' in data) || data.statusUpdatedAt == null || data.statusUpdatedAt is timestamp)
+        && (!('statusUpdatedBy' in data) || isStringBounded(data.statusUpdatedBy, 0, 128))
         && data.studyStreak is number && data.studyStreak >= 0 && data.studyStreak <= 5000
         && data.onboardingCompleted is bool
         && (!('course' in data) || data.course in ['BHMS', 'BAMS', 'BUMS', 'BSMS', 'BNYS', 'Other'])
@@ -457,6 +479,32 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidNtetLeaderboardEntry(data) {
+      return data.keys().hasAll(['attemptId', 'userId', 'studentName', 'testId', 'testTitle', 'category', 'examYear', 'score', 'maxScore', 'percentage', 'correctCount', 'incorrectCount', 'unattemptedCount', 'accuracy', 'timeSpentSec', 'totalDurationSec', 'status', 'verifiedByServer', 'serverSig', 'submittedAt'])
+        && data.keys().hasOnly(['attemptId', 'userId', 'studentName', 'testId', 'testTitle', 'category', 'examYear', 'score', 'maxScore', 'percentage', 'correctCount', 'incorrectCount', 'unattemptedCount', 'accuracy', 'timeSpentSec', 'totalDurationSec', 'status', 'verifiedByServer', 'serverSig', 'submittedAt'])
+        && isValidId(data.attemptId)
+        && isValidId(data.userId)
+        && isStringBounded(data.studentName, 1, 120)
+        && isValidId(data.testId)
+        && isStringBounded(data.testTitle, 1, 180)
+        && data.category in ['previous_year', 'full_mock', 'subject_wise', 'practice']
+        && data.examYear is number && data.examYear >= 2015 && data.examYear <= 2040
+        && data.score is number && data.score >= -1500 && data.score <= 3000
+        && data.maxScore is number && data.maxScore > 0 && data.maxScore <= 3000
+        && data.score <= data.maxScore
+        && data.percentage is number && data.percentage >= 0 && data.percentage <= 100
+        && data.correctCount is number && data.correctCount >= 0 && data.correctCount <= 500
+        && data.incorrectCount is number && data.incorrectCount >= 0 && data.incorrectCount <= 500
+        && data.unattemptedCount is number && data.unattemptedCount >= 0 && data.unattemptedCount <= 500
+        && data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100
+        && data.timeSpentSec is number && data.timeSpentSec >= 0 && data.timeSpentSec <= 21600
+        && data.totalDurationSec is number && data.totalDurationSec >= 60 && data.totalDurationSec <= 21600
+        && data.status == 'completed'
+        && data.verifiedByServer is bool
+        && isStringBounded(data.serverSig, 0, 128)
+        && data.submittedAt is timestamp;
+    }
+
     function isValidCourseConfig(data) {
       return data.keys().hasAll(['courseId', 'title', 'subtitle', 'description', 'priceInr', 'originalPriceInr', 'currency', 'defaultValidityDays', 'upiId', 'upiAccountName', 'bankDetails', 'paymentInstructions', 'supportContact', 'active', 'updatedAt', 'updatedBy'])
         && data.keys().hasOnly(['courseId', 'title', 'subtitle', 'description', 'priceInr', 'originalPriceInr', 'currency', 'defaultValidityDays', 'upiId', 'upiAccountName', 'bankDetails', 'paymentInstructions', 'supportContact', 'active', 'updatedAt', 'updatedBy'])
@@ -537,6 +585,35 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['title', 'message', 'category', 'priority', 'active', 'authorUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'message', 'category', 'priority', 'active', 'authorUid', 'createdAt', 'updatedAt'])
+        && isStringBounded(data.title, 2, 160)
+        && isStringBounded(data.message, 4, 1500)
+        && data.category in ['general', 'ntet', 'exam', 'maintenance']
+        && data.priority in ['normal', 'high']
+        && data.active is bool
+        && isValidId(data.authorUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll(['bannerEnabled', 'bannerText', 'maintenanceNotice', 'showNtetSection', 'showAiapgetSection', 'showUniversityPyqsSection', 'showClinicalCasesSection', 'supportEmail', 'supportPhone', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['bannerEnabled', 'bannerText', 'maintenanceNotice', 'showNtetSection', 'showAiapgetSection', 'showUniversityPyqsSection', 'showClinicalCasesSection', 'supportEmail', 'supportPhone', 'updatedBy', 'updatedAt'])
+        && data.bannerEnabled is bool
+        && isStringBounded(data.bannerText, 0, 300)
+        && isStringBounded(data.maintenanceNotice, 0, 500)
+        && data.showNtetSection is bool
+        && data.showAiapgetSection is bool
+        && data.showUniversityPyqsSection is bool
+        && data.showClinicalCasesSection is bool
+        && isStringBounded(data.supportEmail, 0, 160)
+        && isStringBounded(data.supportPhone, 0, 40)
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
     // ------------------------------------------------------------------
     // Collection Match Blocks
     // ------------------------------------------------------------------
@@ -552,16 +629,21 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
-      allow create: if isVerified()
+      allow create: if isSignedIn()
+        && request.auth.token.email != null
         && isValidId(userId)
         && isOwner(userId)
         && isValidUser(incoming())
         && incoming().uid == request.auth.uid
         && incoming().email == request.auth.token.email
         && (incoming().role == 'student' || (isBootstrappedAdmin() && incoming().role == 'super_admin'))
+        && (!('accountStatus' in incoming()) || incoming().accountStatus == 'active')
+        && (!('statusReason' in incoming()) || incoming().statusReason == '')
+        && (!('statusUpdatedBy' in incoming()) || incoming().statusUpdatedBy == '')
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isVerified()
+      allow update: if isSignedIn()
+        && request.auth.token.email != null
         && isValidId(userId)
         && isValidUser(incoming())
         && incoming().uid == existing().uid
@@ -570,17 +652,24 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           (isOwner(userId)
+            && isAccountActive()
             && incoming().role == existing().role
             && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'mobile', 'profYear', 'college', 'session', 'studyStreak', 'onboardingCompleted', 'course', 'academicStatus', 'admissionYear', 'expectedCompletionYear', 'learningGoals', 'goalTrack', 'aiapgetTargetYear', 'aiapgetPrepLevel', 'aiapgetPreferredMode', 'profileCompletionPct', 'updatedAt']))
+          || (isBootstrappedAdmin()
+            && isOwner(userId)
+            && incoming().role == 'super_admin'
+            && (!('accountStatus' in incoming()) || incoming().accountStatus == 'active')
+            && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'accountStatus', 'onboardingCompleted', 'profYear', 'profileCompletionPct', 'updatedAt']))
           || (isSuperAdmin()
-            && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'updatedAt']))
+            && userId != request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'accountStatus', 'statusReason', 'statusUpdatedAt', 'statusUpdatedBy', 'updatedAt']))
         );
       allow delete: if false;
 
       match /progress/{itemId} {
         allow get: if isSignedIn() && isValidId(userId) && isValidId(itemId) && isOwner(userId);
         allow list: if isSignedIn() && isOwner(userId) && existing().ownerId == request.auth.uid;
-        allow create: if isVerified()
+        allow create: if isAuthenticatedStudent()
           && isValidId(userId)
           && isValidId(itemId)
           && isOwner(userId)
@@ -588,7 +677,7 @@ service cloud.firestore {
           && incoming().ownerId == request.auth.uid
           && incoming().updatedAt == request.time
           && exists(/databases/$(database)/documents/users/$(userId));
-        allow update: if isVerified()
+        allow update: if isAuthenticatedStudent()
           && isValidId(userId)
           && isValidId(itemId)
           && isOwner(userId)
@@ -599,7 +688,7 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly(['subjectCode', 'status', 'bookmarked', 'incorrectCount', 'title', 'body', 'dueDate', 'cadence', 'updatedAt'])
           && exists(/databases/$(database)/documents/users/$(userId));
-        allow delete: if isVerified()
+        allow delete: if isAuthenticatedStudent()
           && isValidId(userId)
           && isValidId(itemId)
           && isOwner(userId)
@@ -609,7 +698,7 @@ service cloud.firestore {
       match /testAttempts/{attemptId} {
         allow get: if isSignedIn() && isValidId(userId) && isValidId(attemptId) && (isOwner(userId) || isAdmin());
         allow list: if isSignedIn() && ((isOwner(userId) && existing().ownerId == request.auth.uid) || isAdmin());
-        allow create: if isVerified()
+        allow create: if isAuthenticatedStudent()
           && isValidId(userId)
           && isValidId(attemptId)
           && isOwner(userId)
@@ -623,17 +712,17 @@ service cloud.firestore {
       }
 
       match /ntetSessions/{sessionId} {
-        allow get: if isSignedIn() && isValidId(userId) && isValidId(sessionId) && isOwner(userId) && hasActiveNtetAccess();
-        allow list: if isSignedIn() && isOwner(userId) && existing().ownerId == request.auth.uid && hasActiveNtetAccess();
-        allow create: if isVerified()
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+        allow list: if isSignedIn() && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isAuthenticatedStudent()
           && isValidId(userId)
           && isValidId(sessionId)
           && isOwner(userId)
           && isValidNtetSession(incoming())
           && incoming().ownerId == request.auth.uid
           && incoming().updatedAt == request.time
-          && hasActiveNtetAccess();
-        allow update: if isVerified()
+          && (hasActiveNtetAccess() || isFreeNtetTestId(incoming().testId));
+        allow update: if isAuthenticatedStudent()
           && isValidId(userId)
           && isValidId(sessionId)
           && isOwner(userId)
@@ -641,17 +730,17 @@ service cloud.firestore {
           && incoming().ownerId == existing().ownerId
           && incoming().testId == existing().testId
           && incoming().updatedAt == request.time
-          && hasActiveNtetAccess();
-        allow delete: if isVerified()
+          && (hasActiveNtetAccess() || isFreeNtetTestId(incoming().testId));
+        allow delete: if isAuthenticatedStudent()
           && isValidId(userId)
           && isValidId(sessionId)
           && isOwner(userId);
       }
 
       match /ntetAttempts/{attemptId} {
-        allow get: if isSignedIn() && isValidId(userId) && isValidId(attemptId) && ((isOwner(userId) && hasActiveNtetAccess()) || isAdmin());
-        allow list: if isSignedIn() && ((isOwner(userId) && existing().ownerId == request.auth.uid && hasActiveNtetAccess()) || isAdmin());
-        allow create: if isVerified()
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(attemptId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && ((isOwner(userId) && existing().ownerId == request.auth.uid) || isAdmin());
+        allow create: if isAuthenticatedStudent()
           && isValidId(userId)
           && isValidId(attemptId)
           && isOwner(userId)
@@ -659,7 +748,7 @@ service cloud.firestore {
           && incoming().ownerId == request.auth.uid
           && incoming().status == 'completed'
           && incoming().createdAt == request.time
-          && hasActiveNtetAccess();
+          && (hasActiveNtetAccess() || isFreeNtetTestId(incoming().testId));
         allow update: if false;
         allow delete: if false;
       }
@@ -798,7 +887,7 @@ service cloud.firestore {
     match /doubts/{doubtId} {
       allow get: if isSignedIn() && isValidId(doubtId) && (existing().studentUid == request.auth.uid || isFacultyOrAdmin());
       allow list: if isSignedIn() && (existing().studentUid == request.auth.uid || isFacultyOrAdmin());
-      allow create: if isVerified()
+      allow create: if isAuthenticatedStudent()
         && isValidId(doubtId)
         && isValidDoubt(incoming())
         && incoming().studentUid == request.auth.uid
@@ -807,7 +896,7 @@ service cloud.firestore {
         && incoming().repliedByName == ''
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isVerified()
+      allow update: if isAuthenticatedStudent()
         && isValidId(doubtId)
         && isValidDoubt(incoming())
         && incoming().studentUid == existing().studentUid
@@ -840,7 +929,7 @@ service cloud.firestore {
     match /contactMessages/{messageId} {
       allow get: if isValidId(messageId) && isAdmin();
       allow list: if isAdmin();
-      allow create: if isVerified()
+      allow create: if isAuthenticatedStudent()
         && isValidId(messageId)
         && isValidContactMessage(incoming())
         && incoming().senderUid == request.auth.uid
@@ -902,8 +991,9 @@ service cloud.firestore {
     }
 
     match /ntetTests/{testId} {
-      allow get: if isValidId(testId) && ((hasActiveNtetAccess() && resource != null && existing().status in ['published', 'upcoming'] && (!('deleted' in existing()) || existing().deleted == false)) || isAdmin());
-      allow list: if (hasActiveNtetAccess() && existing().status in ['published', 'upcoming']) || isAdmin();
+      // Metadata-only catalog documents (ZERO questions, options, answer keys, or explanations)
+      allow get: if isValidId(testId) && ((resource != null && existing().status in ['published', 'upcoming'] && (!('deleted' in existing()) || existing().deleted == false)) || isAdmin());
+      allow list: if (existing().status in ['published', 'upcoming']) || isAdmin();
       allow create: if isVerified()
         && isValidId(testId)
         && isAdmin()
@@ -921,8 +1011,10 @@ service cloud.firestore {
       allow delete: if isVerified() && isValidId(testId) && isAdmin();
 
       match /questions/{questionId} {
-        allow get: if isValidId(testId) && isValidId(questionId) && ((hasActiveNtetAccess() && exists(/databases/$(database)/documents/ntetTests/$(testId)) && get(/databases/$(database)/documents/ntetTests/$(testId)).data.status == 'published') || isAdmin());
-        allow list: if isValidId(testId) && ((hasActiveNtetAccess() && exists(/databases/$(database)/documents/ntetTests/$(testId)) && get(/databases/$(database)/documents/ntetTests/$(testId)).data.status == 'published') || isAdmin());
+        // Strictly allow open access ONLY for the 2 designated free papers;
+        // all other NTET Test Series papers require admin-approved ACTIVE enrollment or Admin role.
+        allow get: if isValidId(testId) && isValidId(questionId) && (((hasActiveNtetAccess() || isFreeNtetTestId(testId)) && exists(/databases/$(database)/documents/ntetTests/$(testId)) && get(/databases/$(database)/documents/ntetTests/$(testId)).data.status == 'published') || isAdmin());
+        allow list: if isValidId(testId) && (((hasActiveNtetAccess() || isFreeNtetTestId(testId)) && exists(/databases/$(database)/documents/ntetTests/$(testId)) && get(/databases/$(database)/documents/ntetTests/$(testId)).data.status == 'published') || isAdmin());
         allow create: if isVerified()
           && isValidId(testId)
           && isValidId(questionId)
@@ -967,7 +1059,7 @@ service cloud.firestore {
     match /coursePaymentRequests/{requestId} {
       allow get: if isSignedIn() && isValidId(requestId) && (existing().userId == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
-      allow create: if isVerified()
+      allow create: if isAuthenticatedStudent()
         && isValidId(requestId)
         && isValidCoursePaymentRequest(incoming())
         && incoming().userId == request.auth.uid
@@ -1008,7 +1100,7 @@ service cloud.firestore {
     match /courseEnrollments/{enrollmentId} {
       allow get: if isSignedIn() && isValidId(enrollmentId) && (isAdmin() || enrollmentId == request.auth.uid + '__ntet_homoeopathy');
       allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
-      allow create: if isVerified()
+      allow create: if isAuthenticatedStudent()
         && isValidId(enrollmentId)
         && isValidCourseEnrollment(incoming())
         && enrollmentId == incoming().userId + '__ntet_homoeopathy'
@@ -1031,7 +1123,7 @@ service cloud.firestore {
             && getAfter(/databases/$(database)/documents/coursePaymentRequests/$(incoming().latestRequestId)).data.paymentStatus == 'PENDING'
           )
         );
-      allow update: if isVerified()
+      allow update: if isAuthenticatedStudent()
         && isValidId(enrollmentId)
         && isValidCourseEnrollment(incoming())
         && incoming().userId == existing().userId
@@ -1067,7 +1159,7 @@ service cloud.firestore {
     match /courseAccessHistory/{eventId} {
       allow get: if isSignedIn() && isValidId(eventId) && (isAdmin() || existing().userId == request.auth.uid);
       allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
-      allow create: if isVerified()
+      allow create: if isAuthenticatedStudent()
         && isValidId(eventId)
         && isValidCourseAccessHistory(incoming())
         && incoming().actorUid == request.auth.uid
@@ -1084,6 +1176,67 @@ service cloud.firestore {
           )
         );
       allow update: if false;
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // NTET All India Leaderboard (Immutable, Non-PII Ranking Entries)
+    // ------------------------------------------------------------------
+    match /ntetLeaderboardEntries/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) && (existing().status == 'completed' || isAdmin());
+      allow list: if isSignedIn() && (existing().status == 'completed' || isAdmin());
+      allow create: if isAuthenticatedStudent()
+        && isValidId(entryId)
+        && isValidNtetLeaderboardEntry(incoming())
+        && incoming().attemptId == entryId
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'completed'
+        && incoming().submittedAt == request.time
+        && (hasActiveNtetAccess() || isFreeNtetTestId(incoming().testId));
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Super Admin Website Management: Announcements & Site Settings
+    // ------------------------------------------------------------------
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && ((resource != null && existing().active == true) || isSuperAdmin());
+      allow list: if existing().active == true || isSuperAdmin();
+      allow create: if isVerified()
+        && isValidId(announcementId)
+        && isSuperAdmin()
+        && isValidAnnouncement(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(announcementId)
+        && isSuperAdmin()
+        && isValidAnnouncement(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'message', 'category', 'priority', 'active', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(announcementId) && isSuperAdmin();
+    }
+
+    match /siteSettings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'main' || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create: if isVerified()
+        && isValidId(settingId)
+        && isSuperAdmin()
+        && isValidSiteSettings(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(settingId)
+        && isSuperAdmin()
+        && isValidSiteSettings(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['bannerEnabled', 'bannerText', 'maintenanceNotice', 'showNtetSection', 'showAiapgetSection', 'showUniversityPyqsSection', 'showClinicalCasesSection', 'supportEmail', 'supportPhone', 'updatedBy', 'updatedAt']);
       allow delete: if false;
     }
   }

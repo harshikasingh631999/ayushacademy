@@ -121,7 +121,7 @@ export function FounderPortraitFrame({
           {!imgFailed ? (
             <img
               src={FOUNDER_PORTRAIT_URL}
-              alt="Dr. Harshika Singh, BHMS, MD (Hom.) Scholar — Founder and Creator of AYUSH UNIVERSE"
+              alt="Dr. Harshika Singh | BHMS | MD (Hom.) — Founder and Creator of AYUSH UNIVERSE"
               loading={priority ? 'eager' : 'lazy'}
               decoding="async"
               referrerPolicy="no-referrer"
@@ -132,7 +132,7 @@ export function FounderPortraitFrame({
             <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center bg-[#103D30] text-white">
               <p className="font-serif text-2xl font-semibold text-white">Dr. Harshika Singh</p>
               <p className="text-xs tracking-[0.16em] uppercase text-[#C5A45D] mt-2">
-                BHMS | MD (Hom.) Scholar
+                BHMS | MD (Hom.)
               </p>
             </div>
           )}
@@ -231,7 +231,7 @@ export function HomepageFounderSection({
               <span className="text-[#C5A45D]/70 mx-1" aria-hidden="true">
                 |
               </span>{' '}
-              MD (Hom.) Scholar
+              MD (Hom.)
             </p>
 
             {/* Subtle champagne-gold angled divider transitioning into ivory on desktop */}
@@ -464,7 +464,7 @@ export function FounderProfileView() {
                   <span className="text-[#C5A45D] mx-2" aria-hidden="true">
                     |
                   </span>{' '}
-                  MD (Hom.) Scholar
+                  MD (Hom.)
                 </p>
               </div>
 
@@ -511,8 +511,8 @@ export function FounderProfileView() {
 
               <div className="lg:col-span-8 space-y-5 text-[15.5px] sm:text-[16.5px] leading-[1.85] text-[#252A27] dark:text-[#D1DDD7] max-w-[64ch]">
                 <p>
-                  My academic journey in Homoeopathy—from undergraduate study in BHMS to continuing
-                  postgraduate scholarship as an MD (Hom.) Scholar—has shaped a deep respect for
+                  My academic journey in Homoeopathy—from undergraduate study in BHMS to
+                  postgraduate studies in MD (Hom.)—has shaped a deep respect for
                   both the classical foundations of the discipline and the evolving academic needs
                   of today&apos;s students.
                 </p>

@@ -191,7 +191,7 @@ const VIEW_SEO_MAP: Record<AppView, RouteSeoConfig> = {
   founder: {
     title: 'Dr. Harshika Singh — Founder & Creator | AYUSH Universe',
     description:
-      'Meet Dr. Harshika Singh (BHMS, MD Hom. Scholar), Founder and Creator of AYUSH Universe, dedicated to structured, accessible BHMS and AIAPGET education.',
+      'Meet Dr. Harshika Singh | BHMS | MD (Hom.), Founder and Creator of AYUSH Universe, dedicated to structured, accessible BHMS and AIAPGET education.',
     ogType: 'profile',
     breadcrumbLabel: 'Founder — Dr. Harshika Singh',
     schemaType: 'founder',
@@ -488,7 +488,7 @@ function syncRouteJsonLd(
         honorificPrefix: 'Dr.',
         jobTitle: 'Founder & Creator, AYUSH Universe',
         description:
-          'BHMS, MD (Hom.) Scholar and Founder & Creator of AYUSH Universe, an educational initiative dedicated to making BHMS and AIAPGET Homoeopathy resources accessible.',
+          'Dr. Harshika Singh | BHMS | MD (Hom.) — Founder & Creator of AYUSH Universe, an educational initiative dedicated to making BHMS and AIAPGET Homoeopathy resources accessible.',
         url: `${SITE_ORIGIN}/founder`,
         sameAs: [
           'https://www.instagram.com/drharshikawellness/',

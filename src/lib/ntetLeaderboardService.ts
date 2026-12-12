@@ -1,0 +1,151 @@
+import { auth } from './firebase';
+import type {
+  NtetAdminAnalyticsResponse,
+  NtetLeaderboardResponse,
+  NtetLeaderboardTopFilter,
+  NtetMyPerformanceSummary,
+  NtetSubmitResponse,
+} from '../types/ntetLeaderboard';
+
+async function getRequiredBearerHeaders(): Promise<Record<string, string>> {
+  const token = await auth.currentUser?.getIdToken();
+  if (!token) {
+    throw new Error('Please sign in to access NTET rankings and performance records.');
+  }
+  return {
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json',
+  };
+}
+
+export async function submitNtetAttemptServer(params: {
+  attemptId: string;
+  testId: string;
+  answers: Record<string, number>;
+  timeSpentSec: number;
+}): Promise<NtetSubmitResponse> {
+  const headers = await getRequiredBearerHeaders();
+  const res = await fetch('/api/ntet/submit', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(params),
+  });
+  const payload = (await res.json().catch(() => ({}))) as NtetSubmitResponse & { error?: string };
+  if (!res.ok) {
+    throw new Error(payload.error || 'Failed to submit and grade NTET exam on server.');
+  }
+  return payload;
+}
+
+export async function syncMyNtetAttemptsServer(): Promise<{ syncedCount: number }> {
+  const token = await auth.currentUser?.getIdToken();
+  if (!token) return { syncedCount: 0 };
+  const res = await fetch('/api/ntet/sync-my-attempts', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+  });
+  if (!res.ok) {
+    return { syncedCount: 0 };
+  }
+  return (await res.json().catch(() => ({ syncedCount: 0 }))) as { syncedCount: number };
+}
+
+export async function fetchNtetLeaderboard(params: {
+  scope?: string;
+  top?: NtetLeaderboardTopFilter;
+  search?: string;
+}): Promise<NtetLeaderboardResponse> {
+  const headers = await getRequiredBearerHeaders();
+  const qs = new URLSearchParams();
+  qs.set('scope', params.scope || 'overall');
+  qs.set('top', String(params.top || 50));
+  if (params.search && params.search.trim()) {
+    qs.set('search', params.search.trim());
+  }
+
+  const res = await fetch(`/api/ntet/leaderboard?${qs.toString()}`, {
+    method: 'GET',
+    headers,
+  });
+  const payload = (await res.json().catch(() => ({}))) as NtetLeaderboardResponse & {
+    error?: string;
+  };
+  if (!res.ok) {
+    throw new Error(payload.error || 'Unable to load All India Leaderboard.');
+  }
+  return payload;
+}
+
+export async function fetchMyNtetPerformance(): Promise<NtetMyPerformanceSummary> {
+  const headers = await getRequiredBearerHeaders();
+  const res = await fetch('/api/ntet/my-performance', {
+    method: 'GET',
+    headers,
+  });
+  const payload = (await res.json().catch(() => ({}))) as NtetMyPerformanceSummary & {
+    error?: string;
+  };
+  if (!res.ok) {
+    throw new Error(payload.error || 'Unable to load your NTET performance summary.');
+  }
+  return payload;
+}
+
+export async function fetchNtetAdminAnalytics(): Promise<NtetAdminAnalyticsResponse> {
+  const headers = await getRequiredBearerHeaders();
+  const res = await fetch('/api/ntet/admin/analytics', {
+    method: 'GET',
+    headers,
+  });
+  const payload = (await res.json().catch(() => ({}))) as NtetAdminAnalyticsResponse & {
+    error?: string;
+  };
+  if (!res.ok) {
+    throw new Error(payload.error || 'Unable to load admin NTET ranking analytics.');
+  }
+  return payload;
+}
+
+export function formatDurationShort(totalSeconds: number): string {
+  const safe = Math.max(0, Math.round(totalSeconds));
+  const hrs = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+  if (hrs > 0) {
+    return `${hrs}h ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
+  }
+  return `${mins}m ${String(secs).padStart(2, '0')}s`;
+}
+
+// Neutralizes spreadsheet formula injection (=, +, -, @, tab, CR) and quotes RFC 4180 CSV cells
+export function escapeCsvCell(value: unknown): string {
+  const raw = value === null || value === undefined ? '' : String(value);
+  const sanitized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  const escaped = sanitized.replace(/"/g, '""');
+  return `"${escaped}"`;
+}
+
+export function downloadCsvFile(
+  filename: string,
+  headers: string[],
+  rows: Array<Array<unknown>>
+): void {
+  const lines = [
+    headers.map((h) => escapeCsvCell(h)).join(','),
+    ...rows.map((row) => row.map((cell) => escapeCsvCell(cell)).join(',')),
+  ];
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], {
+    type: 'text/csv;charset=utf-8;',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

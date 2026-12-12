@@ -47,6 +47,11 @@ import {
   fetchMyNtetEnrollment,
   fetchMyNtetPaymentRequests,
 } from '../lib/courseAccessService';
+import {
+  fetchMyNtetPerformance,
+  syncMyNtetAttemptsServer,
+} from '../lib/ntetLeaderboardService';
+import type { NtetMyPerformanceSummary } from '../types/ntetLeaderboard';
 
 function WelcomeAvatarIllustration() {
   return (
@@ -287,7 +292,7 @@ export function StudentDashboardView() {
     firebaseUser,
     profile,
     isAdmin,
-    signInWithGoogle,
+    openAuthModal,
     authLoading,
     curriculumNodes,
     notes,
@@ -303,6 +308,7 @@ export function StudentDashboardView() {
   const [ntetEnrollment, setNtetEnrollment] = useState<CourseEnrollment | null>(null);
   const [ntetLatestRequest, setNtetLatestRequest] = useState<CoursePaymentRequest | null>(null);
   const [ntetStatusLoading, setNtetStatusLoading] = useState(false);
+  const [ntetPerformance, setNtetPerformance] = useState<NtetMyPerformanceSummary | null>(null);
 
   const studentUid = firebaseUser?.uid ?? null;
 
@@ -310,6 +316,7 @@ export function StudentDashboardView() {
     if (!studentUid) {
       setNtetEnrollment(null);
       setNtetLatestRequest(null);
+      setNtetPerformance(null);
       setNtetStatusLoading(false);
       return;
     }
@@ -320,11 +327,15 @@ export function StudentDashboardView() {
     Promise.all([
       fetchMyNtetEnrollment(studentUid).catch(() => null),
       fetchMyNtetPaymentRequests(studentUid).catch(() => []),
+      syncMyNtetAttemptsServer()
+        .catch(() => ({ syncedCount: 0 }))
+        .then(() => fetchMyNtetPerformance().catch(() => null)),
     ])
-      .then(([enrollmentDoc, requests]) => {
+      .then(([enrollmentDoc, requests, perf]) => {
         if (cancelled) return;
         setNtetEnrollment(enrollmentDoc);
         setNtetLatestRequest(requests[0] ?? null);
+        setNtetPerformance(perf);
       })
       .finally(() => {
         if (!cancelled) setNtetStatusLoading(false);
@@ -351,13 +362,13 @@ export function StudentDashboardView() {
           study tools, and AIAPGET Homoeopathy preparation in your private cloud account.
         </p>
         <div className="pt-2 flex flex-wrap justify-center gap-3">
-          <button
+            <button
             type="button"
             disabled={authLoading}
-            onClick={() => void signInWithGoogle()}
+            onClick={() => openAuthModal('login')}
             className="px-6 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-[#167B56] to-[#0E5A3E] hover:from-[#126848] hover:to-[#0B4A32] rounded-xl shadow-sm transition-all cursor-pointer"
           >
-            {authLoading ? 'Signing In...' : 'Login / Register with Google'}
+            {authLoading ? 'Signing In...' : 'Login / Sign Up'}
           </button>
           <button
             type="button"
@@ -853,7 +864,7 @@ export function StudentDashboardView() {
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#5B776B] dark:text-[#8FAEA0]">
-                  Paid Examination Course
+                  NTET Test Series · ₹399 Special Offer
                 </p>
                 <h2 className="font-display text-base sm:text-lg font-bold text-[#112A22] dark:text-[#ECF5F0] mt-0.5 flex items-center gap-2">
                   {ntetHasActiveAccess ? (
@@ -934,6 +945,25 @@ export function StudentDashboardView() {
               )}
             </div>
 
+            {!isAdmin && !ntetHasActiveAccess && (
+              <div className="rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/60 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-bold text-amber-900 dark:text-amber-300">
+                    ₹399 Special Offer
+                  </p>
+                  <p className="text-[11px] text-amber-800/90 dark:text-amber-200/90">
+                    1 PYQ &amp; 1 Mock Test FREE – Open Access
+                  </p>
+                </div>
+                <div className="flex items-baseline gap-1.5 shrink-0 tabular-nums">
+                  <span className="text-xs text-slate-400 line-through font-semibold">₹999</span>
+                  <span className="text-lg font-extrabold text-[#0F2744] dark:text-amber-300">
+                    ₹399
+                  </span>
+                </div>
+              </div>
+            )}
+
             {!isAdmin && ntetEffectiveStatus === 'PENDING' && (
               <p className="text-[11.5px] leading-relaxed text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-900/60 rounded-xl px-3 py-2">
                 Your payment is submitted for verification. Course access will be activated after
@@ -957,7 +987,7 @@ export function StudentDashboardView() {
                   onClick={() => setActiveView('ntet')}
                   className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-bold text-white bg-[#0F2744] hover:bg-[#16365E] dark:bg-[#B88A2E] dark:hover:bg-[#9E7524] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  {ntetEffectiveStatus === 'PENDING' ? 'View Status' : 'Purchase Course'}
+                  {ntetEffectiveStatus === 'PENDING' ? 'Open Free Papers / Status' : 'Purchase Test Series'}
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               )}
@@ -971,6 +1001,123 @@ export function StudentDashboardView() {
                 Contact Support
               </button>
             </div>
+          </section>
+
+          {/* NTET MY PERFORMANCE & ALL INDIA RANK CARD */}
+          <section className="bg-white dark:bg-[#14221C] border border-[#E2EFE7] dark:border-[#21362D] rounded-[20px] p-5 sm:p-6 shadow-[0_8px_24px_-12px_rgba(14,72,52,0.08)] space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#5B776B] dark:text-[#8FAEA0]">
+                  NTET CBT Analytics
+                </p>
+                <h2 className="font-display text-base sm:text-lg font-bold text-[#112A22] dark:text-[#ECF5F0] mt-0.5 flex items-center gap-2">
+                  <Trophy className="w-4 h-4 text-[#B88A2E] dark:text-amber-400 shrink-0" />
+                  My Performance
+                </h2>
+              </div>
+              {ntetPerformance?.currentOverallRank ? (
+                <span className="inline-flex items-center rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 px-2.5 py-1 text-xs font-extrabold text-amber-800 dark:text-amber-300 tabular-nums shrink-0">
+                  AIR #{ntetPerformance.currentOverallRank}
+                </span>
+              ) : null}
+            </div>
+
+            {ntetPerformance && ntetPerformance.totalTestsAttempted > 0 ? (
+              <div className="grid grid-cols-2 gap-2.5 text-xs">
+                <div className="rounded-xl bg-[#F7FBF8] dark:bg-[#182A23] border border-[#E4F0E8] dark:border-[#243B32] p-3">
+                  <p className="text-[11px] text-[#5B776B] dark:text-[#8FAEA0]">Latest Score</p>
+                  <p className="font-display text-base font-bold text-[#112A22] dark:text-[#ECF5F0] mt-0.5 tabular-nums">
+                    {ntetPerformance.latestScore
+                      ? `${ntetPerformance.latestScore.score}/${ntetPerformance.latestScore.maxScore}`
+                      : '—'}
+                  </p>
+                  <p className="text-[10.5px] text-[#5B776B] dark:text-[#8FAEA0] truncate">
+                    {ntetPerformance.latestScore
+                      ? `${ntetPerformance.latestScore.percentage}%`
+                      : ''}
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-[#F7FBF8] dark:bg-[#182A23] border border-[#E4F0E8] dark:border-[#243B32] p-3">
+                  <p className="text-[11px] text-[#5B776B] dark:text-[#8FAEA0]">Highest Score</p>
+                  <p className="font-display text-base font-bold text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">
+                    {ntetPerformance.highestScore
+                      ? `${ntetPerformance.highestScore.score}/${ntetPerformance.highestScore.maxScore}`
+                      : '—'}
+                  </p>
+                  <p className="text-[10.5px] text-[#5B776B] dark:text-[#8FAEA0] truncate">
+                    {ntetPerformance.highestScore
+                      ? `${ntetPerformance.highestScore.percentage}%`
+                      : ''}
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-[#F7FBF8] dark:bg-[#182A23] border border-[#E4F0E8] dark:border-[#243B32] p-3">
+                  <p className="text-[11px] text-[#5B776B] dark:text-[#8FAEA0]">Current Rank</p>
+                  <p className="font-display text-base font-bold text-[#112A22] dark:text-amber-300 mt-0.5 tabular-nums">
+                    {ntetPerformance.currentOverallRank
+                      ? `AIR #${ntetPerformance.currentOverallRank}`
+                      : '—'}
+                  </p>
+                  <p className="text-[10.5px] text-[#5B776B] dark:text-[#8FAEA0] tabular-nums">
+                    of {ntetPerformance.totalOverallParticipants} ranked
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-[#F7FBF8] dark:bg-[#182A23] border border-[#E4F0E8] dark:border-[#243B32] p-3">
+                  <p className="text-[11px] text-[#5B776B] dark:text-[#8FAEA0]">Tests Attempted</p>
+                  <p className="font-display text-base font-bold text-[#112A22] dark:text-[#ECF5F0] mt-0.5 tabular-nums">
+                    {ntetPerformance.totalTestsAttempted}
+                  </p>
+                  <p className="text-[10.5px] text-[#5B776B] dark:text-[#8FAEA0] tabular-nums">
+                    {ntetPerformance.distinctTestsAttempted} unique papers
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-[#F7FBF8] dark:bg-[#182A23] border border-[#E4F0E8] dark:border-[#243B32] p-3">
+                  <p className="text-[11px] text-[#5B776B] dark:text-[#8FAEA0]">Average %</p>
+                  <p className="font-display text-base font-bold text-[#112A22] dark:text-[#ECF5F0] mt-0.5 tabular-nums">
+                    {ntetPerformance.averagePercentage !== null
+                      ? `${ntetPerformance.averagePercentage}%`
+                      : '—'}
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-[#F7FBF8] dark:bg-[#182A23] border border-[#E4F0E8] dark:border-[#243B32] p-3">
+                  <p className="text-[11px] text-[#5B776B] dark:text-[#8FAEA0]">Improvement</p>
+                  <p
+                    className={`font-display text-base font-bold mt-0.5 tabular-nums ${
+                      ntetPerformance.improvementDelta !== null &&
+                      ntetPerformance.improvementDelta > 0
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : ntetPerformance.improvementDelta !== null &&
+                            ntetPerformance.improvementDelta < 0
+                          ? 'text-rose-600 dark:text-rose-400'
+                          : 'text-[#112A22] dark:text-[#ECF5F0]'
+                    }`}
+                  >
+                    {ntetPerformance.improvementDelta !== null
+                      ? `${ntetPerformance.improvementDelta > 0 ? '+' : ''}${ntetPerformance.improvementDelta}%`
+                      : 'Baseline'}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-[#5B776B] dark:text-[#8FAEA0] rounded-xl bg-[#F7FBF8] dark:bg-[#182A23] border border-[#E4F0E8] dark:border-[#243B32] p-3.5 leading-relaxed">
+                Complete your first NTET CBT paper to record your official score, percentage, and
+                All India Rank.
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setActiveView('ntet')}
+              className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-bold text-[#0F2744] dark:text-amber-300 bg-[#F3F8F5] dark:bg-[#182A23] hover:bg-[#E7F2EC] dark:hover:bg-[#1E352B] border border-[#D4E8DB] dark:border-[#264136] rounded-xl transition-colors cursor-pointer"
+            >
+              <Trophy className="w-3.5 h-3.5 text-[#B88A2E]" />
+              Open NTET All India Leaderboard
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </section>
 
           {/* UPCOMING TESTS */}

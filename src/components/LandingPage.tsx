@@ -239,7 +239,7 @@ const TESTS_MENU_ITEMS: { label: string; description: string; view: AppView }[] 
 const ABOUT_MENU_ITEMS: { label: string; description: string; view: AppView }[] = [
   {
     label: 'Meet the Founder',
-    description: 'Dr. Harshika Singh — BHMS | MD (Hom.) Scholar',
+    description: 'Dr. Harshika Singh | BHMS | MD (Hom.)',
     view: 'founder',
   },
   {
@@ -480,7 +480,7 @@ export function LandingPage() {
   const {
     firebaseUser,
     authLoading,
-    signInWithGoogle,
+    openAuthModal,
     setActiveView,
     curriculumNodes,
     notes,
@@ -952,19 +952,24 @@ export function LandingPage() {
               <button
                 type="button"
                 onClick={() => navigateTo('dashboard')}
-                className="hidden sm:inline-flex items-center gap-2 h-[38px] px-4 rounded-full bg-[#154A3B] hover:bg-[#DFC487] text-[#F5E3B3] hover:text-[#103D30] border border-[#C5A45D] text-[13.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 sm:gap-2 h-[34px] sm:h-[38px] px-3 sm:px-4 rounded-full bg-[#154A3B] hover:bg-[#DFC487] text-[#F5E3B3] hover:text-[#103D30] border border-[#C5A45D] text-[12.5px] sm:text-[13.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
               >
-                <User className="w-4 h-4" />
+                <User className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 Dashboard
               </button>
             ) : (
               <button
                 type="button"
                 disabled={authLoading}
-                onClick={() => void signInWithGoogle()}
-                className="hidden sm:inline-flex items-center gap-2 h-[38px] px-5 rounded-full bg-[#0D3328] hover:bg-[#DFC487] disabled:opacity-60 text-[#F5E3B3] hover:text-[#103D30] border border-[#C5A45D] text-[13.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
+                onClick={() => {
+                  setOpenMenu(null);
+                  setMobileMenuOpen(false);
+                  setSearchOpen(false);
+                  openAuthModal('login');
+                }}
+                className="inline-flex items-center gap-1.5 sm:gap-2 h-[34px] sm:h-[38px] px-3.5 sm:px-5 rounded-full bg-[#0D3328] hover:bg-[#DFC487] disabled:opacity-60 text-[#F5E3B3] hover:text-[#103D30] border border-[#C5A45D] text-[12.5px] sm:text-[13.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
               >
-                <User className="w-4 h-4" />
+                <User className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 {authLoading ? 'Signing In...' : 'Login'}
               </button>
             )}
@@ -1081,11 +1086,14 @@ export function LandingPage() {
                 <button
                   type="button"
                   disabled={authLoading}
-                  onClick={() => void signInWithGoogle()}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    openAuthModal('login');
+                  }}
                   className="flex-1 h-[42px] rounded-full bg-[#DFC487] disabled:opacity-60 text-[#103D30] text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <User className="w-4 h-4" />
-                  {authLoading ? 'Signing In...' : 'Login'}
+                  {authLoading ? 'Signing In...' : 'Login / Sign Up'}
                 </button>
               )}
             </div>

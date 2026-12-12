@@ -14,10 +14,11 @@ import {
   CoursePaymentRequest,
   DEFAULT_NTET_COURSE_CONFIG,
   formatCourseDate,
-  PublicNtetOverview,
+  isFreeNtetTest,
   resolveEffectiveCourseStatus,
 } from '../../types/courseAccess';
 import {
+  clearNtetSession,
   fetchNtetTestQuestions,
   fetchNtetTests,
   fetchUserNtetAttempts,
@@ -26,21 +27,24 @@ import {
   submitNtetAttempt,
 } from '../../lib/ntetService';
 import {
+  submitNtetAttemptServer,
+  syncMyNtetAttemptsServer,
+} from '../../lib/ntetLeaderboardService';
+import {
   fetchMyNtetEnrollment,
   fetchMyNtetPaymentRequests,
   fetchNtetCourseConfig,
-  fetchPublicNtetOverview,
 } from '../../lib/courseAccessService';
 import { NtetDashboard } from './NtetDashboard';
 import { NtetCbtExam } from './NtetCbtExam';
 import { NtetResultAnalysis } from './NtetResultAnalysis';
 import { NtetAdminPanel } from './NtetAdminPanel';
-import { NtetLockedCourseView } from './NtetLockedCourseView';
+import { NtetPurchaseModal } from './NtetPurchaseModal';
 
 type NtetInternalMode = 'dashboard' | 'exam' | 'result' | 'admin';
 
 export const NtetSectionView: React.FC = () => {
-  const { firebaseUser, profile, isAdmin, signInWithGoogle, showToast, setActiveView } =
+  const { firebaseUser, profile, isAdmin, openAuthModal, showToast, setActiveView } =
     useAcademy();
   const uid = firebaseUser?.uid ?? null;
   const candidateName = profile?.fullName || firebaseUser?.displayName || 'NTET Candidate';
@@ -49,10 +53,9 @@ export const NtetSectionView: React.FC = () => {
 
   const [mode, setMode] = useState<NtetInternalMode>('dashboard');
   const [courseConfig, setCourseConfig] = useState<CourseConfig>(DEFAULT_NTET_COURSE_CONFIG);
-  const [publicOverview, setPublicOverview] = useState<PublicNtetOverview | null>(null);
   const [enrollment, setEnrollment] = useState<CourseEnrollment | null>(null);
   const [myRequests, setMyRequests] = useState<CoursePaymentRequest[]>([]);
-  const [accessLoading, setAccessLoading] = useState(true);
+  const [purchaseModalOpen, setPurchaseModalOpen] = useState(false);
 
   const [tests, setTests] = useState<NtetTestMeta[]>([]);
   const [attempts, setAttempts] = useState<NtetAttempt[]>([]);
@@ -69,70 +72,88 @@ export const NtetSectionView: React.FC = () => {
   const [reviewAttempt, setReviewAttempt] = useState<NtetAttempt | null>(null);
   const [reviewTest, setReviewTest] = useState<NtetTestMeta | null>(null);
   const [reviewQuestions, setReviewQuestions] = useState<NtetQuestion[]>([]);
+  const [reviewRankInfo, setReviewRankInfo] = useState<{
+    testRank: number | null;
+    totalTestParticipants: number;
+    overallRank: number | null;
+    totalOverallParticipants: number;
+  } | null>(null);
+  const [leaderboardRefreshKey, setLeaderboardRefreshKey] = useState(0);
+  const [leaderboardFocusScope, setLeaderboardFocusScope] = useState<string>('overall');
 
   const effectiveStatus = resolveEffectiveCourseStatus(enrollment);
-  const hasUnlockedAccess = Boolean(uid) && (isAdmin || effectiveStatus === 'ACTIVE');
+  const hasPaidAccess = Boolean(uid) && (isAdmin || effectiveStatus === 'ACTIVE');
 
-  const clearProtectedState = useCallback(() => {
-    setTests([]);
-    setAttempts([]);
-    setActiveSessionTestIds([]);
-    setActiveTest(null);
-    setActiveQuestions([]);
-    setActiveSession(null);
-    setReviewAttempt(null);
-    setReviewTest(null);
-    setReviewQuestions([]);
-    setMode('dashboard');
-  }, []);
+  const canAccessTestId = useCallback(
+    (testId: string, isFreeFlag?: boolean) =>
+      hasPaidAccess || isFreeFlag === true || isFreeNtetTest(testId),
+    [hasPaidAccess]
+  );
 
   const loadData = useCallback(async () => {
-    setAccessLoading(true);
     setLoading(true);
     try {
-      const [configRes, overviewRes, enrollmentRes, requestsRes] = await Promise.all([
+      const [configRes, enrollmentRes, requestsRes, catalog, userAttempts] = await Promise.all([
         fetchNtetCourseConfig().catch(() => DEFAULT_NTET_COURSE_CONFIG),
-        fetchPublicNtetOverview().catch(() => null),
         uid ? fetchMyNtetEnrollment(uid).catch(() => null) : Promise.resolve(null),
         uid ? fetchMyNtetPaymentRequests(uid).catch(() => []) : Promise.resolve([]),
-      ]);
-
-      setCourseConfig(configRes);
-      setPublicOverview(overviewRes);
-      setEnrollment(enrollmentRes);
-      setMyRequests(requestsRes);
-
-      const nextEffectiveStatus = resolveEffectiveCourseStatus(enrollmentRes);
-      const canAccessProtected = Boolean(uid) && (isAdmin || nextEffectiveStatus === 'ACTIVE');
-
-      if (!canAccessProtected) {
-        clearProtectedState();
-        return;
-      }
-
-      const [catalog, userAttempts] = await Promise.all([
         fetchNtetTests(isAdmin),
         fetchUserNtetAttempts(uid),
       ]);
+
+      setCourseConfig(configRes);
+      setEnrollment(enrollmentRes);
+      setMyRequests(requestsRes);
       setTests(catalog);
       setAttempts(userAttempts);
       setActiveSessionTestIds(listLocalActiveSessionTestIds(uid));
     } catch (err) {
       console.error('Failed loading NTET data:', err);
-      clearProtectedState();
     } finally {
-      setAccessLoading(false);
       setLoading(false);
     }
-  }, [clearProtectedState, isAdmin, uid]);
+  }, [isAdmin, uid]);
 
   useEffect(() => {
     void loadData();
   }, [loadData]);
 
+  // Silently sync any prior completed attempts for signed-in students into the server leaderboard
+  useEffect(() => {
+    if (!uid) return;
+    let cancelled = false;
+    void syncMyNtetAttemptsServer()
+      .then((res) => {
+        if (!cancelled && res.syncedCount > 0) {
+          setLeaderboardRefreshKey((k) => k + 1);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [uid]);
+
+  const handleOpenPurchase = useCallback(() => {
+    if (!firebaseUser) {
+      showToast(
+        `Please log in or sign up to purchase the NTET Homoeopathy Test Series (₹${courseConfig.priceInr}).`
+      );
+      openAuthModal('login', { stayOnCurrentView: true });
+      return;
+    }
+    if (effectiveStatus === 'PENDING') {
+      showToast(
+        'Your payment is already submitted for verification. Course access will be activated after admin approval.'
+      );
+      return;
+    }
+    setPurchaseModalOpen(true);
+  }, [courseConfig.priceInr, effectiveStatus, firebaseUser, showToast, openAuthModal]);
+
   const handleStartTest = async (test: NtetTestMeta) => {
-    if (!hasUnlockedAccess) {
-      showToast('Active approved NTET course access is required to start this examination.');
+    if (!canAccessTestId(test.id, test.isFree)) {
+      handleOpenPurchase();
       return;
     }
     if (test.status !== 'published') return;
@@ -158,7 +179,11 @@ export const NtetSectionView: React.FC = () => {
       setActiveSession(savedSession);
       setMode('exam');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Unable to launch CBT examination.');
+      showToast(
+        err instanceof Error
+          ? err.message
+          : `This test is locked. Unlock with the NTET Test Series (₹${courseConfig.priceInr} Special Offer).`
+      );
       await loadData();
     } finally {
       setOpeningExam(false);
@@ -170,32 +195,81 @@ export const NtetSectionView: React.FC = () => {
     answers: Record<string, number>;
     timeSpentSec: number;
   }) => {
-    if (!activeTest || !hasUnlockedAccess) return;
-    const evaluated = evaluateNtetAttempt({
-      attemptId: payload.attemptId,
-      ownerId: uid || 'guest',
-      test: activeTest,
-      questions: activeQuestions,
-      answers: payload.answers,
-      timeSpentSec: payload.timeSpentSec,
-    });
+    if (!activeTest || !canAccessTestId(activeTest.id, activeTest.isFree)) return;
 
-    const saved = await submitNtetAttempt(uid, evaluated);
+    let saved: NtetAttempt;
+    let rankInfo: {
+      testRank: number | null;
+      totalTestParticipants: number;
+      overallRank: number | null;
+      totalOverallParticipants: number;
+    } | null = null;
+
+    if (uid) {
+      try {
+        const serverRes = await submitNtetAttemptServer({
+          attemptId: payload.attemptId,
+          testId: activeTest.id,
+          answers: payload.answers,
+          timeSpentSec: payload.timeSpentSec,
+        });
+        saved = serverRes.attempt;
+        rankInfo = {
+          testRank: serverRes.testRank,
+          totalTestParticipants: serverRes.totalTestParticipants,
+          overallRank: serverRes.overallRank,
+          totalOverallParticipants: serverRes.totalOverallParticipants,
+        };
+        await clearNtetSession(uid, activeTest.id);
+        setLeaderboardRefreshKey((k) => k + 1);
+      } catch (err) {
+        console.warn('Server NTET submission failed, using fallback save:', err);
+        const evaluated = evaluateNtetAttempt({
+          attemptId: payload.attemptId,
+          ownerId: uid,
+          test: activeTest,
+          questions: activeQuestions,
+          answers: payload.answers,
+          timeSpentSec: payload.timeSpentSec,
+        });
+        saved = await submitNtetAttempt(uid, evaluated);
+      }
+    } else {
+      // Guest on FREE open-access paper: local scorecard only (never written to All India Leaderboard)
+      const evaluated = evaluateNtetAttempt({
+        attemptId: payload.attemptId,
+        ownerId: 'guest',
+        test: activeTest,
+        questions: activeQuestions,
+        answers: payload.answers,
+        timeSpentSec: payload.timeSpentSec,
+      });
+      saved = await submitNtetAttempt(null, evaluated);
+    }
+
     setAttempts((prev) => [saved, ...prev.filter((a) => a.id !== saved.id)]);
     setActiveSessionTestIds(listLocalActiveSessionTestIds(uid));
     setReviewAttempt(saved);
     setReviewTest(activeTest);
     setReviewQuestions(activeQuestions);
+    setReviewRankInfo(rankInfo);
     setActiveTest(null);
     setActiveQuestions([]);
     setActiveSession(null);
     setMode('result');
-    showToast(`Submitted ${saved.testTitle} · Score: ${saved.score}/${saved.maxScore}`);
+    showToast(
+      rankInfo?.testRank
+        ? `Submitted ${saved.testTitle} · Score: ${saved.score}/${saved.maxScore} · AIR #${rankInfo.testRank}`
+        : `Submitted ${saved.testTitle} · Score: ${saved.score}/${saved.maxScore}`
+    );
   };
 
   const handleReviewAttempt = async (attempt: NtetAttempt) => {
-    if (!hasUnlockedAccess) {
-      showToast('Active approved NTET course access is required to view answer keys.');
+    if (!canAccessTestId(attempt.testId)) {
+      showToast(
+        `Unlock with the NTET Test Series (₹${courseConfig.priceInr}) to access paid answer keys and explanations.`
+      );
+      handleOpenPurchase();
       return;
     }
     setOpeningExam(true);
@@ -205,6 +279,7 @@ export const NtetSectionView: React.FC = () => {
       setReviewAttempt(attempt);
       setReviewTest(matchedTest);
       setReviewQuestions(questions);
+      setReviewRankInfo(null);
       setMode('result');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Unable to open solution review.');
@@ -213,35 +288,6 @@ export const NtetSectionView: React.FC = () => {
       setOpeningExam(false);
     }
   };
-
-  if (accessLoading) {
-    return (
-      <div className="min-h-[50vh] flex flex-col items-center justify-center gap-3 text-slate-600 dark:text-slate-300">
-        <Loader2 className="w-7 h-7 animate-spin text-[#0F2744] dark:text-amber-400" />
-        <p className="text-sm font-semibold">Checking NTET Course Access...</p>
-      </div>
-    );
-  }
-
-  // Strictly block all protected CBT exams, tests, questions, and answer keys unless ACTIVE or Admin
-  if (!hasUnlockedAccess) {
-    return (
-      <NtetLockedCourseView
-        config={courseConfig}
-        overview={publicOverview}
-        enrollment={enrollment}
-        effectiveStatus={effectiveStatus}
-        latestRequest={myRequests[0] ?? null}
-        isSignedIn={Boolean(firebaseUser)}
-        studentName={candidateName}
-        studentMobile={candidateMobile}
-        studentEmail={candidateEmail}
-        onPromptSignIn={() => void signInWithGoogle()}
-        onRefreshStatus={loadData}
-        onContactSupport={() => setActiveView('contact')}
-      />
-    );
-  }
 
   if (openingExam) {
     return (
@@ -252,7 +298,7 @@ export const NtetSectionView: React.FC = () => {
     );
   }
 
-  if (mode === 'exam' && activeTest) {
+  if (mode === 'exam' && activeTest && canAccessTestId(activeTest.id, activeTest.isFree)) {
     return (
       <NtetCbtExam
         test={activeTest}
@@ -269,13 +315,26 @@ export const NtetSectionView: React.FC = () => {
     );
   }
 
-  if (mode === 'result' && reviewAttempt) {
+  if (mode === 'result' && reviewAttempt && canAccessTestId(reviewAttempt.testId)) {
     const canRevealAnswers = reviewTest?.allowAnswerReview !== false;
     return (
       <NtetResultAnalysis
         attempt={reviewAttempt}
         test={reviewTest}
         questions={canRevealAnswers ? reviewQuestions : []}
+        isSignedIn={Boolean(firebaseUser)}
+        rankInfo={reviewRankInfo}
+        onPromptSignIn={() => openAuthModal('login', { stayOnCurrentView: true })}
+        onViewLeaderboard={(testScope) => {
+          setLeaderboardFocusScope(testScope || 'overall');
+          setLeaderboardRefreshKey((k) => k + 1);
+          setMode('dashboard');
+          window.setTimeout(() => {
+            document
+              .getElementById('ntet-leaderboard-section')
+              ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 120);
+        }}
         onBackToDashboard={() => setMode('dashboard')}
         onRetake={
           reviewTest && reviewTest.allowRetake
@@ -306,15 +365,15 @@ export const NtetSectionView: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      {!isAdmin && enrollment && (
+      {!isAdmin && hasPaidAccess && enrollment && (
         <div className="rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/90 dark:bg-emerald-950/30 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-emerald-900 dark:text-emerald-200">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <p className="text-xs sm:text-sm font-semibold">
-              NTET Homoeopathy Course Access Active
+              NTET Homoeopathy Test Series Active
               <span className="font-normal text-emerald-800/90 dark:text-emerald-300/90">
                 {' '}
-                · Verified by Admin
+                · All PYQs, Mock Tests, Answer Keys &amp; Explanations Unlocked
               </span>
             </p>
           </div>
@@ -331,7 +390,8 @@ export const NtetSectionView: React.FC = () => {
         <div className="rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/25 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-200">
           <span className="inline-flex items-center gap-2 font-semibold">
             <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-            Admin Preview Mode · NTET Homoeopathy Course is locked for unpaid students.
+            Admin Preview · 1 PYQ + 1 Mock Test are FREE – Open Access; all remaining tests require
+            ₹{courseConfig.priceInr} Test Series approval.
           </span>
           <button
             type="button"
@@ -350,11 +410,35 @@ export const NtetSectionView: React.FC = () => {
         isAdmin={isAdmin}
         isSignedIn={Boolean(firebaseUser)}
         loading={loading}
+        hasPaidAccess={hasPaidAccess}
+        courseConfig={courseConfig}
+        effectiveStatus={effectiveStatus}
+        enrollment={enrollment}
+        latestRequest={myRequests[0] ?? null}
+        leaderboardRefreshKey={leaderboardRefreshKey}
+        leaderboardFocusScope={leaderboardFocusScope}
         onStartTest={(test) => void handleStartTest(test)}
         onReviewAttempt={(attempt) => void handleReviewAttempt(attempt)}
         onOpenAdmin={() => setMode('admin')}
-        onPromptSignIn={() => void signInWithGoogle()}
+        onPromptSignIn={() => openAuthModal('login', { stayOnCurrentView: true })}
+        onOpenPurchase={handleOpenPurchase}
+        onRefreshAccess={loadData}
+        onContactSupport={() => setActiveView('contact')}
       />
+
+      {firebaseUser && (
+        <NtetPurchaseModal
+          open={purchaseModalOpen}
+          config={courseConfig}
+          defaultName={candidateName}
+          defaultMobile={candidateMobile}
+          studentEmail={candidateEmail}
+          onClose={() => setPurchaseModalOpen(false)}
+          onSubmitted={async () => {
+            await loadData();
+          }}
+        />
+      )}
     </div>
   );
 };

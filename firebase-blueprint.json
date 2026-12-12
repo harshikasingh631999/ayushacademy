@@ -26,6 +26,10 @@
         "college": { "type": "string", "minLength": 0, "maxLength": 160 },
         "session": { "type": "string", "minLength": 0, "maxLength": 40 },
         "role": { "type": "string", "enum": ["student", "faculty", "content_manager", "super_admin"] },
+        "accountStatus": { "type": "string", "enum": ["active", "suspended", "blocked"] },
+        "statusReason": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "statusUpdatedAt": { "type": "string", "format": "date-time" },
+        "statusUpdatedBy": { "type": "string", "minLength": 0, "maxLength": 128 },
         "studyStreak": { "type": "number" },
         "onboardingCompleted": { "type": "boolean" },
         "course": { "type": "string", "enum": ["BHMS", "BAMS", "BUMS", "BSMS", "BNYS", "Other"] },
@@ -509,6 +513,90 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "courseId", "studentName", "studentEmail", "requestId", "action", "actorUid", "actorEmail", "note", "expiryDate", "createdAt"]
+    },
+    "NtetLeaderboardEntry": {
+      "title": "NTET Leaderboard Entry",
+      "description": "Immutable, server-graded NTET CBT submission record containing non-PII ranking fields used for All India Rank calculations.",
+      "type": "object",
+      "properties": {
+        "attemptId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "testId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "testTitle": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "category": { "type": "string", "enum": ["previous_year", "full_mock", "subject_wise", "practice"] },
+        "examYear": { "type": "number" },
+        "score": { "type": "number" },
+        "maxScore": { "type": "number" },
+        "percentage": { "type": "number" },
+        "correctCount": { "type": "number" },
+        "incorrectCount": { "type": "number" },
+        "unattemptedCount": { "type": "number" },
+        "accuracy": { "type": "number" },
+        "timeSpentSec": { "type": "number" },
+        "totalDurationSec": { "type": "number" },
+        "status": { "type": "string", "enum": ["completed"] },
+        "verifiedByServer": { "type": "boolean" },
+        "serverSig": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "submittedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "attemptId",
+        "userId",
+        "studentName",
+        "testId",
+        "testTitle",
+        "category",
+        "examYear",
+        "score",
+        "maxScore",
+        "percentage",
+        "correctCount",
+        "incorrectCount",
+        "unattemptedCount",
+        "accuracy",
+        "timeSpentSec",
+        "totalDurationSec",
+        "status",
+        "verifiedByServer",
+        "serverSig",
+        "submittedAt"
+      ]
+    },
+    "SiteAnnouncement": {
+      "title": "Platform Announcement",
+      "description": "Super Admin published announcement or notice displayed on the AYUSH Universe platform.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 4, "maxLength": 1500 },
+        "category": { "type": "string", "enum": ["general", "ntet", "exam", "maintenance"] },
+        "priority": { "type": "string", "enum": ["normal", "high"] },
+        "active": { "type": "boolean" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "category", "priority", "active", "authorUid", "createdAt", "updatedAt"]
+    },
+    "WebsiteSettings": {
+      "title": "Website Configuration Settings",
+      "description": "Super Admin controlled website sections, banner notice, and support configuration.",
+      "type": "object",
+      "properties": {
+        "bannerEnabled": { "type": "boolean" },
+        "bannerText": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "maintenanceNotice": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "showNtetSection": { "type": "boolean" },
+        "showAiapgetSection": { "type": "boolean" },
+        "showUniversityPyqsSection": { "type": "boolean" },
+        "showClinicalCasesSection": { "type": "boolean" },
+        "supportEmail": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "supportPhone": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bannerEnabled", "bannerText", "maintenanceNotice", "showNtetSection", "showAiapgetSection", "showUniversityPyqsSection", "showClinicalCasesSection", "supportEmail", "supportPhone", "updatedBy", "updatedAt"]
     }
   },
   "firestore": {
@@ -599,6 +687,18 @@
     "/courseAccessHistory/{eventId}": {
       "schema": { "$ref": "#/entities/CourseAccessHistory" },
       "description": "Immutable audit trail of paid course purchase submissions, approvals, rejections, revocations, and expiry modifications."
+    },
+    "/ntetLeaderboardEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/NtetLeaderboardEntry" },
+      "description": "Immutable completed NTET CBT test records containing only public ranking fields (no email, mobile, or raw answers) for server-side All India Leaderboard calculations."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/SiteAnnouncement" },
+      "description": "Platform announcements managed exclusively by Super Admin; active announcements are publicly readable."
+    },
+    "/siteSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/WebsiteSettings" },
+      "description": "Global website section controls and announcement banner configuration managed exclusively by Super Admin."
     }
   }
 }

@@ -1,5 +1,21 @@
 export const NTET_COURSE_ID = 'ntet_homoeopathy' as const;
 
+/**
+ * Exactly 1 complete Original PYQ paper + 1 complete Full-Length Mock Test
+ * are designated as FREE – Open Access for every student.
+ * All other NTET Test Series papers, questions, answer keys & explanations
+ * remain strictly locked until admin-approved purchase (₹399).
+ */
+export const FREE_NTET_TEST_IDS = [
+  'ntet_2024_original_paper',
+  'ntet_mock_test_1',
+] as const;
+
+export function isFreeNtetTest(testId: string | null | undefined): boolean {
+  if (!testId) return false;
+  return (FREE_NTET_TEST_IDS as readonly string[]).includes(testId);
+}
+
 export type CoursePaymentStatus = 'UNPAID' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'REVOKED';
 export type CourseAccessStoredStatus = 'LOCKED' | 'PENDING' | 'ACTIVE' | 'REJECTED' | 'REVOKED';
 export type CourseEffectiveStatus =
@@ -103,6 +119,7 @@ export interface PublicNtetOverviewModule {
   totalMarks: number;
   durationMins: number;
   status: string;
+  isFree?: boolean;
 }
 
 export interface PublicNtetOverview {
@@ -116,19 +133,19 @@ export interface PublicNtetOverview {
 
 export const DEFAULT_NTET_COURSE_CONFIG: CourseConfig = {
   courseId: NTET_COURSE_ID,
-  title: 'NTET Homoeopathy Complete CBT Preparation Course',
-  subtitle: 'National Teachers Eligibility Test (NCH / NCISM) — Original PYQs & Full-Length Mock CBT Series',
+  title: 'NTET Homoeopathy Complete Test Series',
+  subtitle: 'National Teachers Eligibility Test (NCH / NCISM) — Original PYQs & Full-Length CBT Mock Test Series',
   description:
-    'A dedicated, examination-grade Computer Based Test (CBT) preparation course crafted specifically for MD (Hom.) scholars and Homoeopathy teaching aspirants preparing for the National Teachers Eligibility Test (NTET). Includes verified original previous-year papers (2024, 2025, 2026), full-length NTA-pattern Mock Tests 01–03, subject-wise accuracy analytics, and complete verified answer keys with explanations.',
-  priceInr: 999,
-  originalPriceInr: 1999,
+    'A dedicated, examination-grade Computer Based Test (CBT) series crafted specifically for MD (Hom.) graduates and Homoeopathy teaching aspirants preparing for the National Teachers Eligibility Test (NTET). Try 1 complete Original PYQ paper and 1 complete Mock Test completely FREE, and unlock all remaining original PYQs (2025, 2026), full-length Mock Tests, verified answer keys, and detailed explanations with the ₹399 Special Offer.',
+  priceInr: 399,
+  originalPriceInr: 999,
   currency: 'INR',
   defaultValidityDays: 180,
   upiId: 'ayushuniverse@upi',
   upiAccountName: 'AYUSH Universe (Dr. Harshika Singh)',
-  bankDetails: 'Pay easily via any UPI app (GPay, PhonePe, Paytm, BHIM) using the UPI ID above. Keep your 12-digit UTR / Transaction Reference ID and screenshot ready.',
+  bankDetails: 'Pay ₹399 easily via any UPI app (GPay, PhonePe, Paytm, BHIM) using the UPI ID above. Keep your 12-digit UTR / Transaction Reference ID and payment screenshot ready.',
   paymentInstructions:
-    '1. Transfer the exact course fee using the UPI ID or bank instructions shown above.\n2. Save a clear screenshot showing the successful payment status, amount, date, and 12-digit UTR / Transaction ID.\n3. Fill in your full name, registered mobile number, and exact UTR / Transaction ID below and upload the screenshot.\n4. Our administrator manually verifies each payment and activates your NTET Course access promptly.',
+    '1. Transfer the exact Special Offer fee of ₹399 using the UPI ID or bank instructions shown above.\n2. Save a clear screenshot showing the successful payment status, amount (₹399), date, and 12-digit UTR / Transaction ID.\n3. Enter your full name, registered mobile number, and exact UTR / Transaction ID below and upload the payment screenshot.\n4. Our administrator manually verifies your payment and unlocks all paid NTET Test Series papers, answer keys, and explanations.',
   supportContact: 'For payment verification or access queries, reach out via the Contact Us page.',
   active: true,
 };
@@ -182,7 +199,7 @@ export const NTET_SYLLABUS_DOMAINS: Array<{
 
 export const NTET_COURSE_FEATURES: string[] = [
   'Original NTET 2024, NTET 2025 & NTET 2026 Question Papers in timed CBT mode',
-  'Full-Length NTET Homoeopathy Mock Tests 01, 02 & 03 (100 MCQs each)',
+  'Full-Length NTET Homoeopathy Mock Tests 01, 02, 03, 04 & 05 (100-MCQ NTA pattern sets)',
   'Authentic NTA-style CBT interface with Question Palette, Review flags & live countdown timer',
   'Verified answer keys and detailed domain-wise explanations after submission',
   'Topic-wise accuracy analytics, score tracking & unlimited practice retakes (where enabled)',

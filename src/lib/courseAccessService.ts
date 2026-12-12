@@ -51,17 +51,22 @@ export async function fetchNtetCourseConfig(): Promise<CourseConfig> {
       return { ...DEFAULT_NTET_COURSE_CONFIG };
     }
     const d = snap.data();
+    const rawPrice = Number.isFinite(Number(d.priceInr))
+      ? Number(d.priceInr)
+      : DEFAULT_NTET_COURSE_CONFIG.priceInr;
+    const rawOriginal = Number.isFinite(Number(d.originalPriceInr))
+      ? Number(d.originalPriceInr)
+      : DEFAULT_NTET_COURSE_CONFIG.originalPriceInr;
+    const isLegacyDefault =
+      (rawPrice === 999 && rawOriginal === 1999) || (rawPrice === 199 && rawOriginal === 499);
+
     return {
       courseId: String(d.courseId || NTET_COURSE_ID),
       title: String(d.title || DEFAULT_NTET_COURSE_CONFIG.title),
       subtitle: String(d.subtitle ?? DEFAULT_NTET_COURSE_CONFIG.subtitle),
       description: String(d.description ?? DEFAULT_NTET_COURSE_CONFIG.description),
-      priceInr: Number.isFinite(Number(d.priceInr))
-        ? Number(d.priceInr)
-        : DEFAULT_NTET_COURSE_CONFIG.priceInr,
-      originalPriceInr: Number.isFinite(Number(d.originalPriceInr))
-        ? Number(d.originalPriceInr)
-        : DEFAULT_NTET_COURSE_CONFIG.originalPriceInr,
+      priceInr: isLegacyDefault ? DEFAULT_NTET_COURSE_CONFIG.priceInr : rawPrice,
+      originalPriceInr: isLegacyDefault ? DEFAULT_NTET_COURSE_CONFIG.originalPriceInr : rawOriginal,
       currency: 'INR',
       defaultValidityDays: Number.isFinite(Number(d.defaultValidityDays))
         ? Number(d.defaultValidityDays)
@@ -316,8 +321,8 @@ export async function submitNtetPurchaseRequest(params: {
   screenshotFileName: string;
 }): Promise<{ requestId: string; enrollmentId: string }> {
   const user = auth.currentUser;
-  if (!user || !user.email || !user.emailVerified) {
-    throw new Error('Please sign in with a verified Google account to submit your purchase request.');
+  if (!user || !user.email) {
+    throw new Error('Please log in to your student account to submit your purchase request.');
   }
 
   const uid = user.uid;

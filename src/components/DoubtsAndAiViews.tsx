@@ -19,7 +19,7 @@ export function DoubtSupportView() {
     doubts,
     refreshUserData,
     showToast,
-    signInWithGoogle,
+    openAuthModal,
   } = useAcademy();
 
   const [subjectCode, setSubjectCode] = useState('HomUG-OM-I');
@@ -96,10 +96,10 @@ export function DoubtSupportView() {
           </p>
           <button
             type="button"
-            onClick={() => void signInWithGoogle()}
+            onClick={() => openAuthModal('login', { stayOnCurrentView: true })}
             className="px-5 py-2.5 text-xs font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl cursor-pointer transition-colors"
           >
-            Login / Register with Google
+            Login / Sign Up
           </button>
         </div>
       ) : (

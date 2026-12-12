@@ -7,6 +7,35 @@ import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type } from '@google/genai';
 import mammoth from 'mammoth';
 import { NTET_SEED_TESTS } from './src/data/ntetSeedPapers.ts';
+import {
+  buildAdminAnalyticsResponse,
+  buildLeaderboardResponse,
+  buildMyPerformanceSummary,
+  buildOverallRankedCandidates,
+  buildTestRankedCandidates,
+  commitAttemptAndLeaderboardEntry,
+  fetchAllCompletedLeaderboardEntries,
+  fetchAllRegisteredUsersForAdmin,
+  fetchExistingUserAttempts,
+  fetchUserDisplayName,
+  gradeNtetSubmissionOnServer,
+  resolveAuthoritativeNtetTest,
+} from './src/server/ntetRankingEngine.ts';
+import {
+  deleteAnnouncementOnServer,
+  fetchAnnouncementsFromServer,
+  fetchPlatformOverviewAnalytics,
+  fetchPublicSiteConfig,
+  fetchStudentDetailForSuperAdmin,
+  fetchWebsiteSettingsFromServer,
+  isAuthorizedSuperAdminEmail,
+  normalizeAccountStatus,
+  saveAnnouncementOnServer,
+  saveWebsiteSettingsOnServer,
+  updateStudentAccountStatusOnServer,
+  verifyAndBootstrapSession,
+} from './src/server/superAdminService.ts';
+import type { NtetLeaderboardTopFilter, NtetSubmitResponse } from './src/types/ntetLeaderboard.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -22,7 +51,6 @@ fs.mkdirSync(AIAPGET_PAPERS_DIR, { recursive: true });
 fs.mkdirSync(UNIVERSITY_PAPERS_DIR, { recursive: true });
 fs.mkdirSync(PRIVATE_SCREENSHOTS_DIR, { recursive: true });
 
-const BOOTSTRAPPED_ADMIN_EMAIL = 'harshikasingh631999@gmail.com';
 const MAX_PDF_BYTES = 15 * 1024 * 1024; // 15 MB free local PDF limit
 const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024; // 5 MB payment screenshot limit
 
@@ -139,7 +167,7 @@ async function verifyFacultyOrAdminRequest(req: express.Request): Promise<{ acto
       return { status: 403, error: 'Verified email account required for paper management.' };
     }
 
-    if (fbUser.email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL) {
+    if (isAuthorizedSuperAdminEmail(fbUser.email, fbUser.emailVerified)) {
       return { actor: { uid: fbUser.localId, email: fbUser.email, role: 'super_admin' } };
     }
 
@@ -155,8 +183,15 @@ async function verifyFacultyOrAdminRequest(req: express.Request): Promise<{ acto
     }
 
     const userDoc = (await userDocRes.json()) as {
-      fields?: { role?: { stringValue?: string } };
+      fields?: {
+        role?: { stringValue?: string };
+        accountStatus?: { stringValue?: string };
+      };
     };
+    const accountStatus = normalizeAccountStatus(userDoc.fields?.accountStatus?.stringValue);
+    if (accountStatus !== 'active') {
+      return { status: 403, error: `This account is currently ${accountStatus}.` };
+    }
     const role = userDoc.fields?.role?.stringValue || 'student';
     if (!['super_admin', 'content_manager', 'faculty'].includes(role)) {
       return { status: 403, error: 'Admin or Faculty role required to upload or extract exam papers.' };
@@ -171,8 +206,13 @@ async function verifyFacultyOrAdminRequest(req: express.Request): Promise<{ acto
 interface VerifiedAuthUser {
   uid: string;
   email: string;
+  emailVerified: boolean;
+  displayName?: string;
   role: string;
+  isSuperAdmin: boolean;
   isAdmin: boolean;
+  accountStatus: 'active' | 'suspended' | 'blocked';
+  statusReason: string;
   idToken: string;
 }
 
@@ -181,7 +221,8 @@ function sanitizeFileUid(uid: string): string {
 }
 
 async function verifyAuthenticatedFirebaseUser(
-  req: express.Request
+  req: express.Request,
+  options: { allowInactiveAccount?: boolean } = {}
 ): Promise<{ actor?: VerifiedAuthUser; status?: number; error?: string }> {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -209,20 +250,31 @@ async function verifyAuthenticatedFirebaseUser(
       return { status: 401, error: 'Session expired or invalid token. Please sign in again.' };
     }
     const lookupData = (await lookupRes.json()) as {
-      users?: Array<{ localId?: string; email?: string; emailVerified?: boolean }>;
+      users?: Array<{
+        localId?: string;
+        email?: string;
+        emailVerified?: boolean;
+        displayName?: string;
+      }>;
     };
     const fbUser = lookupData.users?.[0];
-    if (!fbUser?.localId || !fbUser?.email || !fbUser.emailVerified) {
-      return { status: 403, error: 'A verified email account is required.' };
+    if (!fbUser?.localId || !fbUser?.email) {
+      return { status: 403, error: 'An authenticated account with a valid email is required.' };
     }
 
-    if (fbUser.email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL) {
+    const emailVerified = fbUser.emailVerified === true;
+    if (isAuthorizedSuperAdminEmail(fbUser.email, emailVerified)) {
       return {
         actor: {
           uid: fbUser.localId,
           email: fbUser.email,
+          emailVerified: true,
+          displayName: fbUser.displayName,
           role: 'super_admin',
+          isSuperAdmin: true,
           isAdmin: true,
+          accountStatus: 'active',
+          statusReason: '',
           idToken,
         },
       };
@@ -231,6 +283,8 @@ async function verifyAuthenticatedFirebaseUser(
     const dbId = firebaseConfig.firestoreDatabaseId || '(default)';
     const userDocUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(firebaseConfig.projectId)}/databases/${encodeURIComponent(dbId)}/documents/users/${encodeURIComponent(fbUser.localId)}`;
     let role = 'student';
+    let accountStatus: 'active' | 'suspended' | 'blocked' = 'active';
+    let statusReason = '';
     try {
       const userDocRes = await fetch(userDocUrl, {
         headers: { Authorization: `Bearer ${idToken}` },
@@ -238,21 +292,47 @@ async function verifyAuthenticatedFirebaseUser(
       });
       if (userDocRes.ok) {
         const userDoc = (await userDocRes.json()) as {
-          fields?: { role?: { stringValue?: string } };
+          fields?: {
+            role?: { stringValue?: string };
+            accountStatus?: { stringValue?: string };
+            statusReason?: { stringValue?: string };
+          };
         };
         role = userDoc.fields?.role?.stringValue || 'student';
+        accountStatus = normalizeAccountStatus(userDoc.fields?.accountStatus?.stringValue);
+        statusReason = userDoc.fields?.statusReason?.stringValue || '';
       }
     } catch {
       role = 'student';
+      accountStatus = 'active';
     }
 
-    const isAdmin = role === 'super_admin' || role === 'content_manager';
+    if (!options.allowInactiveAccount && accountStatus !== 'active') {
+      return {
+        status: 403,
+        error:
+          accountStatus === 'blocked'
+            ? `Your account has been blocked by the administrator.${statusReason ? ` Reason: ${statusReason}` : ''}`
+            : `Your account is currently suspended.${statusReason ? ` Reason: ${statusReason}` : ''}`,
+      };
+    }
+
+    const isSuperAdmin = accountStatus === 'active' && emailVerified && role === 'super_admin';
+    const isAdmin =
+      accountStatus === 'active' &&
+      emailVerified &&
+      (role === 'super_admin' || role === 'content_manager');
     return {
       actor: {
         uid: fbUser.localId,
         email: fbUser.email,
+        emailVerified,
+        displayName: fbUser.displayName,
         role,
+        isSuperAdmin,
         isAdmin,
+        accountStatus,
+        statusReason,
         idToken,
       },
     };
@@ -1019,7 +1099,7 @@ ${question.trim()}`;
           ? safeHistory.map((t) => `${t.role}: ${t.text}`).join('\n')
           : 'No prior messages.';
 
-      const systemInstruction = `You are "AYUSH UNIVERSE Assistant", the helpful, polite floating guide for the AYUSH UNIVERSE educational website founded by Dr. Harshika Singh (BHMS | MD (Hom.) Scholar).
+      const systemInstruction = `You are "AYUSH UNIVERSE Assistant", the helpful, polite floating guide for the AYUSH UNIVERSE educational website founded by Dr. Harshika Singh | BHMS | MD (Hom.).
 
 GROUNDED WEBSITE FACTS (use ONLY these verified platform details):
 - Courses & Curriculum (view: "cbdc"): BHMS is currently active with the complete NCH Competency Based Dynamic Curriculum (CBDC) covering 1st, 2nd, 3rd, and 4th Professional Years. BAMS, BUMS, BSMS, and BNYS are scheduled for upcoming expansion.
@@ -1030,7 +1110,7 @@ GROUNDED WEBSITE FACTS (use ONLY these verified platform details):
 - Notes & Study Materials (view: "notes"): Structured subject-wise digital notes and concise exam-oriented revision sheets.
 - Competitive Exam Preparation (view: "aiapget"): Dedicated AIAPGET Homoeopathy preparation hub with exam strategy, high-yield practice, and CBT tests.
 - Other Academic Tools: MCQ Practice Bank ("mcq"), Clinical Cases & Repertory ("clinical-cases"), Practical / OSPE / Viva ("practical-viva"), Revision Centre ("revision"), and in-depth Academic Study Assistant ("ai-assistant").
-- Founder (view: "founder"): Dr. Harshika Singh, BHMS | MD (Hom.) Scholar, Founder & Creator of AYUSH UNIVERSE (website: drharshika.in).
+- Founder (view: "founder"): Dr. Harshika Singh | BHMS | MD (Hom.), Founder & Creator of AYUSH UNIVERSE (website: drharshika.in).
 - Login & Dashboard (view: "dashboard"): Students can sign in using Google via the "Login / Sign Up" button in the top navigation bar to save mock test scores, bookmarks, and study progress.
 - Contact & Support (view: "contact"): Users can reach out directly via the Contact Us page or Dr. Harshika Singh's official WhatsApp/social links.
 
@@ -1320,11 +1400,18 @@ STRICT INTEGRITY RULES:
   });
 
   // ------------------------------------------------------------------
-  // NTET Homoeopathy Paid Course Locking:
-  // 1. Public Overview (metadata preview ONLY — ZERO questions/answers/keys)
-  // 2. Protected Test Catalog & Questions (ACTIVE enrollment or Admin ONLY)
-  // 3. Private Payment Screenshot Upload & Owner/Admin-Only Retrieval
+  // NTET Homoeopathy Freemium Test Series Locking:
+  // - 1 complete Original PYQ (ntet_2024_original_paper) + 1 complete
+  //   Mock Test (ntet_mock_test_1) are FREE – Open Access for everyone.
+  // - All remaining PYQs, Mock Tests, questions, answer keys & explanations
+  //   require verified ACTIVE enrollment (admin-approved) or Admin role.
+  // - Payment screenshots remain private (owner + admin only).
   // ------------------------------------------------------------------
+  const FREE_NTET_TEST_IDS = new Set([
+    'ntet_2024_original_paper',
+    'ntet_mock_test_1',
+  ]);
+
   app.get('/api/ntet/public-overview', (_req, res) => {
     const modules = NTET_SEED_TESTS.filter((t) => t.status === 'published').map((t) => ({
       id: t.id,
@@ -1335,6 +1422,7 @@ STRICT INTEGRITY RULES:
       totalMarks: t.totalMarks,
       durationMins: t.durationMins,
       status: t.status,
+      isFree: FREE_NTET_TEST_IDS.has(t.id),
     }));
     const pyqCount = modules.filter((m) => m.category === 'previous_year').length;
     const mockCount = modules.filter((m) => m.category !== 'previous_year').length;
@@ -1349,21 +1437,25 @@ STRICT INTEGRITY RULES:
     });
   });
 
+  // Returns NTET catalog METADATA ONLY (zero questions, options, answer keys, or explanations)
+  // so every student can see both FREE – Open Access papers and Locked Test Series papers.
   app.get('/api/ntet/tests', async (req, res) => {
-    const accessCheck = await verifyActiveNtetCourseAccess(req);
-    if (!accessCheck.actor) {
-      return res.status(accessCheck.status || 403).json({ error: accessCheck.error });
+    let isAdminCaller = false;
+    if (req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
+      const authCheck = await verifyAuthenticatedFirebaseUser(req);
+      isAdminCaller = Boolean(authCheck.actor?.isAdmin);
     }
     res.setHeader('Cache-Control', 'private, no-store');
-    const catalog = NTET_SEED_TESTS.map(({ questions: _q, ...meta }) => meta);
+    const catalog = NTET_SEED_TESTS.filter((t) =>
+      isAdminCaller ? true : t.status === 'published' || t.status === 'upcoming'
+    ).map(({ questions: _q, ...meta }) => ({
+      ...meta,
+      isFree: FREE_NTET_TEST_IDS.has(meta.id),
+    }));
     return res.json({ tests: catalog });
   });
 
   app.get('/api/ntet/tests/:testId/questions', async (req, res) => {
-    const accessCheck = await verifyActiveNtetCourseAccess(req);
-    if (!accessCheck.actor) {
-      return res.status(accessCheck.status || 403).json({ error: accessCheck.error });
-    }
     const testId = String(req.params.testId || '').trim();
     if (!/^[a-zA-Z0-9_-]{2,128}$/.test(testId)) {
       return res.status(400).json({ error: 'Invalid NTET test identifier.' });
@@ -1372,9 +1464,33 @@ STRICT INTEGRITY RULES:
     if (!found) {
       return res.status(404).json({ error: 'NTET test paper not found.' });
     }
+
+    const isFreePaper = FREE_NTET_TEST_IDS.has(found.id);
+    if (isFreePaper && found.status === 'published') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.json({
+        testId: found.id,
+        isFree: true,
+        questions: found.questions,
+      });
+    }
+
+    // Paid NTET Test Series paper: strictly require admin-approved ACTIVE enrollment or Admin
+    const accessCheck = await verifyActiveNtetCourseAccess(req);
+    if (!accessCheck.actor) {
+      return res.status(accessCheck.status || 403).json({
+        error:
+          accessCheck.error ||
+          'This test is locked. Purchase the NTET Homoeopathy Test Series (₹399 Special Offer) to unlock.',
+      });
+    }
+    if (found.status !== 'published' && !accessCheck.actor.isAdmin) {
+      return res.status(403).json({ error: 'This NTET test paper is not currently published.' });
+    }
     res.setHeader('Cache-Control', 'private, no-store');
     return res.json({
       testId: found.id,
+      isFree: false,
       questions: found.questions,
     });
   });
@@ -1487,6 +1603,622 @@ STRICT INTEGRITY RULES:
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     return res.sendFile(resolvedPath);
+  });
+
+  // ------------------------------------------------------------------
+  // NTET All India Leaderboard, Server-Side Grading & Student Analytics
+  // - All ranks are calculated exclusively on the server from Firestore.
+  // - Student scores are authoritatively graded on the server against
+  //   official keys and persisted as immutable Firestore documents.
+  // - Abandoned / unsubmitted tests are never recorded or ranked.
+  // ------------------------------------------------------------------
+  app.post('/api/ntet/submit', async (req, res) => {
+    const authCheck = await verifyAuthenticatedFirebaseUser(req);
+    if (!authCheck.actor) {
+      return res.status(authCheck.status || 401).json({ error: authCheck.error });
+    }
+    if (!firebaseConfig) {
+      return res.status(503).json({ error: 'Firebase configuration is unavailable on the server.' });
+    }
+
+    try {
+      const body = req.body as {
+        attemptId?: unknown;
+        testId?: unknown;
+        answers?: unknown;
+        timeSpentSec?: unknown;
+      };
+
+      const attemptId = typeof body.attemptId === 'string' ? body.attemptId.trim() : '';
+      const testId = typeof body.testId === 'string' ? body.testId.trim() : '';
+      if (!/^[a-zA-Z0-9_-]{4,128}$/.test(attemptId)) {
+        return res.status(400).json({ error: 'Invalid attempt identifier.' });
+      }
+      if (!/^[a-zA-Z0-9_-]{2,128}$/.test(testId)) {
+        return res.status(400).json({ error: 'Invalid NTET test identifier.' });
+      }
+      if (body.answers !== undefined && (typeof body.answers !== 'object' || body.answers === null || Array.isArray(body.answers))) {
+        return res.status(400).json({ error: 'Invalid answers payload.' });
+      }
+
+      const isFreePaper = FREE_NTET_TEST_IDS.has(testId);
+      if (!isFreePaper && !authCheck.actor.isAdmin) {
+        const accessCheck = await verifyActiveNtetCourseAccess(req);
+        if (!accessCheck.actor) {
+          return res.status(accessCheck.status || 403).json({
+            error:
+              accessCheck.error ||
+              'Active NTET Homoeopathy Test Series access is required to submit this exam.',
+          });
+        }
+      }
+
+      const test = await resolveAuthoritativeNtetTest(
+        firebaseConfig,
+        testId,
+        authCheck.actor.idToken
+      );
+      if (!test) {
+        return res.status(404).json({ error: 'NTET test paper not found.' });
+      }
+      if (test.status !== 'published' && !authCheck.actor.isAdmin) {
+        return res.status(403).json({ error: 'This NTET test paper is not currently published.' });
+      }
+
+      const rawAnswers = (body.answers as Record<string, unknown>) || {};
+      const rawTimeSpentSec =
+        typeof body.timeSpentSec === 'number' ? body.timeSpentSec : Number(body.timeSpentSec || 1);
+
+      const gradedAttempt = gradeNtetSubmissionOnServer({
+        test,
+        uid: authCheck.actor.uid,
+        attemptId,
+        rawAnswers,
+        rawTimeSpentSec,
+      });
+
+      const studentName = await fetchUserDisplayName(
+        firebaseConfig,
+        authCheck.actor.uid,
+        authCheck.actor.email,
+        authCheck.actor.idToken
+      );
+
+      let alreadySubmitted = false;
+      const commitRes = await commitAttemptAndLeaderboardEntry({
+        config: firebaseConfig,
+        idToken: authCheck.actor.idToken,
+        attempt: gradedAttempt,
+        studentName,
+        writeUserAttemptDoc: true,
+        writeLeaderboardDoc: true,
+      });
+
+      if (commitRes.alreadyExists) {
+        alreadySubmitted = true;
+        // Ensure leaderboard doc exists even if userAttempt was created earlier
+        await commitAttemptAndLeaderboardEntry({
+          config: firebaseConfig,
+          idToken: authCheck.actor.idToken,
+          attempt: gradedAttempt,
+          studentName,
+          writeUserAttemptDoc: false,
+          writeLeaderboardDoc: true,
+        }).catch(() => undefined);
+      }
+
+      // Recalculate live ranks immediately from Firestore
+      const allEntries = await fetchAllCompletedLeaderboardEntries(
+        firebaseConfig,
+        authCheck.actor.idToken
+      );
+      const testRanking = buildTestRankedCandidates(allEntries, test.id);
+      const overallRanking = buildOverallRankedCandidates(allEntries);
+
+      const myTestRank =
+        testRanking.ranked.find((r) => r.userId === authCheck.actor!.uid)?.rank ?? null;
+      const myOverallRank =
+        overallRanking.ranked.find((r) => r.userId === authCheck.actor!.uid)?.rank ?? null;
+
+      res.setHeader('Cache-Control', 'private, no-store');
+      const payload: NtetSubmitResponse = {
+        attempt: gradedAttempt,
+        testRank: myTestRank,
+        totalTestParticipants: testRanking.ranked.length,
+        overallRank: myOverallRank,
+        totalOverallParticipants: overallRanking.ranked.length,
+        alreadySubmitted,
+      };
+      return res.json(payload);
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Unable to grade and save NTET attempt.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  // Backfills any pre-existing completed attempts for the signed-in student into
+  // ntetLeaderboardEntries after re-verifying answers on the server.
+  app.post('/api/ntet/sync-my-attempts', async (req, res) => {
+    const authCheck = await verifyAuthenticatedFirebaseUser(req);
+    if (!authCheck.actor) {
+      return res.status(authCheck.status || 401).json({ error: authCheck.error });
+    }
+    if (!firebaseConfig) {
+      return res.status(503).json({ error: 'Firebase configuration is unavailable on the server.' });
+    }
+
+    try {
+      const [existingAttempts, existingEntries, studentName] = await Promise.all([
+        fetchExistingUserAttempts(firebaseConfig, authCheck.actor.uid, authCheck.actor.idToken),
+        fetchAllCompletedLeaderboardEntries(firebaseConfig, authCheck.actor.idToken),
+        fetchUserDisplayName(
+          firebaseConfig,
+          authCheck.actor.uid,
+          authCheck.actor.email,
+          authCheck.actor.idToken
+        ),
+      ]);
+
+      const existingEntryIds = new Set(existingEntries.map((e) => e.attemptId));
+      let syncedCount = 0;
+
+      for (const rawAttempt of existingAttempts) {
+        const attemptId = rawAttempt.id;
+        if (!attemptId || existingEntryIds.has(attemptId)) continue;
+        if (rawAttempt.data.status !== 'completed') continue;
+
+        const testId = typeof rawAttempt.data.testId === 'string' ? rawAttempt.data.testId : '';
+        if (!testId) continue;
+
+        const test = await resolveAuthoritativeNtetTest(
+          firebaseConfig,
+          testId,
+          authCheck.actor.idToken
+        );
+        if (!test) continue;
+
+        const rawAnswers =
+          rawAttempt.data.answers && typeof rawAttempt.data.answers === 'object'
+            ? (rawAttempt.data.answers as Record<string, unknown>)
+            : {};
+        const timeSpentSec = Number(rawAttempt.data.timeSpentSec) || 60;
+
+        const regraded = gradeNtetSubmissionOnServer({
+          test,
+          uid: authCheck.actor.uid,
+          attemptId,
+          rawAnswers,
+          rawTimeSpentSec: timeSpentSec,
+        });
+
+        try {
+          const writeRes = await commitAttemptAndLeaderboardEntry({
+            config: firebaseConfig,
+            idToken: authCheck.actor.idToken,
+            attempt: regraded,
+            studentName,
+            writeUserAttemptDoc: false,
+            writeLeaderboardDoc: true,
+          });
+          if (writeRes.created) {
+            syncedCount += 1;
+          }
+        } catch {
+          // Skip attempts where student no longer holds active access to a paid paper
+        }
+      }
+
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.json({ syncedCount });
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Unable to sync previous NTET attempts.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  app.get('/api/ntet/leaderboard', async (req, res) => {
+    const authCheck = await verifyAuthenticatedFirebaseUser(req);
+    if (!authCheck.actor) {
+      return res.status(authCheck.status || 401).json({ error: authCheck.error });
+    }
+    if (!firebaseConfig) {
+      return res.status(503).json({ error: 'Firebase configuration is unavailable on the server.' });
+    }
+
+    try {
+      const rawScope = typeof req.query.scope === 'string' ? req.query.scope.trim() : 'overall';
+      const scope =
+        rawScope === 'overall' || /^[a-zA-Z0-9_-]{2,128}$/.test(rawScope) ? rawScope : 'overall';
+      const rawTop = Number(req.query.top);
+      const topLimit: NtetLeaderboardTopFilter =
+        rawTop === 10 || rawTop === 50 || rawTop === 100 ? rawTop : 50;
+      const searchQuery =
+        typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 80) : '';
+
+      const entries = await fetchAllCompletedLeaderboardEntries(
+        firebaseConfig,
+        authCheck.actor.idToken
+      );
+      const response = buildLeaderboardResponse({
+        entries,
+        scope,
+        topLimit,
+        searchQuery,
+        currentUid: authCheck.actor.uid,
+      });
+
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.json(response);
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to compute All India Leaderboard.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  app.get('/api/ntet/my-performance', async (req, res) => {
+    const authCheck = await verifyAuthenticatedFirebaseUser(req);
+    if (!authCheck.actor) {
+      return res.status(authCheck.status || 401).json({ error: authCheck.error });
+    }
+    if (!firebaseConfig) {
+      return res.status(503).json({ error: 'Firebase configuration is unavailable on the server.' });
+    }
+
+    try {
+      const entries = await fetchAllCompletedLeaderboardEntries(
+        firebaseConfig,
+        authCheck.actor.idToken
+      );
+      const summary = buildMyPerformanceSummary(entries, authCheck.actor.uid);
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.json(summary);
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to load student performance metrics.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  app.get('/api/ntet/admin/analytics', async (req, res) => {
+    const authCheck = await verifyAuthenticatedFirebaseUser(req);
+    if (!authCheck.actor) {
+      return res.status(authCheck.status || 401).json({ error: authCheck.error });
+    }
+    if (!authCheck.actor.isAdmin) {
+      return res.status(403).json({
+        error: 'Admin access required to view registered students, attempts, and ranking analytics.',
+      });
+    }
+    if (!firebaseConfig) {
+      return res.status(503).json({ error: 'Firebase configuration is unavailable on the server.' });
+    }
+
+    try {
+      const [entries, users] = await Promise.all([
+        fetchAllCompletedLeaderboardEntries(firebaseConfig, authCheck.actor.idToken),
+        fetchAllRegisteredUsersForAdmin(firebaseConfig, authCheck.actor.idToken),
+      ]);
+
+      const analytics = buildAdminAnalyticsResponse({
+        entries,
+        users,
+        currentAdminUid: authCheck.actor.uid,
+      });
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.json(analytics);
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to load admin NTET analytics.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // SUPER ADMIN ROLE VERIFICATION, STUDENT GOVERNANCE, ANALYTICS & SETTINGS
+  // -------------------------------------------------------------------------
+
+  // Authoritative session verification: assigns & verifies SUPER ADMIN strictly on backend
+  app.post('/api/auth/verify-session', async (req, res) => {
+    const authCheck = await verifyAuthenticatedFirebaseUser(req, {
+      allowInactiveAccount: true,
+    });
+    if (!authCheck.actor) {
+      return res.status(authCheck.status || 401).json({ error: authCheck.error });
+    }
+    if (!firebaseConfig) {
+      return res.status(503).json({ error: 'Firebase configuration is unavailable on the server.' });
+    }
+
+    try {
+      const displayNameFromBody =
+        typeof req.body?.displayName === 'string' ? req.body.displayName.trim().slice(0, 120) : '';
+      const session = await verifyAndBootstrapSession({
+        config: firebaseConfig,
+        uid: authCheck.actor.uid,
+        email: authCheck.actor.email,
+        emailVerified: authCheck.actor.emailVerified,
+        displayName: displayNameFromBody || authCheck.actor.displayName,
+        idToken: authCheck.actor.idToken,
+      });
+
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.json(session);
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to verify authenticated session.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  // Public site configuration & active announcements (no admin secrets or PII)
+  app.get('/api/site/public-config', async (_req, res) => {
+    if (!firebaseConfig) {
+      return res.status(503).json({ error: 'Firebase configuration is unavailable on the server.' });
+    }
+    try {
+      const data = await fetchPublicSiteConfig(firebaseConfig);
+      res.setHeader('Cache-Control', 'public, max-age=30');
+      return res.json(data);
+    } catch {
+      return res.json({
+        settings: {
+          id: 'main',
+          bannerEnabled: false,
+          bannerText: '',
+          maintenanceNotice: '',
+          showNtetSection: true,
+          showAiapgetSection: true,
+          showUniversityPyqsSection: true,
+          showClinicalCasesSection: true,
+          supportEmail: 'support@ayushuniverse.edu',
+          supportPhone: '',
+          updatedBy: 'system',
+        },
+        announcements: [],
+      });
+    }
+  });
+
+  // Platform-wide overview analytics & student directory (Super Admin / Admin only)
+  app.get('/api/admin/overview-analytics', async (req, res) => {
+    const authCheck = await verifyAuthenticatedFirebaseUser(req);
+    if (!authCheck.actor) {
+      return res.status(authCheck.status || 401).json({ error: authCheck.error });
+    }
+    if (!authCheck.actor.isAdmin) {
+      return res.status(403).json({
+        error: 'Super Admin or Admin privileges required to access platform analytics.',
+      });
+    }
+    if (!firebaseConfig) {
+      return res.status(503).json({ error: 'Firebase configuration is unavailable on the server.' });
+    }
+
+    try {
+      const analytics = await fetchPlatformOverviewAnalytics(
+        firebaseConfig,
+        authCheck.actor.idToken
+      );
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.json(analytics);
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to load platform analytics.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  // Individual student profile, activity, and test performance (Super Admin / Admin only)
+  app.get('/api/admin/students/:uid/performance', async (req, res) => {
+    const authCheck = await verifyAuthenticatedFirebaseUser(req);
+    if (!authCheck.actor) {
+      return res.status(authCheck.status || 401).json({ error: authCheck.error });
+    }
+    if (!authCheck.actor.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required to inspect student records.' });
+    }
+    if (!firebaseConfig) {
+      return res.status(503).json({ error: 'Firebase configuration is unavailable on the server.' });
+    }
+
+    try {
+      const targetUid = String(req.params.uid || '').trim();
+      const detail = await fetchStudentDetailForSuperAdmin({
+        config: firebaseConfig,
+        idToken: authCheck.actor.idToken,
+        targetUid,
+      });
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.json(detail);
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Unable to fetch student performance.';
+      return res.status(400).json({ error: message });
+    }
+  });
+
+  // Activate, Suspend, or Block a student account (STRICTLY Super Admin only)
+  app.patch('/api/admin/students/:uid/status', async (req, res) => {
+    const authCheck = await verifyAuthenticatedFirebaseUser(req);
+    if (!authCheck.actor) {
+      return res.status(authCheck.status || 401).json({ error: authCheck.error });
+    }
+    if (!authCheck.actor.isSuperAdmin) {
+      return res.status(403).json({
+        error: 'Only the Super Admin can activate, suspend, or block student accounts.',
+      });
+    }
+    if (!firebaseConfig) {
+      return res.status(503).json({ error: 'Firebase configuration is unavailable on the server.' });
+    }
+
+    try {
+      const targetUid = String(req.params.uid || '').trim();
+      const accountStatus = req.body?.accountStatus;
+      const reason = typeof req.body?.reason === 'string' ? req.body.reason : '';
+
+      if (accountStatus !== 'active' && accountStatus !== 'suspended' && accountStatus !== 'blocked') {
+        return res
+          .status(400)
+          .json({ error: 'accountStatus must be one of: active, suspended, blocked.' });
+      }
+
+      const result = await updateStudentAccountStatusOnServer({
+        config: firebaseConfig,
+        adminActor: {
+          uid: authCheck.actor.uid,
+          email: authCheck.actor.email,
+          idToken: authCheck.actor.idToken,
+        },
+        targetUid,
+        accountStatus,
+        reason,
+      });
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.json(result);
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to update student account status.';
+      return res.status(400).json({ error: message });
+    }
+  });
+
+  // Announcements CRUD (STRICTLY Super Admin only)
+  app.get('/api/admin/announcements', async (req, res) => {
+    const authCheck = await verifyAuthenticatedFirebaseUser(req);
+    if (!authCheck.actor) {
+      return res.status(authCheck.status || 401).json({ error: authCheck.error });
+    }
+    if (!authCheck.actor.isSuperAdmin) {
+      return res.status(403).json({ error: 'Super Admin access required.' });
+    }
+    if (!firebaseConfig) {
+      return res.status(503).json({ error: 'Firebase configuration is unavailable on the server.' });
+    }
+    try {
+      const announcements = await fetchAnnouncementsFromServer(firebaseConfig, {
+        idToken: authCheck.actor.idToken,
+        activeOnly: false,
+      });
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.json({ announcements });
+    } catch (err: unknown) {
+      return res
+        .status(500)
+        .json({ error: err instanceof Error ? err.message : 'Unable to load announcements.' });
+    }
+  });
+
+  app.post('/api/admin/announcements', async (req, res) => {
+    const authCheck = await verifyAuthenticatedFirebaseUser(req);
+    if (!authCheck.actor) {
+      return res.status(authCheck.status || 401).json({ error: authCheck.error });
+    }
+    if (!authCheck.actor.isSuperAdmin) {
+      return res.status(403).json({ error: 'Super Admin access required to manage announcements.' });
+    }
+    if (!firebaseConfig) {
+      return res.status(503).json({ error: 'Firebase configuration is unavailable on the server.' });
+    }
+    try {
+      const saved = await saveAnnouncementOnServer({
+        config: firebaseConfig,
+        adminActor: { uid: authCheck.actor.uid, idToken: authCheck.actor.idToken },
+        id: typeof req.body?.id === 'string' ? req.body.id : undefined,
+        title: String(req.body?.title || ''),
+        message: String(req.body?.message || ''),
+        category: req.body?.category,
+        priority: req.body?.priority,
+        active: req.body?.active !== false,
+      });
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.json({ announcement: saved });
+    } catch (err: unknown) {
+      return res
+        .status(400)
+        .json({ error: err instanceof Error ? err.message : 'Unable to save announcement.' });
+    }
+  });
+
+  app.delete('/api/admin/announcements/:id', async (req, res) => {
+    const authCheck = await verifyAuthenticatedFirebaseUser(req);
+    if (!authCheck.actor) {
+      return res.status(authCheck.status || 401).json({ error: authCheck.error });
+    }
+    if (!authCheck.actor.isSuperAdmin) {
+      return res.status(403).json({ error: 'Super Admin access required to delete announcements.' });
+    }
+    if (!firebaseConfig) {
+      return res.status(503).json({ error: 'Firebase configuration is unavailable on the server.' });
+    }
+    try {
+      await deleteAnnouncementOnServer({
+        config: firebaseConfig,
+        adminActor: { idToken: authCheck.actor.idToken },
+        id: String(req.params.id || '').trim(),
+      });
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.json({ deleted: true });
+    } catch (err: unknown) {
+      return res
+        .status(400)
+        .json({ error: err instanceof Error ? err.message : 'Unable to delete announcement.' });
+    }
+  });
+
+  // Website settings management (STRICTLY Super Admin only)
+  app.get('/api/admin/site-settings', async (req, res) => {
+    const authCheck = await verifyAuthenticatedFirebaseUser(req);
+    if (!authCheck.actor) {
+      return res.status(authCheck.status || 401).json({ error: authCheck.error });
+    }
+    if (!authCheck.actor.isSuperAdmin) {
+      return res.status(403).json({ error: 'Super Admin access required.' });
+    }
+    if (!firebaseConfig) {
+      return res.status(503).json({ error: 'Firebase configuration is unavailable on the server.' });
+    }
+    try {
+      const settings = await fetchWebsiteSettingsFromServer(
+        firebaseConfig,
+        authCheck.actor.idToken
+      );
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.json({ settings });
+    } catch (err: unknown) {
+      return res
+        .status(500)
+        .json({ error: err instanceof Error ? err.message : 'Unable to load website settings.' });
+    }
+  });
+
+  app.put('/api/admin/site-settings', async (req, res) => {
+    const authCheck = await verifyAuthenticatedFirebaseUser(req);
+    if (!authCheck.actor) {
+      return res.status(authCheck.status || 401).json({ error: authCheck.error });
+    }
+    if (!authCheck.actor.isSuperAdmin) {
+      return res.status(403).json({ error: 'Super Admin access required to update website settings.' });
+    }
+    if (!firebaseConfig) {
+      return res.status(503).json({ error: 'Firebase configuration is unavailable on the server.' });
+    }
+    try {
+      const settings = await saveWebsiteSettingsOnServer({
+        config: firebaseConfig,
+        adminActor: { uid: authCheck.actor.uid, idToken: authCheck.actor.idToken },
+        input: req.body || {},
+      });
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.json({ settings });
+    } catch (err: unknown) {
+      return res
+        .status(400)
+        .json({ error: err instanceof Error ? err.message : 'Unable to save website settings.' });
+    }
   });
 
   if (!isProd) {

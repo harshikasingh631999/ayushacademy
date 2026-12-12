@@ -7,18 +7,31 @@ import {
   Clock,
   HelpCircle,
   Lock,
+  LogIn,
   MinusCircle,
   RotateCcw,
   Target,
+  Trophy,
   XCircle,
 } from 'lucide-react';
 import { NtetAttempt, NtetQuestion, NtetTestMeta } from '../../types/ntet';
 import { NtetPromptRenderer } from './NtetPromptRenderer';
 
+interface NtetResultRankInfo {
+  testRank: number | null;
+  totalTestParticipants: number;
+  overallRank: number | null;
+  totalOverallParticipants: number;
+}
+
 interface NtetResultAnalysisProps {
   attempt: NtetAttempt;
   test: NtetTestMeta | null;
   questions: NtetQuestion[];
+  isSignedIn?: boolean;
+  rankInfo?: NtetResultRankInfo | null;
+  onPromptSignIn?: () => void;
+  onViewLeaderboard?: (testScope?: string) => void;
   onBackToDashboard: () => void;
   onRetake?: () => void;
 }
@@ -38,6 +51,10 @@ export const NtetResultAnalysis: React.FC<NtetResultAnalysisProps> = ({
   attempt,
   test,
   questions,
+  isSignedIn = false,
+  rankInfo = null,
+  onPromptSignIn,
+  onViewLeaderboard,
   onBackToDashboard,
   onRetake,
 }) => {
@@ -159,6 +176,59 @@ export const NtetResultAnalysis: React.FC<NtetResultAnalysisProps> = ({
             <p className="text-lg font-extrabold text-white mt-1 tabular-nums">
               {formatTime(attempt.timeSpentSec)}
             </p>
+          </div>
+        </div>
+
+        {/* All India Rank (AIR) Strip */}
+        <div className="mt-4 pt-4 border-t border-white/15 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          {isSignedIn ? (
+            <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm">
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400/20 border border-amber-300/40 px-3 py-1.5 font-bold text-amber-200 tabular-nums">
+                <Trophy className="w-4 h-4 text-amber-300" />
+                {rankInfo?.testRank
+                  ? `Test Rank: AIR #${rankInfo.testRank} of ${rankInfo.totalTestParticipants}`
+                  : 'Recorded on All India Leaderboard'}
+              </span>
+              {rankInfo?.overallRank && (
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 border border-white/15 px-3 py-1.5 font-semibold text-white tabular-nums">
+                  Overall NTET Rank: AIR #{rankInfo.overallRank} of{' '}
+                  {rankInfo.totalOverallParticipants}
+                </span>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-amber-200">
+              <Trophy className="w-4 h-4 text-amber-300 shrink-0" />
+              <span>
+                Sign in with a student account to save official attempts and unlock your All India
+                Rank.
+              </span>
+            </div>
+          )}
+
+          <div className="flex items-center gap-2">
+            {isSignedIn && onViewLeaderboard ? (
+              <button
+                type="button"
+                onClick={() => onViewLeaderboard(attempt.testId)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 px-3.5 py-2 text-xs font-bold text-white transition-colors cursor-pointer"
+              >
+                <Trophy className="w-3.5 h-3.5 text-amber-300" />
+                View All India Leaderboard →
+              </button>
+            ) : (
+              !isSignedIn &&
+              onPromptSignIn && (
+                <button
+                  type="button"
+                  onClick={onPromptSignIn}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  Sign In for AIR Rank
+                </button>
+              )
+            )}
           </div>
         </div>
       </section>

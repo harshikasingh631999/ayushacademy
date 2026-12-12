@@ -63,7 +63,7 @@ export const HOMEPAGE_SEO_FAQS: SeoFaqItem[] = [
     id: 'who-founded-ayush-universe',
     question: 'Who founded AYUSH Universe and oversees its academic direction?',
     answer:
-      'AYUSH Universe was founded and created by Dr. Harshika Singh (BHMS, MD Hom. Scholar) as an academic initiative to make authentic, textbook-grounded homoeopathic study materials, classical Organon references, and structured exam preparation accessible to students nationwide.',
+      'AYUSH Universe was founded and created by Dr. Harshika Singh | BHMS | MD (Hom.) as an academic initiative to make authentic, textbook-grounded homoeopathic study materials, classical Organon references, and structured exam preparation accessible to students nationwide.',
     ctaLabel: 'Meet Dr. Harshika Singh',
     ctaView: 'founder',
   },

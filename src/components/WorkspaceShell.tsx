@@ -160,9 +160,9 @@ export function WorkspaceShell({
     curriculumNodes,
     aiapgetPapers,
     universityPyqPapers,
-    signInWithGoogle,
+    publicSiteConfig,
+    openAuthModal,
     signOutUser,
-    toastMessage,
   } = useAcademy();
 
   const curriculumAccess = useMemo(
@@ -559,15 +559,6 @@ export function WorkspaceShell({
             <div className="max-w-[1180px] mx-auto w-full">{children}</div>
           </main>
         </div>
-
-        {toastMessage && (
-          <div
-            role="status"
-            className="fixed bottom-5 right-5 z-50 max-w-sm bg-[#125C41] text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg no-print"
-          >
-            {toastMessage}
-          </div>
-        )}
       </div>
     );
   }
@@ -754,7 +745,7 @@ export function WorkspaceShell({
                 }`}
               >
                 <Shield className="w-4 h-4 shrink-0 text-[#F4CE65]" />
-                <span>Admin Console</span>
+                <span>Admin Portal</span>
               </button>
             )}
           </div>
@@ -775,7 +766,10 @@ export function WorkspaceShell({
             <button
               type="button"
               disabled={authLoading}
-              onClick={() => void signInWithGoogle()}
+              onClick={() => {
+                setMobileOpen(false);
+                openAuthModal('login');
+              }}
               className="w-full py-2.5 px-4 rounded-xl bg-[#F4CE65] hover:bg-[#EBC04D] text-[#112A22] text-[13.5px] font-bold transition-colors cursor-pointer"
             >
               {authLoading ? 'Signing In...' : 'Login / Register'}
@@ -970,7 +964,7 @@ export function WorkspaceShell({
               <button
                 type="button"
                 disabled={authLoading}
-                onClick={() => void signInWithGoogle()}
+                onClick={() => openAuthModal('login')}
                 className="h-9 px-4 text-xs font-semibold text-white bg-[#0E4D37] hover:bg-[#0A3C2A] rounded-xl transition-colors whitespace-nowrap cursor-pointer"
               >
                 {authLoading ? 'Signing In...' : 'Login / Register'}
@@ -980,19 +974,17 @@ export function WorkspaceShell({
         </header>
 
         <main className="flex-1 px-4 sm:px-7 py-6 print-container">
-          <div className="max-w-[1220px] mx-auto w-full">{children}</div>
+          <div className="max-w-[1220px] mx-auto w-full">
+            {publicSiteConfig?.settings.bannerEnabled &&
+              publicSiteConfig.settings.bannerText.trim().length > 0 && (
+                <div className="mb-4 px-4 py-2.5 rounded-xl bg-[#EAF6EE] dark:bg-[#142A21] border border-[#C8E4D2] dark:border-[#244436] text-xs font-medium text-[#114231] dark:text-[#CBEAD9] flex items-center justify-between gap-3 no-print">
+                  <span>{publicSiteConfig.settings.bannerText}</span>
+                </div>
+              )}
+            {children}
+          </div>
         </main>
       </div>
-
-      {/* Subtle Toast Feedback */}
-      {toastMessage && (
-        <div
-          role="status"
-          className="fixed bottom-5 right-5 z-50 max-w-sm bg-[#0E4D37] text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg border border-[#1E7A57] no-print"
-        >
-          {toastMessage}
-        </div>
-      )}
     </div>
   );
 }

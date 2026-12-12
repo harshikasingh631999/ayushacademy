@@ -2,7 +2,7 @@
 
 > AYUSH Universe (https://ayushuniverse.in) is an Indian medical education and test preparation platform for BHMS (Bachelor of Homoeopathic Medicine and Surgery) students and AIAPGET Homoeopathy aspirants, built on the National Commission for Homoeopathy (NCH) Competency-Based Dynamic Curriculum (CBDC) Regulations 2022.
 
-Founded by **Dr. Harshika Singh** (BHMS, MD Hom. Scholar), AYUSH Universe provides structured BHMS curriculum exploration (1st to Final Professional), concise exam-oriented digital notes, verified university previous year question papers (PYQs) with textbook-accurate model answers, and NTA-style AIAPGET Computer-Based Test (CBT) simulations.
+Founded by **Dr. Harshika Singh | BHMS | MD (Hom.)**, AYUSH Universe provides structured BHMS curriculum exploration (1st to Final Professional), concise exam-oriented digital notes, verified university previous year question papers (PYQs) with textbook-accurate model answers, and NTA-style AIAPGET Computer-Based Test (CBT) simulations.
 
 ## Core Academic Sections
 

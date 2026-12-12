@@ -30,7 +30,7 @@ export function ProfileSettingsView() {
   const {
     firebaseUser,
     profile,
-    signInWithGoogle,
+    openAuthModal,
     authLoading,
     saveOnboardingProfile,
     setManualOnboardingOpen,
@@ -112,7 +112,7 @@ export function ProfileSettingsView() {
         <button
           type="button"
           disabled={authLoading}
-          onClick={() => void signInWithGoogle()}
+          onClick={() => openAuthModal('login', { stayOnCurrentView: true })}
           className="px-5 py-2.5 text-xs font-semibold text-[#1B1A18] bg-lime-accent hover:bg-lime-deep rounded-[12px] cursor-pointer"
         >
           {authLoading ? 'Signing In...' : 'Login / Register'}

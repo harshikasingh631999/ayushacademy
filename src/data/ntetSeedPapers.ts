@@ -4,6 +4,8 @@ import { NTET_2024_ORIGINAL_PAPER } from './ntet2024OriginalPaper.ts';
 import { NTET_2025_ORIGINAL_PAPER } from './ntet2025OriginalPaper.ts';
 import { NTET_2026_ORIGINAL_PAPER } from './ntet2026OriginalPaper.ts';
 import { NTET_MOCK_TEST_3 } from './ntetMockTest3.ts';
+import { NTET_MOCK_TEST_4 } from './ntetMockTest4.ts';
+import { NTET_MOCK_TEST_5 } from './ntetMockTest5.ts';
 
 type CompactNtetItem = readonly [
   subject: string,
@@ -1501,6 +1503,8 @@ export {
   NTET_2025_ORIGINAL_PAPER,
   NTET_2026_ORIGINAL_PAPER,
   NTET_MOCK_TEST_3,
+  NTET_MOCK_TEST_4,
+  NTET_MOCK_TEST_5,
 };
 
 export const NTET_SEED_TESTS: NtetTest[] = [
@@ -1510,4 +1514,6 @@ export const NTET_SEED_TESTS: NtetTest[] = [
   NTET_MOCK_TEST_1,
   NTET_MOCK_TEST_2,
   NTET_MOCK_TEST_3,
+  NTET_MOCK_TEST_4,
+  NTET_MOCK_TEST_5,
 ];

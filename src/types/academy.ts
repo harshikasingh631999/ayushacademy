@@ -19,6 +19,8 @@ export type AiapgetPreferredMode = 'subject_wise' | 'full_syllabus' | 'both' | '
 
 export type UserRole = 'student' | 'faculty' | 'content_manager' | 'super_admin';
 
+export type AccountStatus = 'active' | 'suspended' | 'blocked';
+
 export type ProfYearId =
   | 'first_prof'
   | 'second_prof'
@@ -88,6 +90,33 @@ export interface AyushStream {
   updatedAt?: unknown;
 }
 
+export interface SiteAnnouncement {
+  id: string;
+  title: string;
+  message: string;
+  category: 'general' | 'ntet' | 'exam' | 'maintenance';
+  priority: 'normal' | 'high';
+  active: boolean;
+  authorUid: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface WebsiteSettings {
+  id: string;
+  bannerEnabled: boolean;
+  bannerText: string;
+  maintenanceNotice: string;
+  showNtetSection: boolean;
+  showAiapgetSection: boolean;
+  showUniversityPyqsSection: boolean;
+  showClinicalCasesSection: boolean;
+  supportEmail: string;
+  supportPhone: string;
+  updatedBy: string;
+  updatedAt?: unknown;
+}
+
 export interface UserProfile {
   uid: string;
   fullName: string;
@@ -97,6 +126,10 @@ export interface UserProfile {
   college: string;
   session: string;
   role: UserRole;
+  accountStatus?: AccountStatus;
+  statusReason?: string;
+  statusUpdatedAt?: unknown;
+  statusUpdatedBy?: string;
   studyStreak: number;
   onboardingCompleted: boolean;
   // Smart Student Onboarding & Personalised Learning Profile fields
@@ -926,7 +959,7 @@ export const BHMS_ACADEMIC_STATUS_OPTIONS: Array<{
     id: 'other',
     label: 'Other',
     shortLabel: 'Other',
-    description: 'Postgraduate scholar, practitioner, or general academic learner',
+    description: 'Postgraduate student, practitioner, or general academic learner',
   },
 ];
 
