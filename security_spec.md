@@ -22,17 +22,19 @@
 11. **Audit Log Deletion / Tampering**: Faculty or Admin attempts `delete` or `update` on `/auditLogs/log1`.
 12. **Resource / ID Poisoning**: Attacker writes document with 200-char invalid ID `../../hack` or 2MB `prompt` string or spoofed `createdAt` timestamp.
 
-## 3. NTET Paid Course Locking & Manual Admin Approval Invariants
-1. **Server-Side + Firestore Content Gate**: Protected NTET Homoeopathy examinations (`/ntetTests/{testId}`, `/ntetTests/{testId}/questions/{questionId}`, `/users/{uid}/ntetSessions/{sessionId}`, `/users/{uid}/ntetAttempts/{attemptId}`, and `/api/ntet/tests/**`) are strictly accessible ONLY to verified Admins or students whose `/courseEnrollments/{uid}__ntet_homoeopathy` document has `accessStatus == 'ACTIVE'` AND (`expiryDate == null || expiryDate > request.time`).
-2. **Zero Self-Approval / Privilege Escalation**: Students can NEVER set `accessStatus: 'ACTIVE'`, `paymentStatus: 'APPROVED'`, `approvedAt`, `approvedBy`, `expiryDate`, or `adminNote` on their own enrollment or payment request.
-3. **Atomic Duplicate-Pending Prevention**: Submitting a `/coursePaymentRequests/{requestId}` atomically updates `/courseEnrollments/{uid}__ntet_homoeopathy` to `PENDING` (`getAfter()`), and Firestore rules reject creating a new request whenever the student's existing enrollment is already `PENDING` or `ACTIVE` (and unexpired).
-4. **Strict Cross-Student PII & Screenshot Isolation**: Student A can never read or modify Student B's `courseEnrollments`, `coursePaymentRequests`, `courseAccessHistory`, or private payment screenshot (`/api/ntet/payment-screenshots/:fileName`).
-5. **Immediate Revocation & Automatic Expiry**: Revoking access (`accessStatus: 'REVOKED'`) or passing `expiryDate <= request.time` immediately blocks all Firestore reads/writes and server API requests to protected NTET tests and questions.
-6. **NTET Paid Course Adversarial Payloads (Must All Return PERMISSION_DENIED / 403)**:
-   - Unpaid student reads `/ntetTests/{testId}` or `/ntetTests/{testId}/questions/{qId}` or calls `GET /api/ntet/tests/:id/questions`.
-   - Pending student attempts to read `/ntetTests/{testId}/questions/{qId}` or create a duplicate `/coursePaymentRequests/{req2}`.
+## 3. NTET Course Manual Enrollment Approval & Access Control Invariants
+1. **Server-Side + Firestore Content Gate**: Protected NTET Homoeopathy examinations (`/ntetTests/{testId}`, `/ntetTests/{testId}/questions/{questionId}`, `/users/{uid}/ntetSessions/{sessionId}`, `/users/{uid}/ntetAttempts/{attemptId}`, and `/api/ntet/tests/**`) are strictly accessible ONLY to verified Admins or students whose `/courseEnrollments/{uid}__ntet_homoeopathy` document has `accessStatus == 'ACTIVE'` AND (`expiryDate == null || expiryDate > request.time`), except for the 2 designated free open-access papers (`ntet_2024_original_paper`, `ntet_mock_test_1`).
+2. **Direct Request Without Payment Receipts**: Authenticated students submit enrollment requests directly into `/coursePaymentRequests/{requestId}` with optional `courseTitle` (0–160 chars) and optional `studentMessage` (0–1000 chars); `mobileNumber`, `transactionId`, and `screenshotFileName` are optional (minLength 0).
+3. **Zero Self-Approval & Super Admin Exclusivity**: Students can NEVER set `accessStatus: 'ACTIVE'`, `paymentStatus: 'APPROVED'`, `approvedAt`, `approvedBy`, `expiryDate`, or `adminNote` on their own enrollment or request. ONLY verified Super Admins (`isSuperAdmin()`) can approve, reject, revoke, or update course enrollment access.
+4. **Atomic Duplicate-Pending Prevention**: Submitting a `/coursePaymentRequests/{requestId}` atomically updates `/courseEnrollments/{uid}__ntet_homoeopathy` to `PENDING` (`getAfter()`), and Firestore rules reject creating a new request whenever the student's existing enrollment is already `PENDING` or `ACTIVE` (and unexpired).
+5. **Strict Cross-Student Isolation**: Student A can never read or modify Student B's `courseEnrollments`, `coursePaymentRequests`, or `courseAccessHistory`.
+6. **Immediate Revocation & Automatic Expiry**: Revoking access (`accessStatus: 'REVOKED'`) or passing `expiryDate <= request.time` immediately blocks all Firestore reads/writes and server API requests to protected NTET tests and questions.
+7. **NTET Enrollment Adversarial Payloads (Must All Return PERMISSION_DENIED / 403)**:
+   - Unapproved or pending student reads restricted `/ntetTests/{testId}/questions/{qId}` or calls `GET /api/ntet/tests/:id/questions`.
+   - Pending student attempts to create a duplicate `/coursePaymentRequests/{req2}`.
    - Student attempts to create/update `/courseEnrollments/{uid}__ntet_homoeopathy` with `accessStatus: 'ACTIVE'`, `paymentStatus: 'APPROVED'`, or future `expiryDate`.
-   - Student attempts to update `/coursePaymentRequests/{reqId}` to `paymentStatus: 'APPROVED'`.
-   - Student A attempts to read or update Student B's `/courseEnrollments/{uidB}__ntet_homoeopathy` or `/coursePaymentRequests/{reqB}` or fetch Student B's screenshot.
-   - Revoked or expired (`expiryDate <= now`) student attempts to read NTET test questions or submit an exam session.
+   - Student or non-Super-Admin (`faculty` / `content_manager`) attempts to update `/coursePaymentRequests/{reqId}` to `paymentStatus: 'APPROVED'` or `'REJECTED'`.
+   - Student A attempts to read or update Student B's `/courseEnrollments/{uidB}__ntet_homoeopathy` or `/coursePaymentRequests/{reqB}`.
+   - Revoked or expired (`expiryDate <= now`) student attempts to read restricted NTET test questions or submit an exam session.
+
 

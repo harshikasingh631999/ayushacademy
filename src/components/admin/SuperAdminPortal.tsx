@@ -97,6 +97,7 @@ import type {
 type AdminSection =
   | 'dashboard'
   | 'students'
+  | 'ntet-enrollments'
   | 'ntet'
   | 'pyqs'
   | 'mcqs'
@@ -112,6 +113,7 @@ const SIDEBAR_ITEMS: Array<{
 }> = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'students', label: 'Students', icon: Users },
+  { id: 'ntet-enrollments', label: 'NTET Enrollment Requests', icon: UserCheck },
   { id: 'ntet', label: 'NTET CBT', icon: ClipboardCheck },
   { id: 'pyqs', label: 'PYQs', icon: FileCheck2 },
   { id: 'mcqs', label: 'MCQs', icon: Library },
@@ -760,7 +762,12 @@ export function SuperAdminPortal() {
               }`}
             >
               <Icon className={`w-[17px] h-[17px] shrink-0 ${active ? 'text-[#F8D983]' : 'text-[#A6D6C0]'}`} />
-              <span className="truncate">{item.label}</span>
+              <span className="truncate flex-1 text-left">{item.label}</span>
+              {item.id === 'ntet-enrollments' && (analytics?.metrics.pendingPaymentRequests ?? 0) > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-[#F4CE65] text-[#112A22] text-[10px] font-extrabold tabular-nums">
+                  {analytics?.metrics.pendingPaymentRequests}
+                </span>
+              )}
             </button>
           );
         })}
@@ -910,14 +917,14 @@ export function SuperAdminPortal() {
                     {
                       label: 'NTET Enrollments',
                       value: analytics?.metrics.activeNtetEnrollments ?? '—',
-                      sub: 'Active paid access',
+                      sub: 'Approved course access',
                       icon: ShieldCheck,
                     },
                     {
                       label: 'Pending Approvals',
                       value: analytics?.metrics.pendingPaymentRequests ?? '—',
-                      sub: 'Payment verifications',
-                      icon: CreditCard,
+                      sub: 'NTET enrollment requests',
+                      icon: UserCheck,
                     },
                   ].map((kpi) => {
                     const Icon = kpi.icon;
@@ -1327,6 +1334,33 @@ export function SuperAdminPortal() {
             )}
 
             {/* ============================================================
+                2B. NTET ENROLLMENT REQUESTS (MANUAL APPROVAL)
+               ============================================================ */}
+            {section === 'ntet-enrollments' && (
+              <div className="space-y-5">
+                <div className="bg-surface border border-line rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-lg font-bold text-ink flex items-center gap-2">
+                      <UserCheck className="w-5 h-5 text-brand-ink" />
+                      NTET Enrollment Requests
+                    </h2>
+                    <p className="text-xs text-ink-secondary mt-0.5">
+                      Review student enrollment requests and manually approve or reject NTET course
+                      access. Only verified Super Admins can approve or revoke enrollments.
+                    </p>
+                  </div>
+                </div>
+
+                <NtetAccessAdminPanel
+                  adminUid={firebaseUser.uid}
+                  adminEmail={profile.email}
+                  onNotify={showToast}
+                  onStatsChanged={() => void loadOverviewAnalytics()}
+                />
+              </div>
+            )}
+
+            {/* ============================================================
                 3. NTET CBT MANAGEMENT
                ============================================================ */}
             {section === 'ntet' && (
@@ -1354,7 +1388,7 @@ export function SuperAdminPortal() {
                     }`}
                   >
                     <CreditCard className="w-3.5 h-3.5" />
-                    Paid Course Approvals ({analytics?.metrics.pendingPaymentRequests ?? 0} Pending)
+                    NTET Enrollment Requests ({analytics?.metrics.pendingPaymentRequests ?? 0} Pending)
                   </button>
                 </div>
 
@@ -1379,6 +1413,7 @@ export function SuperAdminPortal() {
                     adminUid={firebaseUser.uid}
                     adminEmail={profile.email}
                     onNotify={showToast}
+                    onStatsChanged={() => void loadOverviewAnalytics()}
                   />
                 )}
               </div>

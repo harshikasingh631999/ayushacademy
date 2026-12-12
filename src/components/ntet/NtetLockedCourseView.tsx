@@ -169,8 +169,9 @@ export const NtetLockedCourseView: React.FC<NtetLockedCourseViewProps> = ({
             </div>
 
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              Pay once via UPI/Bank transfer and submit your UTR &amp; screenshot. Access activates
-              immediately upon administrator verification.
+              Submit your NTET course enrollment request directly from your student account — no
+              payment slip or screenshot upload required. Access activates immediately upon Super
+              Admin approval.
             </p>
 
             {isPending ? (
@@ -178,11 +179,11 @@ export const NtetLockedCourseView: React.FC<NtetLockedCourseViewProps> = ({
                 <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-3 text-xs text-amber-900 dark:text-amber-200">
                   <p className="font-bold flex items-center gap-1.5">
                     <Clock className="w-4 h-4 shrink-0" />
-                    Payment Verification Pending
+                    Pending Approval
                   </p>
                   <p className="mt-1 leading-relaxed">
-                    Your payment is submitted for verification. Course access will be activated
-                    after admin approval.
+                    Your enrollment request has been submitted successfully. Please wait for admin
+                    approval.
                   </p>
                 </div>
                 <button
@@ -202,7 +203,7 @@ export const NtetLockedCourseView: React.FC<NtetLockedCourseViewProps> = ({
                 className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold text-white bg-gradient-to-r from-[#0F2744] to-[#0E6245] hover:opacity-95 rounded-xl shadow-md transition-all cursor-pointer"
               >
                 <LogIn className="w-4 h-4" />
-                Sign In to Purchase Course
+                Sign In to Request NTET Course Access
               </button>
             ) : canSubmitPurchase ? (
               <button
@@ -211,9 +212,7 @@ export const NtetLockedCourseView: React.FC<NtetLockedCourseViewProps> = ({
                 className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold text-white bg-gradient-to-r from-[#0F2744] to-[#0E6245] hover:opacity-95 rounded-xl shadow-md transition-all cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" />
-                {effectiveStatus === 'REJECTED' || effectiveStatus === 'EXPIRED'
-                  ? 'Resubmit Payment & Unlock'
-                  : 'Purchase Course'}
+                Request NTET Course Access
               </button>
             ) : null}
 
@@ -223,7 +222,7 @@ export const NtetLockedCourseView: React.FC<NtetLockedCourseViewProps> = ({
               className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#0F2744] dark:hover:text-amber-300 py-1 cursor-pointer"
             >
               <HelpCircle className="w-3.5 h-3.5" />
-              Need help with payment? Contact Support
+              Need help with enrollment? Contact Support
             </button>
           </div>
         </div>
@@ -252,12 +251,14 @@ export const NtetLockedCourseView: React.FC<NtetLockedCourseViewProps> = ({
 
               {effectiveStatus === 'PENDING' && (
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                  Your payment is submitted for verification. Course access will be activated after
-                  admin approval.
+                  Your enrollment request has been submitted successfully. Please wait for admin
+                  approval.
                   {latestRequest && (
                     <span className="block mt-1 text-xs text-slate-500 dark:text-slate-400">
-                      Submitted on {formatCourseDateTime(latestRequest.submittedAt)} · UTR:{' '}
-                      <span className="font-mono font-semibold">{latestRequest.transactionId}</span>
+                      Requested on {formatCourseDateTime(latestRequest.submittedAt)} · Course:{' '}
+                      <span className="font-semibold">
+                        {latestRequest.courseTitle || config.title}
+                      </span>
                     </span>
                   )}
                 </p>
@@ -265,17 +266,19 @@ export const NtetLockedCourseView: React.FC<NtetLockedCourseViewProps> = ({
 
               {effectiveStatus === 'LOCKED' && (
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                  You do not have an active enrollment yet. Click{' '}
-                  <strong className="text-slate-900 dark:text-white">Purchase Course</strong> above
-                  to pay and submit your verification proof.
+                  You do not have an active NTET enrollment yet. Click{' '}
+                  <strong className="text-slate-900 dark:text-white">
+                    Request NTET Course Access
+                  </strong>{' '}
+                  above to submit your enrollment request for admin approval.
                 </p>
               )}
 
               {effectiveStatus === 'REJECTED' && (
                 <div className="text-xs sm:text-sm text-rose-700 dark:text-rose-300 space-y-1">
                   <p>
-                    Your previous payment verification request was not approved. You may check the
-                    admin note below and resubmit valid payment details.
+                    Your previous NTET enrollment request was rejected. You may review the admin
+                    note below and submit a new request if applicable.
                   </p>
                   {(enrollment?.adminNote || latestRequest?.adminNote) && (
                     <p className="font-medium bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-lg px-3 py-2 text-xs">

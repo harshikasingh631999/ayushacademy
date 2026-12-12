@@ -58,9 +58,11 @@ export interface CoursePaymentRequest {
   id: string;
   userId: string;
   courseId: typeof NTET_COURSE_ID;
+  courseTitle?: string;
   studentName: string;
   studentEmail: string;
   mobileNumber: string;
+  studentMessage?: string;
   transactionId: string;
   amountPaid: number;
   screenshotFileName: string;
@@ -74,6 +76,12 @@ export interface CoursePaymentRequest {
   reviewedByEmail: string;
   updatedAt: string;
 }
+
+export const NTET_ENROLLMENT_COURSE_OPTIONS: string[] = [
+  'NTET Homoeopathy Complete Course & Test Series',
+  'NTET Homoeopathy CBT Mock Test Series',
+  'NTET Homoeopathy PYQ & Revision Course',
+];
 
 export interface CourseEnrollment {
   id: string;
@@ -136,17 +144,17 @@ export const DEFAULT_NTET_COURSE_CONFIG: CourseConfig = {
   title: 'NTET Homoeopathy Complete Test Series',
   subtitle: 'National Teachers Eligibility Test (NCH / NCISM) — Original PYQs & Full-Length CBT Mock Test Series',
   description:
-    'A dedicated, examination-grade Computer Based Test (CBT) series crafted specifically for MD (Hom.) graduates and Homoeopathy teaching aspirants preparing for the National Teachers Eligibility Test (NTET). Try 1 complete Original PYQ paper and 1 complete Mock Test completely FREE, and unlock all remaining original PYQs (2025, 2026), full-length Mock Tests, verified answer keys, and detailed explanations with the ₹399 Special Offer.',
+    'A dedicated, examination-grade Computer Based Test (CBT) series crafted specifically for MD (Hom.) graduates and Homoeopathy teaching aspirants preparing for the National Teachers Eligibility Test (NTET). Try 1 complete Original PYQ paper and 1 complete Mock Test completely FREE, and request NTET course access to unlock all remaining original PYQs (2025, 2026), full-length Mock Tests, verified answer keys, and detailed explanations after manual admin approval.',
   priceInr: 399,
   originalPriceInr: 999,
   currency: 'INR',
   defaultValidityDays: 180,
   upiId: 'ayushuniverse@upi',
   upiAccountName: 'AYUSH Universe (Dr. Harshika Singh)',
-  bankDetails: 'Pay ₹399 easily via any UPI app (GPay, PhonePe, Paytm, BHIM) using the UPI ID above. Keep your 12-digit UTR / Transaction Reference ID and payment screenshot ready.',
+  bankDetails: 'Request NTET course enrollment directly from your student account. No payment slip or screenshot upload is required.',
   paymentInstructions:
-    '1. Transfer the exact Special Offer fee of ₹399 using the UPI ID or bank instructions shown above.\n2. Save a clear screenshot showing the successful payment status, amount (₹399), date, and 12-digit UTR / Transaction ID.\n3. Enter your full name, registered mobile number, and exact UTR / Transaction ID below and upload the payment screenshot.\n4. Our administrator manually verifies your payment and unlocks all paid NTET Test Series papers, answer keys, and explanations.',
-  supportContact: 'For payment verification or access queries, reach out via the Contact Us page.',
+    '1. Log in to your AYUSH Universe student account.\n2. Click "Request NTET Course Access" and verify your auto-filled name, email, and course selection.\n3. Add an optional message for the administrator if needed and submit your enrollment request.\n4. Once the Super Admin approves your request, all NTET mock tests, PYQs, answer keys, and explanations unlock automatically.',
+  supportContact: 'For enrollment approval or access queries, reach out via the Contact Us page.',
   active: true,
 };
 
@@ -258,8 +266,8 @@ export function getStatusDisplayMeta(status: CourseEffectiveStatus): {
   switch (status) {
     case 'ACTIVE':
       return {
-        label: 'Active Access',
-        shortLabel: 'Active',
+        label: 'Approved',
+        shortLabel: 'Approved',
         badgeClass:
           'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800',
       };
@@ -272,7 +280,7 @@ export function getStatusDisplayMeta(status: CourseEffectiveStatus): {
       };
     case 'REJECTED':
       return {
-        label: 'Payment Rejected',
+        label: 'Rejected',
         shortLabel: 'Rejected',
         badgeClass:
           'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800',

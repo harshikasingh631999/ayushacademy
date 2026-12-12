@@ -245,7 +245,7 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
               </span>
             ) : isLocked ? (
               <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-300">
-                <Lock className="w-3 h-3" /> Unlock with Test Series
+                <Lock className="w-3 h-3" /> Approval Required
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
@@ -289,13 +289,9 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
             <div className="mb-4 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/60 px-3 py-2 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2">
               <Lock className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
               <span>
-                Test paper, verified answer key &amp; explanations unlock with Test Series (
-                {showOriginalStrike && (
-                  <span className="line-through opacity-75 mr-1">
-                    ₹{courseConfig.originalPriceInr}
-                  </span>
-                )}
-                <strong>₹{courseConfig.priceInr}</strong>).
+                {effectiveStatus === 'PENDING'
+                  ? 'Your enrollment request is pending Super Admin approval. This test unlocks automatically once approved.'
+                  : 'Request NTET Course Access to unlock this test paper, verified answer key & explanations after admin approval.'}
               </span>
             </div>
           )}
@@ -331,22 +327,25 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
               Scheduled Upcoming Test
             </button>
           ) : isLocked ? (
-            <button
-              type="button"
-              onClick={onOpenPurchase}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F2744] to-[#1D3E6E] hover:opacity-95 text-white px-4 py-2.5 text-sm font-semibold transition-all cursor-pointer"
-            >
-              <Lock className="w-4 h-4 text-amber-300" />
-              <span>Unlock with Test Series</span>
-              <span className="ml-1 inline-flex items-center gap-1 rounded-md bg-white/15 px-1.5 py-0.5 text-xs font-bold text-amber-200 tabular-nums">
-                {showOriginalStrike && (
-                  <span className="line-through text-slate-300 font-normal">
-                    ₹{courseConfig.originalPriceInr}
-                  </span>
-                )}
-                <span>₹{courseConfig.priceInr}</span>
-              </span>
-            </button>
+            effectiveStatus === 'PENDING' ? (
+              <button
+                type="button"
+                disabled
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 px-4 py-2.5 text-sm font-semibold cursor-not-allowed"
+              >
+                <Clock className="w-4 h-4" />
+                <span>Pending Approval</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenPurchase}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F2744] to-[#1D3E6E] hover:opacity-95 text-white px-4 py-2.5 text-sm font-semibold transition-all cursor-pointer"
+              >
+                <Lock className="w-4 h-4 text-amber-300" />
+                <span>Request NTET Course Access</span>
+              </button>
+            )
           ) : hasActiveSession ? (
             <button
               type="button"
@@ -463,10 +462,10 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
         </div>
       </section>
 
-      {/* Special Offer Pricing & Access Status Card (Visible to Unpaid / Pending / Expired Students) */}
+      {/* NTET Course Access & Enrollment Approval Card (Visible to Unapproved / Pending / Rejected / Expired Students) */}
       {!hasPaidAccess && (
         <section
-          aria-label="NTET Test Series Special Offer Pricing"
+          aria-label="NTET Course Enrollment Approval"
           className="rounded-2xl border-2 border-[#B88A2E]/40 bg-gradient-to-br from-amber-50/90 via-white to-emerald-50/60 dark:from-[#132336] dark:via-[#111E2C] dark:to-[#102620] p-5 sm:p-6 shadow-sm space-y-4"
         >
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
@@ -474,7 +473,7 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#B88A2E] text-white px-2.5 py-1 text-xs font-extrabold tracking-wide shadow-xs">
                   <Sparkles className="w-3.5 h-3.5" />
-                  ₹{courseConfig.priceInr.toLocaleString('en-IN')} Special Offer
+                  Manual Enrollment Approval
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 text-xs font-bold text-emerald-800 dark:text-emerald-300">
                   <CheckCircle2 className="w-3.5 h-3.5" />
@@ -490,22 +489,22 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
               </div>
 
               <h2 className="text-xl sm:text-2xl font-extrabold text-[#0F2744] dark:text-white leading-snug">
-                Unlock Complete NTET Homoeopathy Test Series
+                Unlock Complete NTET Homoeopathy Course &amp; Test Series
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                 Practice <strong>NTET 2024 Original PYQ</strong> and{' '}
-                <strong>NTET Mock Test 1</strong> completely free right below. Purchase the Test
-                Series to unlock all remaining Original PYQ papers (2025 &amp; 2026), remaining
-                Full-Length Mock Tests, verified answer keys, and detailed explanations after manual
-                admin approval.
+                <strong>NTET Mock Test 1</strong> completely free right below. Request NTET Course
+                Access directly from your student account to unlock all remaining Original PYQ
+                papers (2025 &amp; 2026), full-length Mock Tests, verified answer keys, and
+                detailed explanations once approved by the Super Admin.
               </p>
             </div>
 
-            {/* Pricing Display: ₹999 (strikethrough) -> ₹399 + Purchase CTA */}
+            {/* Direct Enrollment Request CTA Card */}
             <div className="rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 p-4 sm:p-5 lg:min-w-[290px] space-y-3 shadow-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Test Series Fee
+                  Course Access
                 </span>
                 <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
                   {courseConfig.defaultValidityDays > 0
@@ -514,24 +513,26 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
                 </span>
               </div>
 
-              <div className="flex items-baseline gap-2.5">
-                {showOriginalStrike && (
+              {showOriginalStrike ? (
+                <div className="flex items-baseline gap-2.5">
                   <span
-                    aria-label={`Original price rupees ${courseConfig.originalPriceInr}`}
-                    className="text-lg sm:text-xl font-semibold text-slate-400 line-through tabular-nums"
+                    aria-label={`Original fee rupees ${courseConfig.originalPriceInr}`}
+                    className="text-base sm:text-lg font-semibold text-slate-400 line-through tabular-nums"
                   >
                     ₹{courseConfig.originalPriceInr.toLocaleString('en-IN')}
                   </span>
-                )}
-                <span className="text-3xl sm:text-4xl font-extrabold text-[#0F2744] dark:text-amber-300 tabular-nums">
-                  ₹{courseConfig.priceInr.toLocaleString('en-IN')}
-                </span>
-                {showOriginalStrike && (
-                  <span className="rounded-md bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
-                    Save ₹{(courseConfig.originalPriceInr - courseConfig.priceInr).toLocaleString('en-IN')}
+                  <span className="text-2xl sm:text-3xl font-extrabold text-[#0F2744] dark:text-amber-300 tabular-nums">
+                    ₹{courseConfig.priceInr.toLocaleString('en-IN')}
                   </span>
-                )}
-              </div>
+                  <span className="rounded-md bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+                    Admin Approved
+                  </span>
+                </div>
+              ) : (
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  Direct enrollment request — no receipt upload required.
+                </p>
+              )}
 
               {effectiveStatus === 'PENDING' ? (
                 <button
@@ -540,7 +541,7 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
                   className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 px-4 py-2.5 text-sm font-bold cursor-not-allowed"
                 >
                   <Clock className="w-4 h-4" />
-                  Payment Pending Admin Approval
+                  Pending Approval
                 </button>
               ) : (
                 <button
@@ -549,7 +550,7 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
                   className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F2744] to-[#0D5944] hover:opacity-95 text-white px-4 py-2.5 text-sm font-bold shadow-sm transition-all cursor-pointer"
                 >
                   <Lock className="w-4 h-4 text-amber-300" />
-                  Purchase Test Series · ₹{courseConfig.priceInr.toLocaleString('en-IN')}
+                  Request NTET Course Access
                 </button>
               )}
 
@@ -577,21 +578,23 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
             </div>
           </div>
 
-          {/* Live Payment Status Feedback Strip */}
+          {/* Live Enrollment Request Status Feedback Strip */}
           {isSignedIn && effectiveStatus === 'PENDING' && (
             <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-4 py-3 text-xs sm:text-sm text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-start gap-2.5">
                 <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                 <div>
                   <p className="font-bold">
-                    Your payment is submitted for verification. Course access will be activated
-                    after admin approval.
+                    Your enrollment request has been submitted successfully. Please wait for admin
+                    approval.
                   </p>
                   {latestRequest && (
                     <p className="text-xs opacity-90 mt-0.5">
-                      UTR: <span className="font-mono font-semibold">{latestRequest.transactionId}</span>{' '}
-                      · Amount: ₹{latestRequest.amountPaid} · Submitted:{' '}
-                      {formatCourseDateTime(latestRequest.submittedAt)}
+                      Course:{' '}
+                      <span className="font-semibold">
+                        {latestRequest.courseTitle || courseConfig.title}
+                      </span>{' '}
+                      · Requested: {formatCourseDateTime(latestRequest.submittedAt)}
                     </p>
                   )}
                 </div>
@@ -608,17 +611,18 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
                 <div>
                   <p className="font-bold">
                     {effectiveStatus === 'REJECTED'
-                      ? 'Your previous payment verification request was rejected.'
+                      ? 'Your previous NTET enrollment request was rejected.'
                       : effectiveStatus === 'REVOKED'
-                        ? 'Your paid Test Series access has been revoked by the administrator.'
-                        : `Your paid Test Series access expired on ${formatCourseDate(enrollment?.expiryDate)}.`}
+                        ? 'Your NTET course access has been revoked by the administrator.'
+                        : `Your NTET course access expired on ${formatCourseDate(enrollment?.expiryDate)}.`}
                   </p>
                   {enrollment?.adminNote && (
                     <p className="text-xs mt-0.5">Admin Note: {enrollment.adminNote}</p>
                   )}
                   <p className="text-xs opacity-90 mt-0.5">
-                    You can still attempt the 2 FREE – Open Access papers, or submit a fresh ₹
-                    {courseConfig.priceInr} purchase request to unlock the full Test Series.
+                    You can still attempt the 2 FREE – Open Access papers, or click{' '}
+                    <strong>Request NTET Course Access</strong> to submit a fresh enrollment
+                    request.
                   </p>
                 </div>
               </div>

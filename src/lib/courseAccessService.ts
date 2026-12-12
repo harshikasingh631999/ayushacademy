@@ -193,9 +193,11 @@ function mapPaymentRequestDoc(id: string, d: Record<string, unknown>): CoursePay
     id,
     userId: String(d.userId || ''),
     courseId: NTET_COURSE_ID,
+    courseTitle: String(d.courseTitle || DEFAULT_NTET_COURSE_CONFIG.title),
     studentName: String(d.studentName || ''),
     studentEmail: String(d.studentEmail || ''),
     mobileNumber: String(d.mobileNumber || ''),
+    studentMessage: String(d.studentMessage || ''),
     transactionId: String(d.transactionId || ''),
     amountPaid: Number(d.amountPaid) || 0,
     screenshotFileName: String(d.screenshotFileName || ''),
@@ -331,43 +333,41 @@ export async function fetchProtectedScreenshotBlobUrl(fileName: string): Promise
   return URL.createObjectURL(blob);
 }
 
-export async function submitNtetPurchaseRequest(params: {
+export async function submitNtetEnrollmentRequest(params: {
   studentName: string;
-  mobileNumber: string;
-  transactionId: string;
-  amountPaid: number;
-  screenshotFileName: string;
+  courseTitle?: string;
+  studentMessage?: string;
+  mobileNumber?: string;
 }): Promise<{ requestId: string; enrollmentId: string }> {
   const user = auth.currentUser;
   if (!user || !user.email) {
-    throw new Error('Please log in to your student account to submit your purchase request.');
+    throw new Error('Please log in to your student account to submit an enrollment request.');
   }
 
   const uid = user.uid;
   const email = user.email;
   const cleanName = params.studentName.trim().slice(0, 120);
-  const cleanMobile = params.mobileNumber.trim().slice(0, 20);
-  const cleanTxn = params.transactionId.trim().slice(0, 100);
-  const cleanScreenshot = params.screenshotFileName.trim().slice(0, 180);
+  const cleanCourseTitle = (params.courseTitle || DEFAULT_NTET_COURSE_CONFIG.title)
+    .trim()
+    .slice(0, 160);
+  const cleanMessage = (params.studentMessage || '').trim().slice(0, 1000);
+  const cleanMobile = (params.mobileNumber || '').trim().slice(0, 20);
 
   if (cleanName.length < 2) throw new Error('Please enter your full name.');
-  if (cleanMobile.length < 7) throw new Error('Please enter a valid registered mobile number.');
-  if (cleanTxn.length < 4) throw new Error('Please enter a valid Transaction ID / UTR.');
-  if (!cleanScreenshot) throw new Error('Please upload your payment screenshot.');
 
-  // Pre-check existing enrollment to give a friendly message before Firestore rules enforce it
+  // Prevent duplicate pending requests or redundant submissions when already approved
   const existingEnrollment = await fetchMyNtetEnrollment(uid);
   if (existingEnrollment) {
     if (existingEnrollment.accessStatus === 'PENDING') {
       throw new Error(
-        'You already have a pending payment verification request. Please wait for administrator review.'
+        'You already have a pending enrollment request for this course. Please wait for admin approval.'
       );
     }
     if (
       existingEnrollment.accessStatus === 'ACTIVE' &&
       (!existingEnrollment.expiryDate || Date.parse(existingEnrollment.expiryDate) > Date.now())
     ) {
-      throw new Error('Your NTET Homoeopathy course access is already active.');
+      throw new Error('Your NTET course access is already approved and active.');
     }
   }
 
@@ -385,12 +385,14 @@ export async function submitNtetPurchaseRequest(params: {
     batch.set(doc(db, 'coursePaymentRequests', requestId), {
       userId: uid,
       courseId: NTET_COURSE_ID,
+      courseTitle: cleanCourseTitle,
       studentName: cleanName,
       studentEmail: email,
       mobileNumber: cleanMobile,
-      transactionId: cleanTxn,
-      amountPaid: Math.max(0, Math.min(500000, Math.round(Number(params.amountPaid) || 0))),
-      screenshotFileName: cleanScreenshot,
+      studentMessage: cleanMessage,
+      transactionId: '',
+      amountPaid: 0,
+      screenshotFileName: '',
       paymentStatus: 'PENDING',
       adminNote: '',
       validityDays: 0,
@@ -411,7 +413,7 @@ export async function submitNtetPurchaseRequest(params: {
       paymentStatus: 'PENDING',
       accessStatus: 'PENDING',
       latestRequestId: requestId,
-      latestTransactionId: cleanTxn,
+      latestTransactionId: '',
       purchaseDate: serverTimestamp(),
       approvedAt: null,
       approvedBy: '',
@@ -430,7 +432,9 @@ export async function submitNtetPurchaseRequest(params: {
       action: 'SUBMITTED',
       actorUid: uid,
       actorEmail: email,
-      note: `Submitted payment verification request (UTR/Txn: ${cleanTxn})`,
+      note: cleanMessage
+        ? `Requested ${cleanCourseTitle}: ${cleanMessage.slice(0, 380)}`
+        : `Requested manual enrollment for ${cleanCourseTitle}`,
       expiryDate: null,
       createdAt: serverTimestamp(),
     });
@@ -440,6 +444,23 @@ export async function submitNtetPurchaseRequest(params: {
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `coursePaymentRequests/${requestId}`);
   }
+}
+
+export async function submitNtetPurchaseRequest(params: {
+  studentName: string;
+  mobileNumber?: string;
+  transactionId?: string;
+  amountPaid?: number;
+  screenshotFileName?: string;
+  courseTitle?: string;
+  studentMessage?: string;
+}): Promise<{ requestId: string; enrollmentId: string }> {
+  return submitNtetEnrollmentRequest({
+    studentName: params.studentName,
+    courseTitle: params.courseTitle,
+    studentMessage: params.studentMessage,
+    mobileNumber: params.mobileNumber,
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -551,7 +572,7 @@ export async function approvePurchaseRequestAdmin(params: {
       action: 'APPROVED',
       actorUid: adminActor.uid,
       actorEmail: adminActor.email,
-      note: cleanNote || 'Payment verified and NTET Course access activated.',
+      note: cleanNote || 'NTET course enrollment approved and access activated.',
       expiryDate: expiryTs,
       createdAt: serverTimestamp(),
     });
@@ -616,7 +637,7 @@ export async function rejectPurchaseRequestAdmin(params: {
       action: 'REJECTED',
       actorUid: adminActor.uid,
       actorEmail: adminActor.email,
-      note: cleanNote || 'Payment request rejected by administrator.',
+      note: cleanNote || 'NTET course enrollment request rejected by administrator.',
       expiryDate: null,
       createdAt: serverTimestamp(),
     });

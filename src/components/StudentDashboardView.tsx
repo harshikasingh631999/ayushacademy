@@ -11,9 +11,9 @@ import {
   Compass,
   FileText,
   GraduationCap,
-  HelpCircle,
   Lock,
   Play,
+  RefreshCw,
   ShieldCheck,
   SlidersHorizontal,
   Stethoscope,
@@ -22,6 +22,7 @@ import {
   XCircle,
   Zap,
 } from 'lucide-react';
+import { NtetPurchaseModal } from './ntet/NtetPurchaseModal';
 import { useAcademy } from '../context/AcademyContext';
 import { AyushLogoEmblem } from './ThemeControls';
 import {
@@ -37,15 +38,18 @@ import {
   type BhmsProfYear,
 } from '../types/academy';
 import {
+  DEFAULT_NTET_COURSE_CONFIG,
   formatCourseDate,
   getStatusDisplayMeta,
   resolveEffectiveCourseStatus,
+  type CourseConfig,
   type CourseEnrollment,
   type CoursePaymentRequest,
 } from '../types/courseAccess';
 import {
   fetchMyNtetEnrollment,
   fetchMyNtetPaymentRequests,
+  fetchNtetCourseConfig,
 } from '../lib/courseAccessService';
 import {
   fetchMyNtetPerformance,
@@ -307,10 +311,29 @@ export function StudentDashboardView() {
 
   const [ntetEnrollment, setNtetEnrollment] = useState<CourseEnrollment | null>(null);
   const [ntetLatestRequest, setNtetLatestRequest] = useState<CoursePaymentRequest | null>(null);
+  const [ntetCourseConfig, setNtetCourseConfig] = useState<CourseConfig>(DEFAULT_NTET_COURSE_CONFIG);
   const [ntetStatusLoading, setNtetStatusLoading] = useState(false);
   const [ntetPerformance, setNtetPerformance] = useState<NtetMyPerformanceSummary | null>(null);
+  const [enrollmentModalOpen, setEnrollmentModalOpen] = useState(false);
 
   const studentUid = firebaseUser?.uid ?? null;
+
+  const refreshNtetStatus = async () => {
+    if (!studentUid) return;
+    setNtetStatusLoading(true);
+    try {
+      const [enrollmentDoc, requests, cfg] = await Promise.all([
+        fetchMyNtetEnrollment(studentUid).catch(() => null),
+        fetchMyNtetPaymentRequests(studentUid).catch(() => []),
+        fetchNtetCourseConfig().catch(() => DEFAULT_NTET_COURSE_CONFIG),
+      ]);
+      setNtetEnrollment(enrollmentDoc);
+      setNtetLatestRequest(requests[0] ?? null);
+      setNtetCourseConfig(cfg);
+    } finally {
+      setNtetStatusLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (!studentUid) {
@@ -327,14 +350,16 @@ export function StudentDashboardView() {
     Promise.all([
       fetchMyNtetEnrollment(studentUid).catch(() => null),
       fetchMyNtetPaymentRequests(studentUid).catch(() => []),
+      fetchNtetCourseConfig().catch(() => DEFAULT_NTET_COURSE_CONFIG),
       syncMyNtetAttemptsServer()
         .catch(() => ({ syncedCount: 0 }))
         .then(() => fetchMyNtetPerformance().catch(() => null)),
     ])
-      .then(([enrollmentDoc, requests, perf]) => {
+      .then(([enrollmentDoc, requests, cfg, perf]) => {
         if (cancelled) return;
         setNtetEnrollment(enrollmentDoc);
         setNtetLatestRequest(requests[0] ?? null);
+        setNtetCourseConfig(cfg);
         setNtetPerformance(perf);
       })
       .finally(() => {
@@ -859,12 +884,12 @@ export function StudentDashboardView() {
 
         {/* RIGHT SIDEBAR COLUMN */}
         <div className="space-y-5">
-          {/* NTET HOMOEOPATHY COURSE ACCESS CARD */}
+          {/* NTET HOMOEOPATHY COURSE ENROLLMENT & ACCESS STATUS CARD */}
           <section className="bg-white dark:bg-[#14221C] border border-[#E2EFE7] dark:border-[#21362D] rounded-[20px] p-5 sm:p-6 shadow-[0_8px_24px_-12px_rgba(14,72,52,0.08)] space-y-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#5B776B] dark:text-[#8FAEA0]">
-                  NTET Test Series · ₹399 Special Offer
+                  NTET Course Enrollment Status
                 </p>
                 <h2 className="font-display text-base sm:text-lg font-bold text-[#112A22] dark:text-[#ECF5F0] mt-0.5 flex items-center gap-2">
                   {ntetHasActiveAccess ? (
@@ -883,7 +908,7 @@ export function StudentDashboardView() {
               ) : isAdmin ? (
                 <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 shrink-0">
                   <CheckCircle2 className="w-3 h-3" />
-                  Admin Access
+                  Approved
                 </span>
               ) : (
                 <span
@@ -902,24 +927,32 @@ export function StudentDashboardView() {
 
             <div className="rounded-xl bg-[#F7FBF8] dark:bg-[#182A23] border border-[#E4F0E8] dark:border-[#243B32] p-3.5 space-y-2 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[#5B776B] dark:text-[#8FAEA0]">Approval Status</span>
+                <span className="text-[#5B776B] dark:text-[#8FAEA0]">Request Status</span>
                 <span className="font-semibold text-[#112A22] dark:text-[#ECF5F0]">
                   {isAdmin
-                    ? 'Administrator'
-                    : ntetEnrollment?.paymentStatus === 'APPROVED' &&
-                        ntetEffectiveStatus === 'ACTIVE'
+                    ? 'Approved (Admin)'
+                    : ntetEffectiveStatus === 'ACTIVE'
                       ? 'Approved'
                       : ntetEffectiveStatus === 'PENDING'
-                        ? 'Pending Admin Verification'
+                        ? 'Pending Approval'
                         : ntetEffectiveStatus === 'REJECTED'
                           ? 'Rejected'
                           : ntetEffectiveStatus === 'REVOKED'
                             ? 'Access Revoked'
                             : ntetEffectiveStatus === 'EXPIRED'
                               ? 'Validity Expired'
-                              : 'Not Purchased'}
+                              : 'Not Requested'}
                 </span>
               </div>
+
+              {ntetLatestRequest?.courseTitle && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#5B776B] dark:text-[#8FAEA0]">Requested Course</span>
+                  <span className="font-semibold text-[#112A22] dark:text-[#ECF5F0] text-right truncate max-w-[180px]">
+                    {ntetLatestRequest.courseTitle}
+                  </span>
+                </div>
+              )}
 
               {ntetLatestRequest && (
                 <div className="flex items-center justify-between gap-2">
@@ -930,11 +963,20 @@ export function StudentDashboardView() {
                 </div>
               )}
 
+              {!isAdmin && ntetEnrollment?.approvedAt && ntetEffectiveStatus === 'ACTIVE' && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#5B776B] dark:text-[#8FAEA0]">Approved On</span>
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                    {formatCourseDate(ntetEnrollment.approvedAt)}
+                  </span>
+                </div>
+              )}
+
               {!isAdmin && ntetEnrollment && (ntetEffectiveStatus === 'ACTIVE' || ntetEffectiveStatus === 'EXPIRED') && (
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[#5B776B] dark:text-[#8FAEA0] inline-flex items-center gap-1">
                     <CalendarClock className="w-3.5 h-3.5" />
-                    Expiry Date
+                    Access Validity
                   </span>
                   <span className="font-semibold text-[#112A22] dark:text-[#ECF5F0] tabular-nums">
                     {ntetEnrollment.expiryDate
@@ -945,30 +987,20 @@ export function StudentDashboardView() {
               )}
             </div>
 
-            {!isAdmin && !ntetHasActiveAccess && (
-              <div className="rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/60 px-3.5 py-2.5 flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-[11px] font-bold text-amber-900 dark:text-amber-300">
-                    ₹399 Special Offer
-                  </p>
-                  <p className="text-[11px] text-amber-800/90 dark:text-amber-200/90">
-                    1 PYQ &amp; 1 Mock Test FREE – Open Access
-                  </p>
-                </div>
-                <div className="flex items-baseline gap-1.5 shrink-0 tabular-nums">
-                  <span className="text-xs text-slate-400 line-through font-semibold">₹999</span>
-                  <span className="text-lg font-extrabold text-[#0F2744] dark:text-amber-300">
-                    ₹399
-                  </span>
-                </div>
-              </div>
-            )}
-
             {!isAdmin && ntetEffectiveStatus === 'PENDING' && (
               <p className="text-[11.5px] leading-relaxed text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-900/60 rounded-xl px-3 py-2">
-                Your payment is submitted for verification. Course access will be activated after
-                admin approval.
+                Your enrollment request has been submitted successfully. Please wait for admin
+                approval.
               </p>
+            )}
+
+            {!isAdmin && ntetEffectiveStatus === 'REJECTED' && (
+              <div className="text-[11.5px] leading-relaxed text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-900/60 rounded-xl px-3 py-2 space-y-1">
+                <p className="font-semibold">Your previous enrollment request was rejected.</p>
+                {(ntetEnrollment?.adminNote || ntetLatestRequest?.adminNote) && (
+                  <p>Admin Note: {ntetEnrollment?.adminNote || ntetLatestRequest?.adminNote}</p>
+                )}
+              </div>
             )}
 
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
@@ -981,27 +1013,48 @@ export function StudentDashboardView() {
                   Open NTET Course
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
-              ) : (
+              ) : ntetEffectiveStatus === 'PENDING' ? (
                 <button
                   type="button"
                   onClick={() => setActiveView('ntet')}
                   className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-bold text-white bg-[#0F2744] hover:bg-[#16365E] dark:bg-[#B88A2E] dark:hover:bg-[#9E7524] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  {ntetEffectiveStatus === 'PENDING' ? 'Open Free Papers / Status' : 'Purchase Test Series'}
+                  Open Free Papers / NTET
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setEnrollmentModalOpen(true)}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-bold text-white bg-[#0F2744] hover:bg-[#16365E] dark:bg-[#B88A2E] dark:hover:bg-[#9E7524] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Request NTET Course Access
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               )}
 
               <button
                 type="button"
-                onClick={() => setActiveView('contact')}
-                className="inline-flex items-center justify-center gap-1 px-3 py-2.5 text-xs font-semibold text-[#146548] dark:text-[#6EE7B7] bg-white dark:bg-[#162720] border border-[#BFDDC9] dark:border-[#2A4A3C] hover:bg-[#EAF5EE] dark:hover:bg-[#1E382D] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                disabled={ntetStatusLoading}
+                onClick={() => void refreshNtetStatus()}
+                title="Refresh enrollment status"
+                className="inline-flex items-center justify-center gap-1 px-3 py-2.5 text-xs font-semibold text-[#146548] dark:text-[#6EE7B7] bg-white dark:bg-[#162720] border border-[#BFDDC9] dark:border-[#2A4A3C] hover:bg-[#EAF5EE] dark:hover:bg-[#1E382D] rounded-xl transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
               >
-                <HelpCircle className="w-3.5 h-3.5" />
-                Contact Support
+                <RefreshCw className={`w-3.5 h-3.5 ${ntetStatusLoading ? 'animate-spin' : ''}`} />
+                Refresh
               </button>
             </div>
           </section>
+
+          <NtetPurchaseModal
+            open={enrollmentModalOpen}
+            config={ntetCourseConfig}
+            defaultName={profile.fullName}
+            defaultMobile={profile.mobile || ''}
+            studentEmail={profile.email}
+            onClose={() => setEnrollmentModalOpen(false)}
+            onSubmitted={refreshNtetStatus}
+          />
 
           {/* NTET MY PERFORMANCE & ALL INDIA RANK CARD */}
           <section className="bg-white dark:bg-[#14221C] border border-[#E2EFE7] dark:border-[#21362D] rounded-[20px] p-5 sm:p-6 shadow-[0_8px_24px_-12px_rgba(14,72,52,0.08)] space-y-4">

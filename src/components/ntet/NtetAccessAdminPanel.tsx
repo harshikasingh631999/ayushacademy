@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   Ban,
+  BookOpen,
   CalendarClock,
   CheckCircle2,
   Clock,
@@ -9,6 +10,7 @@ import {
   History,
   IndianRupee,
   Loader2,
+  MessageSquare,
   RefreshCw,
   RotateCcw,
   Save,
@@ -47,6 +49,7 @@ interface NtetAccessAdminPanelProps {
   adminUid: string;
   adminEmail: string;
   onNotify?: (message: string) => void;
+  onStatsChanged?: () => void;
 }
 
 type AdminAccessTab = 'requests' | 'enrollments' | 'history' | 'settings';
@@ -67,6 +70,7 @@ export const NtetAccessAdminPanel: React.FC<NtetAccessAdminPanelProps> = ({
   adminUid,
   adminEmail,
   onNotify,
+  onStatsChanged,
 }) => {
   const [tab, setTab] = useState<AdminAccessTab>('requests');
   const [loading, setLoading] = useState(true);
@@ -199,7 +203,7 @@ export const NtetAccessAdminPanel: React.FC<NtetAccessAdminPanelProps> = ({
     return requests.filter((r) => {
       if (reqFilter !== 'ALL' && r.paymentStatus !== reqFilter) return false;
       if (q) {
-        const hay = `${r.studentName} ${r.studentEmail} ${r.mobileNumber} ${r.transactionId}`.toLowerCase();
+        const hay = `${r.studentName} ${r.studentEmail} ${r.courseTitle || ''} ${r.studentMessage || ''} ${r.mobileNumber} ${r.transactionId}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -238,9 +242,10 @@ export const NtetAccessAdminPanel: React.FC<NtetAccessAdminPanelProps> = ({
         adminNote,
       });
       await loadAll();
-      notify('success', `Approved NTET Course access for ${req.studentName} (${req.studentEmail}).`);
+      onStatsChanged?.();
+      notify('success', `Approved NTET course access for ${req.studentName} (${req.studentEmail}).`);
     } catch (err) {
-      notify('error', err instanceof Error ? err.message : 'Failed to approve payment request.');
+      notify('error', err instanceof Error ? err.message : 'Failed to approve enrollment request.');
     } finally {
       setBusyId(null);
     }
@@ -256,12 +261,13 @@ export const NtetAccessAdminPanel: React.FC<NtetAccessAdminPanelProps> = ({
         adminActor: { uid: adminUid, email: adminEmail },
         adminNote:
           adminNote ||
-          'Payment details could not be verified. Please check your UTR/screenshot and resubmit.',
+          'Your enrollment request was rejected by the administrator. Please contact support or submit a new request.',
       });
       await loadAll();
-      notify('success', `Rejected payment request for ${req.studentName}.`);
+      onStatsChanged?.();
+      notify('success', `Rejected enrollment request for ${req.studentName}.`);
     } catch (err) {
-      notify('error', err instanceof Error ? err.message : 'Failed to reject payment request.');
+      notify('error', err instanceof Error ? err.message : 'Failed to reject enrollment request.');
     } finally {
       setBusyId(null);
     }
@@ -279,6 +285,7 @@ export const NtetAccessAdminPanel: React.FC<NtetAccessAdminPanelProps> = ({
       setRevokeConfirmId(null);
       setRevokeNote('');
       await loadAll();
+      onStatsChanged?.();
       notify('success', `Immediately revoked NTET access for ${enrollment.studentName}.`);
     } catch (err) {
       notify('error', err instanceof Error ? err.message : 'Failed to revoke course access.');
@@ -396,7 +403,7 @@ export const NtetAccessAdminPanel: React.FC<NtetAccessAdminPanelProps> = ({
             [
               {
                 id: 'requests',
-                label: `Purchase Requests (${pendingCount} Pending)`,
+                label: `Enrollment Requests (${pendingCount} Pending)`,
                 icon: CheckCircle2,
               },
               {
@@ -404,8 +411,8 @@ export const NtetAccessAdminPanel: React.FC<NtetAccessAdminPanelProps> = ({
                 label: `Enrolled Students (${enrollments.length})`,
                 icon: Users,
               },
-              { id: 'history', label: 'Approval History', icon: History },
-              { id: 'settings', label: 'Fee & Payment Settings', icon: Settings2 },
+              { id: 'history', label: 'Enrollment History', icon: History },
+              { id: 'settings', label: 'Course Access Settings', icon: Settings2 },
             ] as const
           ).map((item) => {
             const Icon = item.icon;
@@ -485,7 +492,13 @@ export const NtetAccessAdminPanel: React.FC<NtetAccessAdminPanelProps> = ({
                           : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                       }`}
                     >
-                      {f === 'ALL' ? 'All' : f.charAt(0) + f.slice(1).toLowerCase()}
+                      {f === 'ALL'
+                        ? 'All'
+                        : f === 'PENDING'
+                          ? 'Pending Approval'
+                          : f === 'APPROVED'
+                            ? 'Approved'
+                            : 'Rejected'}
                     </button>
                   ))}
                 </div>
@@ -496,7 +509,7 @@ export const NtetAccessAdminPanel: React.FC<NtetAccessAdminPanelProps> = ({
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search name, email, mobile, UTR..."
+                    placeholder="Search student, email, course, message..."
                     className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-[#0F2744]"
                   />
                 </div>
@@ -504,7 +517,7 @@ export const NtetAccessAdminPanel: React.FC<NtetAccessAdminPanelProps> = ({
 
               {filteredRequests.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center text-xs text-slate-500 dark:text-slate-400">
-                  No payment requests match the current filter.
+                  No NTET enrollment requests match the current filter.
                 </div>
               ) : (
                 <div className="space-y-3.5">
@@ -518,6 +531,12 @@ export const NtetAccessAdminPanel: React.FC<NtetAccessAdminPanelProps> = ({
                         ? validityDaysByRequestId[req.id]
                         : config.defaultValidityDays;
                     const customDateVal = customExpiryByRequestId[req.id] || '';
+                    const statusLabel =
+                      req.paymentStatus === 'APPROVED'
+                        ? 'Approved'
+                        : req.paymentStatus === 'REJECTED'
+                          ? 'Rejected'
+                          : 'Pending Approval';
 
                     return (
                       <div
@@ -525,7 +544,7 @@ export const NtetAccessAdminPanel: React.FC<NtetAccessAdminPanelProps> = ({
                         className="rounded-2xl bg-white dark:bg-[#13202D] border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-3.5 shadow-sm"
                       >
                         <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
-                          <div className="space-y-1">
+                          <div className="space-y-1.5 min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                                 {req.studentName}
@@ -539,24 +558,34 @@ export const NtetAccessAdminPanel: React.FC<NtetAccessAdminPanelProps> = ({
                                       : 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
                                 }`}
                               >
-                                {req.paymentStatus}
+                                {statusLabel}
                               </span>
                             </div>
 
                             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
-                              <span>{req.studentEmail}</span>
-                              <span>Mobile: {req.mobileNumber}</span>
                               <span>
-                                UTR / Txn:{' '}
-                                <strong className="font-mono text-slate-900 dark:text-white">
-                                  {req.transactionId}
-                                </strong>
+                                <strong>Email:</strong> {req.studentEmail}
                               </span>
-                              <span>Amount: ₹{req.amountPaid.toLocaleString('en-IN')}</span>
+                              <span className="inline-flex items-center gap-1">
+                                <BookOpen className="w-3.5 h-3.5 text-slate-400" />
+                                <strong>Course:</strong> {req.courseTitle || config.title}
+                              </span>
+                              {req.mobileNumber && <span>Mobile: {req.mobileNumber}</span>}
+                              {req.transactionId && (
+                                <span>
+                                  UTR / Txn:{' '}
+                                  <strong className="font-mono text-slate-900 dark:text-white">
+                                    {req.transactionId}
+                                  </strong>
+                                </span>
+                              )}
+                              {req.amountPaid > 0 && (
+                                <span>Amount: ₹{req.amountPaid.toLocaleString('en-IN')}</span>
+                              )}
                             </div>
 
                             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                              Submitted: {formatCourseDateTime(req.submittedAt)}
+                              Request Date: {formatCourseDateTime(req.submittedAt)}
                               {req.reviewedAt && (
                                 <>
                                   {' '}
@@ -565,16 +594,32 @@ export const NtetAccessAdminPanel: React.FC<NtetAccessAdminPanelProps> = ({
                                 </>
                               )}
                             </p>
+
+                            <div className="rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-800 px-3 py-2 text-xs text-slate-700 dark:text-slate-300 flex items-start gap-2">
+                              <MessageSquare className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                              <div>
+                                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                                  Student Message:{' '}
+                                </span>
+                                {req.studentMessage ? (
+                                  <span>{req.studentMessage}</span>
+                                ) : (
+                                  <span className="italic text-slate-400">No message provided</span>
+                                )}
+                              </div>
+                            </div>
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={() => void handleOpenScreenshot(req)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#0F2744] dark:text-amber-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition-colors cursor-pointer self-start shrink-0"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            View Payment Screenshot
-                          </button>
+                          {req.screenshotFileName && (
+                            <button
+                              type="button"
+                              onClick={() => void handleOpenScreenshot(req)}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#0F2744] dark:text-amber-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition-colors cursor-pointer self-start shrink-0"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              View Legacy Receipt
+                            </button>
+                          )}
                         </div>
 
                         {isPending ? (
@@ -582,7 +627,7 @@ export const NtetAccessAdminPanel: React.FC<NtetAccessAdminPanelProps> = ({
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                               <div>
                                 <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                                  Validity Duration (Days · 0 = Lifetime)
+                                  Access Validity (Days · 0 = Lifetime)
                                 </label>
                                 <input
                                   type="number"
@@ -630,7 +675,7 @@ export const NtetAccessAdminPanel: React.FC<NtetAccessAdminPanelProps> = ({
                                       [req.id]: e.target.value,
                                     }))
                                   }
-                                  placeholder="e.g., UPI verified in bank statement"
+                                  placeholder="Optional approval note or rejection reason"
                                   className="w-full px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
                                 />
                               </div>
@@ -644,7 +689,7 @@ export const NtetAccessAdminPanel: React.FC<NtetAccessAdminPanelProps> = ({
                                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 hover:bg-rose-100 rounded-xl transition-colors cursor-pointer disabled:opacity-60"
                               >
                                 <XCircle className="w-3.5 h-3.5" />
-                                Reject Request
+                                Reject
                               </button>
                               <button
                                 type="button"
@@ -657,7 +702,7 @@ export const NtetAccessAdminPanel: React.FC<NtetAccessAdminPanelProps> = ({
                                 ) : (
                                   <CheckCircle2 className="w-3.5 h-3.5" />
                                 )}
-                                Approve &amp; Activate Access
+                                Approve
                               </button>
                             </div>
                           </div>

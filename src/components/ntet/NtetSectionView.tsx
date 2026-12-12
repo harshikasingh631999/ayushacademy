@@ -396,14 +396,14 @@ export const NtetSectionView: React.FC = () => {
           <span className="inline-flex items-center gap-2 font-semibold">
             <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             Admin Preview · 1 PYQ + 1 Mock Test are FREE – Open Access; all remaining tests require
-            ₹{courseConfig.priceInr} Test Series approval.
+            Super Admin enrollment approval.
           </span>
           <button
             type="button"
             onClick={() => setMode('admin')}
             className="font-bold underline hover:text-amber-700 dark:hover:text-amber-100 cursor-pointer"
           >
-            Manage Approvals &amp; Enrollments →
+            Manage NTET Enrollment Requests →
           </button>
         </div>
       )}
