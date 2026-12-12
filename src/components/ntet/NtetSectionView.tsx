@@ -232,7 +232,12 @@ export const NtetSectionView: React.FC = () => {
           answers: payload.answers,
           timeSpentSec: payload.timeSpentSec,
         });
-        saved = await submitNtetAttempt(uid, evaluated);
+        saved = await submitNtetAttempt(
+          uid,
+          evaluated,
+          profile?.fullName || firebaseUser?.displayName || undefined
+        );
+        setLeaderboardRefreshKey((k) => k + 1);
       }
     } else {
       // Guest on FREE open-access paper: local scorecard only (never written to All India Leaderboard)

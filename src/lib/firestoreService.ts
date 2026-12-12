@@ -40,37 +40,71 @@ import {
   INITIAL_TESTS,
 } from '../data/seedCatalog';
 
+const BOOTSTRAPPED_ADMIN_EMAIL = 'harshikasingh631999@gmail.com';
+
 export async function getOrCreateUserProfile(authUser: {
   uid: string;
   email: string | null;
   displayName: string | null;
+  emailVerified?: boolean;
 }): Promise<UserProfile> {
   const path = `users/${authUser.uid}`;
   try {
     const ref = doc(db, 'users', authUser.uid);
     const snap = await getDoc(ref);
+    const isBootstrappedSuperAdmin =
+      authUser.emailVerified === true &&
+      (authUser.email || '').trim().toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL;
+
     if (snap.exists()) {
-      return snap.data() as UserProfile;
+      const existing = snap.data() as UserProfile;
+      if (isBootstrappedSuperAdmin && existing.role !== 'super_admin') {
+        try {
+          await updateDoc(ref, {
+            role: 'super_admin',
+            accountStatus: 'active',
+            onboardingCompleted: true,
+            profYear: 'faculty',
+            profileCompletionPct: 100,
+            updatedAt: serverTimestamp(),
+          });
+          return {
+            ...existing,
+            role: 'super_admin',
+            accountStatus: 'active',
+            onboardingCompleted: true,
+            profYear: 'faculty',
+            profileCompletionPct: 100,
+          };
+        } catch {
+          // Non-fatal; return existing profile if rules/network skip elevation write
+        }
+      }
+      return existing;
     }
 
     const email = (authUser.email || 'student@ayushuniverse.edu').slice(0, 160);
-    // Client-side fallback ALWAYS assigns the least-privileged 'student' role.
-    // Authoritative Super Admin elevation is verified exclusively on the backend (/api/auth/verify-session)
-    // and enforced in Firestore security rules.
+    const cleanName = (authUser.displayName || '').trim();
+    const assignedRole: UserRole = isBootstrappedSuperAdmin ? 'super_admin' : 'student';
+
     const newProfile: UserProfile = {
       uid: authUser.uid,
-      fullName: (authUser.displayName || 'BHMS Student').slice(0, 120),
+      fullName: (
+        cleanName || (isBootstrappedSuperAdmin ? 'Dr. Harshika Singh' : 'BHMS Student')
+      ).slice(0, 120),
       email,
       mobile: '',
-      profYear: 'first_prof',
+      profYear: isBootstrappedSuperAdmin ? 'faculty' : 'first_prof',
       college: '',
       session: '2026-2027',
-      role: 'student',
+      role: assignedRole,
       accountStatus: 'active',
+      statusReason: '',
+      statusUpdatedBy: '',
       studyStreak: 1,
-      onboardingCompleted: false,
+      onboardingCompleted: isBootstrappedSuperAdmin,
       course: 'BHMS',
-      academicStatus: 'first_prof',
+      academicStatus: isBootstrappedSuperAdmin ? 'other' : 'first_prof',
       admissionYear: '',
       expectedCompletionYear: '',
       learningGoals: [],
@@ -78,7 +112,7 @@ export async function getOrCreateUserProfile(authUser: {
       aiapgetTargetYear: '',
       aiapgetPrepLevel: '',
       aiapgetPreferredMode: '',
-      profileCompletionPct: 25,
+      profileCompletionPct: isBootstrappedSuperAdmin ? 100 : 25,
     };
 
     await setDoc(ref, {

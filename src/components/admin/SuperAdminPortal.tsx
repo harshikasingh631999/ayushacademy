@@ -1204,11 +1204,10 @@ export function SuperAdminPortal() {
                                 <td className="py-3 pr-3">
                                   <p className="font-bold text-ink">{s.fullName}</p>
                                   <p className="text-[11px] text-ink-secondary">{s.email}</p>
-                                  {s.college && (
-                                    <p className="text-[10.5px] text-ink-secondary truncate max-w-[220px]">
-                                      {s.college}
-                                    </p>
-                                  )}
+                                  <p className="text-[10.5px] text-ink-secondary">
+                                    Joined {formatShortDate(s.createdAt)}
+                                    {s.college ? ` · ${s.college}` : ''}
+                                  </p>
                                 </td>
                                 <td className="py-3 px-3">
                                   <p className="font-semibold text-ink">{s.course || 'BHMS'}</p>

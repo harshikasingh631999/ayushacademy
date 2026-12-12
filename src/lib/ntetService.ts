@@ -569,7 +569,8 @@ export async function fetchUserNtetAttempts(uid: string | null): Promise<NtetAtt
 
 export async function submitNtetAttempt(
   uid: string | null,
-  attempt: NtetAttempt
+  attempt: NtetAttempt,
+  studentName?: string
 ): Promise<NtetAttempt> {
   const safeAttemptId = sanitizeDocId(attempt.id);
 
@@ -599,6 +600,57 @@ export async function submitNtetAttempt(
           createdAt: serverTimestamp(),
         });
       }
+
+      // Also mirror into ntetLeaderboardEntries so student ranks and Super Admin analytics update live
+      try {
+        const lbRef = doc(db, 'ntetLeaderboardEntries', safeAttemptId);
+        const lbSnap = await getDoc(lbRef);
+        if (!lbSnap.exists()) {
+          const safeMax = Math.max(1, Math.min(3000, Number(attempt.maxScore) || 100));
+          const safeScore = Math.max(-1500, Math.min(safeMax, Number(attempt.score) || 0));
+          const pct = Math.round(Math.max(0, Math.min(100, (safeScore / safeMax) * 100)) * 100) / 100;
+          const safeYear =
+            attempt.examYear >= 2015 && attempt.examYear <= 2040
+              ? attempt.examYear
+              : new Date().getFullYear();
+          const safeDuration = Math.max(60, Math.min(21600, Number(attempt.totalDurationSec) || 7200));
+          const safeTime = Math.max(0, Math.min(21600, Math.round(Number(attempt.timeSpentSec) || 0)));
+          const cleanName = (
+            studentName ||
+            auth.currentUser.displayName ||
+            auth.currentUser.email?.split('@')[0] ||
+            'BHMS Student'
+          )
+            .trim()
+            .slice(0, 120) || 'BHMS Student';
+
+          await setDoc(lbRef, {
+            attemptId: safeAttemptId,
+            userId: uid,
+            studentName: cleanName,
+            testId: sanitizeDocId(attempt.testId),
+            testTitle: attempt.testTitle.slice(0, 180),
+            category: attempt.category,
+            examYear: safeYear,
+            score: safeScore,
+            maxScore: safeMax,
+            percentage: pct,
+            correctCount: Math.max(0, Math.min(500, Math.round(attempt.correctCount))),
+            incorrectCount: Math.max(0, Math.min(500, Math.round(attempt.incorrectCount))),
+            unattemptedCount: Math.max(0, Math.min(500, Math.round(attempt.unattemptedCount))),
+            accuracy: Math.round(Math.max(0, Math.min(100, Number(attempt.accuracy) || 0)) * 100) / 100,
+            timeSpentSec: safeTime,
+            totalDurationSec: safeDuration,
+            status: 'completed',
+            verifiedByServer: false,
+            serverSig: '',
+            submittedAt: serverTimestamp(),
+          });
+        }
+      } catch {
+        // Non-fatal if leaderboard entry already exists or rules reject duplicate
+      }
+
       await clearNtetSession(uid, attempt.testId);
       return { ...attempt, id: safeAttemptId };
     } catch (err) {

@@ -1,4 +1,9 @@
 import { auth } from './firebase';
+import {
+  fetchMyNtetPerformanceFromFirestore,
+  fetchNtetAdminAnalyticsFromFirestore,
+  fetchNtetLeaderboardFromFirestore,
+} from './superAdminFirestoreFallback';
 import type {
   NtetAdminAnalyticsResponse,
   NtetLeaderboardResponse,
@@ -54,18 +59,22 @@ export async function submitNtetAttemptServer(params: {
 export async function syncMyNtetAttemptsServer(): Promise<{ syncedCount: number }> {
   const token = await auth.currentUser?.getIdToken();
   if (!token) return { syncedCount: 0 };
-  const res = await fetch('/api/ntet/sync-my-attempts', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
-  });
-  if (!res.ok) {
+  try {
+    const res = await fetch('/api/ntet/sync-my-attempts', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    });
+    if (!res.ok) {
+      return { syncedCount: 0 };
+    }
+    const payload = await parseJsonBody<{ syncedCount?: number }>(res);
+    return { syncedCount: typeof payload?.syncedCount === 'number' ? payload.syncedCount : 0 };
+  } catch {
     return { syncedCount: 0 };
   }
-  const payload = await parseJsonBody<{ syncedCount?: number }>(res);
-  return { syncedCount: typeof payload?.syncedCount === 'number' ? payload.syncedCount : 0 };
 }
 
 export async function fetchNtetLeaderboard(params: {
@@ -81,41 +90,71 @@ export async function fetchNtetLeaderboard(params: {
     qs.set('search', params.search.trim());
   }
 
-  const res = await fetch(`/api/ntet/leaderboard?${qs.toString()}`, {
-    method: 'GET',
-    headers,
-  });
-  const payload = await parseJsonBody<NtetLeaderboardResponse>(res);
-  if (!res.ok || !payload || !Array.isArray(payload.entries)) {
-    throw new Error(payload?.error || 'Unable to load All India Leaderboard.');
+  try {
+    const res = await fetch(`/api/ntet/leaderboard?${qs.toString()}`, {
+      method: 'GET',
+      headers,
+    });
+    const payload = await parseJsonBody<NtetLeaderboardResponse>(res);
+    if (res.ok && payload && Array.isArray(payload.entries)) {
+      return payload as NtetLeaderboardResponse;
+    }
+    if (payload && (res.status === 401 || res.status === 403)) {
+      throw new Error(payload.error || 'Authentication required for leaderboard.');
+    }
+    return await fetchNtetLeaderboardFromFirestore(params);
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('Authentication required')) {
+      throw err;
+    }
+    return await fetchNtetLeaderboardFromFirestore(params);
   }
-  return payload as NtetLeaderboardResponse;
 }
 
 export async function fetchMyNtetPerformance(): Promise<NtetMyPerformanceSummary> {
   const headers = await getRequiredBearerHeaders();
-  const res = await fetch('/api/ntet/my-performance', {
-    method: 'GET',
-    headers,
-  });
-  const payload = await parseJsonBody<NtetMyPerformanceSummary>(res);
-  if (!res.ok || !payload || !Array.isArray(payload.recentTestRanks)) {
-    throw new Error(payload?.error || 'Unable to load your NTET performance summary.');
+  try {
+    const res = await fetch('/api/ntet/my-performance', {
+      method: 'GET',
+      headers,
+    });
+    const payload = await parseJsonBody<NtetMyPerformanceSummary>(res);
+    if (res.ok && payload && Array.isArray(payload.recentTestRanks)) {
+      return payload as NtetMyPerformanceSummary;
+    }
+    if (payload && (res.status === 401 || res.status === 403)) {
+      throw new Error(payload.error || 'Authentication required for performance summary.');
+    }
+    return await fetchMyNtetPerformanceFromFirestore();
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('Authentication required')) {
+      throw err;
+    }
+    return await fetchMyNtetPerformanceFromFirestore();
   }
-  return payload as NtetMyPerformanceSummary;
 }
 
 export async function fetchNtetAdminAnalytics(): Promise<NtetAdminAnalyticsResponse> {
   const headers = await getRequiredBearerHeaders();
-  const res = await fetch('/api/ntet/admin/analytics', {
-    method: 'GET',
-    headers,
-  });
-  const payload = await parseJsonBody<NtetAdminAnalyticsResponse>(res);
-  if (!res.ok || !payload || !payload.summary || !Array.isArray(payload.availableTests)) {
-    throw new Error(payload?.error || 'Unable to load admin NTET ranking analytics.');
+  try {
+    const res = await fetch('/api/ntet/admin/analytics', {
+      method: 'GET',
+      headers,
+    });
+    const payload = await parseJsonBody<NtetAdminAnalyticsResponse>(res);
+    if (res.ok && payload && payload.summary && Array.isArray(payload.availableTests)) {
+      return payload as NtetAdminAnalyticsResponse;
+    }
+    if (payload && (res.status === 401 || res.status === 403)) {
+      throw new Error(payload.error || 'Administrator access required.');
+    }
+    return await fetchNtetAdminAnalyticsFromFirestore();
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('Administrator access required')) {
+      throw err;
+    }
+    return await fetchNtetAdminAnalyticsFromFirestore();
   }
-  return payload as NtetAdminAnalyticsResponse;
 }
 
 export function formatDurationShort(totalSeconds: number): string {

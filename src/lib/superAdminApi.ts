@@ -1,5 +1,16 @@
 import { auth } from './firebase';
 import { getOrCreateUserProfile } from './firestoreService';
+import {
+  deleteAdminAnnouncementInFirestore,
+  fetchAdminAnnouncementsFromFirestore,
+  fetchAdminSiteSettingsFromFirestore,
+  fetchPlatformOverviewFromFirestore,
+  fetchPublicSiteConfigFromFirestore,
+  fetchStudentDetailFromFirestore,
+  saveAdminAnnouncementInFirestore,
+  saveAdminSiteSettingsInFirestore,
+  updateStudentAccountStatusInFirestore,
+} from './superAdminFirestoreFallback';
 import type { AccountStatus, SiteAnnouncement, UserRole, WebsiteSettings } from '../types/academy';
 import {
   DEFAULT_PUBLIC_SITE_CONFIG,
@@ -42,6 +53,13 @@ async function parseJsonObject<T>(res: Response): Promise<(Partial<T> & { error?
   }
 }
 
+class ExplicitServerAuthError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ExplicitServerAuthError';
+  }
+}
+
 async function buildFirestoreFallbackSession(
   displayName?: string
 ): Promise<VerifiedSessionResponse> {
@@ -57,6 +75,7 @@ async function buildFirestoreFallbackSession(
     uid: user.uid,
     email: user.email,
     displayName: displayName || user.displayName,
+    emailVerified: user.emailVerified === true,
   });
 
   const accountStatus: AccountStatus = isBootstrappedSuperAdmin
@@ -105,15 +124,12 @@ export async function verifySessionWithServer(
     if (res.ok && data && typeof data.uid === 'string') {
       return data as VerifiedSessionResponse;
     }
-    // Respect explicit backend auth rejections when the API server is active and returned JSON
     if (data && (res.status === 401 || res.status === 403)) {
-      throw new Error(data.error || 'Authentication was rejected by the server.');
+      throw new ExplicitServerAuthError(data.error || 'Authentication was rejected by the server.');
     }
-    // On static SPA hosting (e.g. Cloudflare Pages returning 404/405 or HTML), fall back to
-    // Firebase Auth + Firestore profile verification (still enforced server-side by firestore.rules)
     return await buildFirestoreFallbackSession(displayName);
   } catch (err) {
-    if (err instanceof Error && err.message.includes('rejected by the server')) {
+    if (err instanceof ExplicitServerAuthError) {
       throw err;
     }
     return await buildFirestoreFallbackSession(displayName);
@@ -123,39 +139,58 @@ export async function verifySessionWithServer(
 export async function fetchPublicSiteConfig(): Promise<PublicSiteConfigResponse> {
   try {
     const res = await fetch('/api/site/public-config');
-    if (!res.ok) {
-      return normalizePublicSiteConfig(DEFAULT_PUBLIC_SITE_CONFIG);
-    }
     const data = await parseJsonObject<PublicSiteConfigResponse>(res);
-    if (!data || !data.settings || typeof data.settings !== 'object') {
-      return normalizePublicSiteConfig(DEFAULT_PUBLIC_SITE_CONFIG);
+    if (res.ok && data && data.settings && typeof data.settings === 'object') {
+      return normalizePublicSiteConfig(data);
     }
-    return normalizePublicSiteConfig(data);
+    return await fetchPublicSiteConfigFromFirestore();
   } catch {
-    return normalizePublicSiteConfig(DEFAULT_PUBLIC_SITE_CONFIG);
+    return await fetchPublicSiteConfigFromFirestore().catch(() =>
+      normalizePublicSiteConfig(DEFAULT_PUBLIC_SITE_CONFIG)
+    );
   }
 }
 
 export async function fetchSuperAdminOverviewAnalytics(): Promise<SuperAdminOverviewAnalytics> {
   const headers = await getBearerHeaders(false);
-  const res = await fetch('/api/admin/overview-analytics', { headers });
-  const data = await parseJsonObject<SuperAdminOverviewAnalytics>(res);
-  if (!res.ok || !data || !data.metrics) {
-    throw new Error(data?.error || 'Failed to load platform analytics.');
+  try {
+    const res = await fetch('/api/admin/overview-analytics', { headers });
+    const data = await parseJsonObject<SuperAdminOverviewAnalytics>(res);
+    if (res.ok && data && data.metrics) {
+      return data as SuperAdminOverviewAnalytics;
+    }
+    if (data && (res.status === 401 || res.status === 403)) {
+      throw new ExplicitServerAuthError(data.error || 'Administrator access required.');
+    }
+    return await fetchPlatformOverviewFromFirestore();
+  } catch (err) {
+    if (err instanceof ExplicitServerAuthError) {
+      throw err;
+    }
+    return await fetchPlatformOverviewFromFirestore();
   }
-  return data as SuperAdminOverviewAnalytics;
 }
 
 export async function fetchSuperAdminStudentDetail(uid: string): Promise<SuperAdminStudentDetail> {
   const headers = await getBearerHeaders(false);
-  const res = await fetch(`/api/admin/students/${encodeURIComponent(uid)}/performance`, {
-    headers,
-  });
-  const data = await parseJsonObject<SuperAdminStudentDetail>(res);
-  if (!res.ok || !data || !data.profile) {
-    throw new Error(data?.error || 'Failed to load student performance details.');
+  try {
+    const res = await fetch(`/api/admin/students/${encodeURIComponent(uid)}/performance`, {
+      headers,
+    });
+    const data = await parseJsonObject<SuperAdminStudentDetail>(res);
+    if (res.ok && data && data.profile) {
+      return data as SuperAdminStudentDetail;
+    }
+    if (data && (res.status === 401 || res.status === 403)) {
+      throw new ExplicitServerAuthError(data.error || 'Administrator access required.');
+    }
+    return await fetchStudentDetailFromFirestore(uid);
+  } catch (err) {
+    if (err instanceof ExplicitServerAuthError) {
+      throw err;
+    }
+    return await fetchStudentDetailFromFirestore(uid);
   }
-  return data as SuperAdminStudentDetail;
 }
 
 export async function updateStudentAccountStatus(
@@ -164,36 +199,56 @@ export async function updateStudentAccountStatus(
   reason = ''
 ): Promise<{ ok: boolean; targetUid: string; accountStatus: AccountStatus; reason: string }> {
   const headers = await getBearerHeaders(false);
-  const res = await fetch(`/api/admin/students/${encodeURIComponent(uid)}/status`, {
-    method: 'PATCH',
-    headers,
-    body: JSON.stringify({ accountStatus, reason }),
-  });
-  const data = await parseJsonObject<{
-    ok?: boolean;
-    targetUid?: string;
-    accountStatus?: AccountStatus;
-    reason?: string;
-  }>(res);
-  if (!res.ok || !data) {
-    throw new Error(data?.error || 'Failed to update student account status.');
+  try {
+    const res = await fetch(`/api/admin/students/${encodeURIComponent(uid)}/status`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ accountStatus, reason }),
+    });
+    const data = await parseJsonObject<{
+      ok?: boolean;
+      targetUid?: string;
+      accountStatus?: AccountStatus;
+      reason?: string;
+    }>(res);
+    if (res.ok && data) {
+      return {
+        ok: Boolean(data.ok),
+        targetUid: data.targetUid || uid,
+        accountStatus: data.accountStatus || accountStatus,
+        reason: data.reason || '',
+      };
+    }
+    if (data && (res.status === 401 || res.status === 403)) {
+      throw new ExplicitServerAuthError(data.error || 'Administrator access required.');
+    }
+    return await updateStudentAccountStatusInFirestore(uid, accountStatus, reason);
+  } catch (err) {
+    if (err instanceof ExplicitServerAuthError) {
+      throw err;
+    }
+    return await updateStudentAccountStatusInFirestore(uid, accountStatus, reason);
   }
-  return {
-    ok: Boolean(data.ok),
-    targetUid: data.targetUid || uid,
-    accountStatus: data.accountStatus || accountStatus,
-    reason: data.reason || '',
-  };
 }
 
 export async function fetchAdminAnnouncements(): Promise<SiteAnnouncement[]> {
   const headers = await getBearerHeaders(false);
-  const res = await fetch('/api/admin/announcements', { headers });
-  const data = await parseJsonObject<{ announcements?: SiteAnnouncement[] }>(res);
-  if (!res.ok || !data) {
-    throw new Error(data?.error || 'Failed to load announcements.');
+  try {
+    const res = await fetch('/api/admin/announcements', { headers });
+    const data = await parseJsonObject<{ announcements?: SiteAnnouncement[] }>(res);
+    if (res.ok && data && Array.isArray(data.announcements)) {
+      return data.announcements;
+    }
+    if (data && (res.status === 401 || res.status === 403)) {
+      throw new ExplicitServerAuthError(data.error || 'Administrator access required.');
+    }
+    return await fetchAdminAnnouncementsFromFirestore();
+  } catch (err) {
+    if (err instanceof ExplicitServerAuthError) {
+      throw err;
+    }
+    return await fetchAdminAnnouncementsFromFirestore();
   }
-  return Array.isArray(data.announcements) ? data.announcements : [];
 }
 
 export async function saveAdminAnnouncement(payload: {
@@ -205,54 +260,95 @@ export async function saveAdminAnnouncement(payload: {
   active: boolean;
 }): Promise<SiteAnnouncement> {
   const headers = await getBearerHeaders(false);
-  const res = await fetch('/api/admin/announcements', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(payload),
-  });
-  const data = await parseJsonObject<{ announcement?: SiteAnnouncement }>(res);
-  if (!res.ok || !data?.announcement) {
-    throw new Error(data?.error || 'Failed to save announcement.');
+  try {
+    const res = await fetch('/api/admin/announcements', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+    });
+    const data = await parseJsonObject<{ announcement?: SiteAnnouncement }>(res);
+    if (res.ok && data?.announcement) {
+      return data.announcement;
+    }
+    if (data && (res.status === 401 || res.status === 403)) {
+      throw new ExplicitServerAuthError(data.error || 'Administrator access required.');
+    }
+    return await saveAdminAnnouncementInFirestore(payload);
+  } catch (err) {
+    if (err instanceof ExplicitServerAuthError) {
+      throw err;
+    }
+    return await saveAdminAnnouncementInFirestore(payload);
   }
-  return data.announcement;
 }
 
 export async function deleteAdminAnnouncement(id: string): Promise<void> {
   const headers = await getBearerHeaders(false);
-  const res = await fetch(`/api/admin/announcements/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-    headers,
-  });
-  if (!res.ok) {
+  try {
+    const res = await fetch(`/api/admin/announcements/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers,
+    });
     const data = await parseJsonObject<Record<string, unknown>>(res);
-    throw new Error(data?.error || 'Failed to delete announcement.');
+    if (res.ok && (data || res.status === 204)) {
+      return;
+    }
+    if (data && (res.status === 401 || res.status === 403)) {
+      throw new ExplicitServerAuthError(data.error || 'Administrator access required.');
+    }
+    await deleteAdminAnnouncementInFirestore(id);
+  } catch (err) {
+    if (err instanceof ExplicitServerAuthError) {
+      throw err;
+    }
+    await deleteAdminAnnouncementInFirestore(id);
   }
 }
 
 export async function fetchAdminSiteSettings(): Promise<WebsiteSettings> {
   const headers = await getBearerHeaders(false);
-  const res = await fetch('/api/admin/site-settings', { headers });
-  const data = await parseJsonObject<{ settings?: WebsiteSettings }>(res);
-  if (!res.ok || !data?.settings) {
-    throw new Error(data?.error || 'Failed to load website settings.');
+  try {
+    const res = await fetch('/api/admin/site-settings', { headers });
+    const data = await parseJsonObject<{ settings?: WebsiteSettings }>(res);
+    if (res.ok && data?.settings) {
+      return normalizeWebsiteSettings(data.settings);
+    }
+    if (data && (res.status === 401 || res.status === 403)) {
+      throw new ExplicitServerAuthError(data.error || 'Administrator access required.');
+    }
+    return await fetchAdminSiteSettingsFromFirestore();
+  } catch (err) {
+    if (err instanceof ExplicitServerAuthError) {
+      throw err;
+    }
+    return await fetchAdminSiteSettingsFromFirestore();
   }
-  return normalizeWebsiteSettings(data.settings);
 }
 
 export async function saveAdminSiteSettings(
   payload: Partial<WebsiteSettings>
 ): Promise<WebsiteSettings> {
   const headers = await getBearerHeaders(false);
-  const res = await fetch('/api/admin/site-settings', {
-    method: 'PUT',
-    headers,
-    body: JSON.stringify(payload),
-  });
-  const data = await parseJsonObject<{ settings?: WebsiteSettings }>(res);
-  if (!res.ok || !data?.settings) {
-    throw new Error(data?.error || 'Failed to save website settings.');
+  try {
+    const res = await fetch('/api/admin/site-settings', {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(payload),
+    });
+    const data = await parseJsonObject<{ settings?: WebsiteSettings }>(res);
+    if (res.ok && data?.settings) {
+      return normalizeWebsiteSettings(data.settings);
+    }
+    if (data && (res.status === 401 || res.status === 403)) {
+      throw new ExplicitServerAuthError(data.error || 'Administrator access required.');
+    }
+    return await saveAdminSiteSettingsInFirestore(payload);
+  } catch (err) {
+    if (err instanceof ExplicitServerAuthError) {
+      throw err;
+    }
+    return await saveAdminSiteSettingsInFirestore(payload);
   }
-  return normalizeWebsiteSettings(data.settings);
 }
 
 /**

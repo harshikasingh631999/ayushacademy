@@ -664,6 +664,7 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
           uid: user.uid,
           email: user.email,
           displayName: options?.displayNameOverride || user.displayName,
+          emailVerified: user.emailVerified === true,
         });
         const mergedProfile: UserProfile = {
           ...prof,
