@@ -975,7 +975,8 @@ export function WorkspaceShell({
 
         <main className="flex-1 px-4 sm:px-7 py-6 print-container">
           <div className="max-w-[1220px] mx-auto w-full">
-            {publicSiteConfig?.settings.bannerEnabled &&
+            {publicSiteConfig?.settings?.bannerEnabled === true &&
+              typeof publicSiteConfig?.settings?.bannerText === 'string' &&
               publicSiteConfig.settings.bannerText.trim().length > 0 && (
                 <div className="mb-4 px-4 py-2.5 rounded-xl bg-[#EAF6EE] dark:bg-[#142A21] border border-[#C8E4D2] dark:border-[#244436] text-xs font-medium text-[#114231] dark:text-[#CBEAD9] flex items-center justify-between gap-3 no-print">
                   <span>{publicSiteConfig.settings.bannerText}</span>

@@ -1955,30 +1955,34 @@ STRICT INTEGRITY RULES:
 
   // Public site configuration & active announcements (no admin secrets or PII)
   app.get('/api/site/public-config', async (_req, res) => {
+    const fallbackConfig = {
+      settings: {
+        id: 'main',
+        bannerEnabled: false,
+        bannerText: '',
+        maintenanceNotice: '',
+        showNtetSection: true,
+        showAiapgetSection: true,
+        showUniversityPyqsSection: true,
+        showClinicalCasesSection: true,
+        supportEmail: 'support@ayushuniverse.edu',
+        supportPhone: '',
+        updatedBy: 'system',
+      },
+      announcements: [],
+    };
     if (!firebaseConfig) {
-      return res.status(503).json({ error: 'Firebase configuration is unavailable on the server.' });
+      return res.json(fallbackConfig);
     }
     try {
       const data = await fetchPublicSiteConfig(firebaseConfig);
       res.setHeader('Cache-Control', 'public, max-age=30');
-      return res.json(data);
-    } catch {
       return res.json({
-        settings: {
-          id: 'main',
-          bannerEnabled: false,
-          bannerText: '',
-          maintenanceNotice: '',
-          showNtetSection: true,
-          showAiapgetSection: true,
-          showUniversityPyqsSection: true,
-          showClinicalCasesSection: true,
-          supportEmail: 'support@ayushuniverse.edu',
-          supportPhone: '',
-          updatedBy: 'system',
-        },
-        announcements: [],
+        settings: { ...fallbackConfig.settings, ...(data?.settings || {}) },
+        announcements: Array.isArray(data?.announcements) ? data.announcements : [],
       });
+    } catch {
+      return res.json(fallbackConfig);
     }
   });
 

@@ -1,11 +1,17 @@
 import { auth } from './firebase';
-import type { AccountStatus, SiteAnnouncement, WebsiteSettings } from '../types/academy';
-import type {
-  PublicSiteConfigResponse,
-  SuperAdminOverviewAnalytics,
-  SuperAdminStudentDetail,
-  VerifiedSessionResponse,
+import { getOrCreateUserProfile } from './firestoreService';
+import type { AccountStatus, SiteAnnouncement, UserRole, WebsiteSettings } from '../types/academy';
+import {
+  DEFAULT_PUBLIC_SITE_CONFIG,
+  normalizePublicSiteConfig,
+  normalizeWebsiteSettings,
+  type PublicSiteConfigResponse,
+  type SuperAdminOverviewAnalytics,
+  type SuperAdminStudentDetail,
+  type VerifiedSessionResponse,
 } from '../types/superAdmin';
+
+const BOOTSTRAPPED_SUPER_ADMIN_EMAIL = 'harshikasingh631999@gmail.com';
 
 async function getBearerHeaders(forceRefresh = false): Promise<Record<string, string>> {
   const user = auth.currentUser;
@@ -22,43 +28,122 @@ async function getBearerHeaders(forceRefresh = false): Promise<Record<string, st
   };
 }
 
+async function parseJsonObject<T>(res: Response): Promise<(Partial<T> & { error?: string }) | null> {
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.toLowerCase().includes('application/json')) {
+    return null;
+  }
+  try {
+    const parsed = await res.json();
+    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed as Partial<T> & { error?: string };
+  } catch {
+    return null;
+  }
+}
+
+async function buildFirestoreFallbackSession(
+  displayName?: string
+): Promise<VerifiedSessionResponse> {
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Authentication required. Please sign in.');
+  }
+  const email = (user.email || '').trim().toLowerCase();
+  const isBootstrappedSuperAdmin =
+    user.emailVerified === true && email === BOOTSTRAPPED_SUPER_ADMIN_EMAIL;
+
+  const profile = await getOrCreateUserProfile({
+    uid: user.uid,
+    email: user.email,
+    displayName: displayName || user.displayName,
+  });
+
+  const accountStatus: AccountStatus = isBootstrappedSuperAdmin
+    ? 'active'
+    : profile.accountStatus === 'suspended' || profile.accountStatus === 'blocked'
+      ? profile.accountStatus
+      : 'active';
+
+  const role: UserRole = isBootstrappedSuperAdmin
+    ? 'super_admin'
+    : profile.role || 'student';
+
+  const isActive = accountStatus === 'active';
+  const isSuperAdmin = isBootstrappedSuperAdmin || (isActive && role === 'super_admin');
+  const isAdmin =
+    isSuperAdmin || (isActive && (role === 'super_admin' || role === 'content_manager'));
+  const isFacultyOrAdmin = isAdmin || (isActive && role === 'faculty');
+
+  return {
+    uid: user.uid,
+    email,
+    emailVerified: user.emailVerified === true,
+    role,
+    isSuperAdmin,
+    isAdmin,
+    isFacultyOrAdmin,
+    accountStatus,
+    statusReason: profile.statusReason || '',
+    redirectView: isSuperAdmin ? 'admin' : 'dashboard',
+  };
+}
+
 export async function verifySessionWithServer(
   displayName?: string
 ): Promise<VerifiedSessionResponse> {
   const headers = await getBearerHeaders(false);
-  const res = await fetch('/api/auth/verify-session', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      displayName: displayName ? displayName.trim().slice(0, 120) : undefined,
-    }),
-  });
-  const data = (await res.json().catch(() => ({}))) as VerifiedSessionResponse & { error?: string };
-  if (!res.ok) {
-    throw new Error(data.error || 'Unable to verify session with server.');
+  try {
+    const res = await fetch('/api/auth/verify-session', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        displayName: displayName ? displayName.trim().slice(0, 120) : undefined,
+      }),
+    });
+    const data = await parseJsonObject<VerifiedSessionResponse>(res);
+    if (res.ok && data && typeof data.uid === 'string') {
+      return data as VerifiedSessionResponse;
+    }
+    // Respect explicit backend auth rejections when the API server is active and returned JSON
+    if (data && (res.status === 401 || res.status === 403)) {
+      throw new Error(data.error || 'Authentication was rejected by the server.');
+    }
+    // On static SPA hosting (e.g. Cloudflare Pages returning 404/405 or HTML), fall back to
+    // Firebase Auth + Firestore profile verification (still enforced server-side by firestore.rules)
+    return await buildFirestoreFallbackSession(displayName);
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('rejected by the server')) {
+      throw err;
+    }
+    return await buildFirestoreFallbackSession(displayName);
   }
-  return data;
 }
 
 export async function fetchPublicSiteConfig(): Promise<PublicSiteConfigResponse> {
-  const res = await fetch('/api/site/public-config');
-  const data = (await res.json().catch(() => ({}))) as PublicSiteConfigResponse & { error?: string };
-  if (!res.ok) {
-    throw new Error(data.error || 'Failed to load website settings.');
+  try {
+    const res = await fetch('/api/site/public-config');
+    if (!res.ok) {
+      return normalizePublicSiteConfig(DEFAULT_PUBLIC_SITE_CONFIG);
+    }
+    const data = await parseJsonObject<PublicSiteConfigResponse>(res);
+    if (!data || !data.settings || typeof data.settings !== 'object') {
+      return normalizePublicSiteConfig(DEFAULT_PUBLIC_SITE_CONFIG);
+    }
+    return normalizePublicSiteConfig(data);
+  } catch {
+    return normalizePublicSiteConfig(DEFAULT_PUBLIC_SITE_CONFIG);
   }
-  return data;
 }
 
 export async function fetchSuperAdminOverviewAnalytics(): Promise<SuperAdminOverviewAnalytics> {
   const headers = await getBearerHeaders(false);
   const res = await fetch('/api/admin/overview-analytics', { headers });
-  const data = (await res.json().catch(() => ({}))) as SuperAdminOverviewAnalytics & {
-    error?: string;
-  };
-  if (!res.ok) {
-    throw new Error(data.error || 'Failed to load platform analytics.');
+  const data = await parseJsonObject<SuperAdminOverviewAnalytics>(res);
+  if (!res.ok || !data || !data.metrics) {
+    throw new Error(data?.error || 'Failed to load platform analytics.');
   }
-  return data;
+  return data as SuperAdminOverviewAnalytics;
 }
 
 export async function fetchSuperAdminStudentDetail(uid: string): Promise<SuperAdminStudentDetail> {
@@ -66,13 +151,11 @@ export async function fetchSuperAdminStudentDetail(uid: string): Promise<SuperAd
   const res = await fetch(`/api/admin/students/${encodeURIComponent(uid)}/performance`, {
     headers,
   });
-  const data = (await res.json().catch(() => ({}))) as SuperAdminStudentDetail & {
-    error?: string;
-  };
-  if (!res.ok) {
-    throw new Error(data.error || 'Failed to load student performance details.');
+  const data = await parseJsonObject<SuperAdminStudentDetail>(res);
+  if (!res.ok || !data || !data.profile) {
+    throw new Error(data?.error || 'Failed to load student performance details.');
   }
-  return data;
+  return data as SuperAdminStudentDetail;
 }
 
 export async function updateStudentAccountStatus(
@@ -86,15 +169,14 @@ export async function updateStudentAccountStatus(
     headers,
     body: JSON.stringify({ accountStatus, reason }),
   });
-  const data = (await res.json().catch(() => ({}))) as {
+  const data = await parseJsonObject<{
     ok?: boolean;
     targetUid?: string;
     accountStatus?: AccountStatus;
     reason?: string;
-    error?: string;
-  };
-  if (!res.ok) {
-    throw new Error(data.error || 'Failed to update student account status.');
+  }>(res);
+  if (!res.ok || !data) {
+    throw new Error(data?.error || 'Failed to update student account status.');
   }
   return {
     ok: Boolean(data.ok),
@@ -107,12 +189,9 @@ export async function updateStudentAccountStatus(
 export async function fetchAdminAnnouncements(): Promise<SiteAnnouncement[]> {
   const headers = await getBearerHeaders(false);
   const res = await fetch('/api/admin/announcements', { headers });
-  const data = (await res.json().catch(() => ({}))) as {
-    announcements?: SiteAnnouncement[];
-    error?: string;
-  };
-  if (!res.ok) {
-    throw new Error(data.error || 'Failed to load announcements.');
+  const data = await parseJsonObject<{ announcements?: SiteAnnouncement[] }>(res);
+  if (!res.ok || !data) {
+    throw new Error(data?.error || 'Failed to load announcements.');
   }
   return Array.isArray(data.announcements) ? data.announcements : [];
 }
@@ -131,12 +210,9 @@ export async function saveAdminAnnouncement(payload: {
     headers,
     body: JSON.stringify(payload),
   });
-  const data = (await res.json().catch(() => ({}))) as {
-    announcement?: SiteAnnouncement;
-    error?: string;
-  };
-  if (!res.ok || !data.announcement) {
-    throw new Error(data.error || 'Failed to save announcement.');
+  const data = await parseJsonObject<{ announcement?: SiteAnnouncement }>(res);
+  if (!res.ok || !data?.announcement) {
+    throw new Error(data?.error || 'Failed to save announcement.');
   }
   return data.announcement;
 }
@@ -148,22 +224,19 @@ export async function deleteAdminAnnouncement(id: string): Promise<void> {
     headers,
   });
   if (!res.ok) {
-    const data = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(data.error || 'Failed to delete announcement.');
+    const data = await parseJsonObject<Record<string, unknown>>(res);
+    throw new Error(data?.error || 'Failed to delete announcement.');
   }
 }
 
 export async function fetchAdminSiteSettings(): Promise<WebsiteSettings> {
   const headers = await getBearerHeaders(false);
   const res = await fetch('/api/admin/site-settings', { headers });
-  const data = (await res.json().catch(() => ({}))) as {
-    settings?: WebsiteSettings;
-    error?: string;
-  };
-  if (!res.ok || !data.settings) {
-    throw new Error(data.error || 'Failed to load website settings.');
+  const data = await parseJsonObject<{ settings?: WebsiteSettings }>(res);
+  if (!res.ok || !data?.settings) {
+    throw new Error(data?.error || 'Failed to load website settings.');
   }
-  return data.settings;
+  return normalizeWebsiteSettings(data.settings);
 }
 
 export async function saveAdminSiteSettings(
@@ -175,14 +248,11 @@ export async function saveAdminSiteSettings(
     headers,
     body: JSON.stringify(payload),
   });
-  const data = (await res.json().catch(() => ({}))) as {
-    settings?: WebsiteSettings;
-    error?: string;
-  };
-  if (!res.ok || !data.settings) {
-    throw new Error(data.error || 'Failed to save website settings.');
+  const data = await parseJsonObject<{ settings?: WebsiteSettings }>(res);
+  if (!res.ok || !data?.settings) {
+    throw new Error(data?.error || 'Failed to save website settings.');
   }
-  return data.settings;
+  return normalizeWebsiteSettings(data.settings);
 }
 
 /**

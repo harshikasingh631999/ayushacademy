@@ -122,3 +122,63 @@ export interface PublicSiteConfigResponse {
   settings: WebsiteSettings;
   announcements: SiteAnnouncement[];
 }
+
+export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {
+  id: 'main',
+  bannerEnabled: false,
+  bannerText: '',
+  maintenanceNotice: '',
+  showNtetSection: true,
+  showAiapgetSection: true,
+  showUniversityPyqsSection: true,
+  showClinicalCasesSection: true,
+  supportEmail: 'support@ayushuniverse.edu',
+  supportPhone: '',
+  updatedBy: 'system',
+};
+
+export const DEFAULT_PUBLIC_SITE_CONFIG: PublicSiteConfigResponse = {
+  settings: DEFAULT_WEBSITE_SETTINGS,
+  announcements: [],
+};
+
+export function normalizeWebsiteSettings(
+  raw?: Partial<WebsiteSettings> | null
+): WebsiteSettings {
+  if (!raw || typeof raw !== 'object') {
+    return { ...DEFAULT_WEBSITE_SETTINGS };
+  }
+  return {
+    id: typeof raw.id === 'string' && raw.id.trim() ? raw.id : 'main',
+    bannerEnabled: raw.bannerEnabled === true,
+    bannerText: typeof raw.bannerText === 'string' ? raw.bannerText : '',
+    maintenanceNotice: typeof raw.maintenanceNotice === 'string' ? raw.maintenanceNotice : '',
+    showNtetSection: raw.showNtetSection !== false,
+    showAiapgetSection: raw.showAiapgetSection !== false,
+    showUniversityPyqsSection: raw.showUniversityPyqsSection !== false,
+    showClinicalCasesSection: raw.showClinicalCasesSection !== false,
+    supportEmail:
+      typeof raw.supportEmail === 'string' && raw.supportEmail.trim()
+        ? raw.supportEmail
+        : DEFAULT_WEBSITE_SETTINGS.supportEmail,
+    supportPhone: typeof raw.supportPhone === 'string' ? raw.supportPhone : '',
+    updatedBy: typeof raw.updatedBy === 'string' ? raw.updatedBy : 'system',
+    updatedAt: raw.updatedAt,
+  };
+}
+
+export function normalizePublicSiteConfig(
+  raw?: Partial<PublicSiteConfigResponse> | null
+): PublicSiteConfigResponse {
+  if (!raw || typeof raw !== 'object') {
+    return {
+      settings: { ...DEFAULT_WEBSITE_SETTINGS },
+      announcements: [],
+    };
+  }
+  return {
+    settings: normalizeWebsiteSettings(raw.settings),
+    announcements: Array.isArray(raw.announcements) ? raw.announcements : [],
+  };
+}
+

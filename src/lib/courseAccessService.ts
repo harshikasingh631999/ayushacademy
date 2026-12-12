@@ -130,18 +130,36 @@ export async function saveNtetCourseConfigAdmin(
 }
 
 export async function fetchPublicNtetOverview(): Promise<PublicNtetOverview> {
-  const res = await fetch('/api/ntet/public-overview');
-  if (!res.ok) {
+  const fallback: PublicNtetOverview = {
+    courseId: NTET_COURSE_ID,
+    totalTests: 6,
+    pyqCount: 3,
+    mockCount: 3,
+    totalQuestions: 600,
+    modules: [],
+  };
+  try {
+    const res = await fetch('/api/ntet/public-overview');
+    const contentType = res.headers.get('content-type') || '';
+    if (!res.ok || !contentType.toLowerCase().includes('application/json')) {
+      return fallback;
+    }
+    const raw = (await res.json()) as Partial<PublicNtetOverview> | null;
+    if (!raw || typeof raw !== 'object') {
+      return fallback;
+    }
     return {
       courseId: NTET_COURSE_ID,
-      totalTests: 6,
-      pyqCount: 3,
-      mockCount: 3,
-      totalQuestions: 600,
-      modules: [],
+      totalTests: typeof raw.totalTests === 'number' ? raw.totalTests : fallback.totalTests,
+      pyqCount: typeof raw.pyqCount === 'number' ? raw.pyqCount : fallback.pyqCount,
+      mockCount: typeof raw.mockCount === 'number' ? raw.mockCount : fallback.mockCount,
+      totalQuestions:
+        typeof raw.totalQuestions === 'number' ? raw.totalQuestions : fallback.totalQuestions,
+      modules: Array.isArray(raw.modules) ? raw.modules : [],
     };
+  } catch {
+    return fallback;
   }
-  return (await res.json()) as PublicNtetOverview;
 }
 
 // ---------------------------------------------------------------------------

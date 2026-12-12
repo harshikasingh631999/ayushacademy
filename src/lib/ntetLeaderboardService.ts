@@ -18,6 +18,20 @@ async function getRequiredBearerHeaders(): Promise<Record<string, string>> {
   };
 }
 
+async function parseJsonBody<T>(res: Response): Promise<(Partial<T> & { error?: string }) | null> {
+  const ct = res.headers.get('content-type') || '';
+  if (!ct.toLowerCase().includes('application/json')) {
+    return null;
+  }
+  try {
+    const parsed = await res.json();
+    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed as Partial<T> & { error?: string };
+  } catch {
+    return null;
+  }
+}
+
 export async function submitNtetAttemptServer(params: {
   attemptId: string;
   testId: string;
@@ -30,11 +44,11 @@ export async function submitNtetAttemptServer(params: {
     headers,
     body: JSON.stringify(params),
   });
-  const payload = (await res.json().catch(() => ({}))) as NtetSubmitResponse & { error?: string };
-  if (!res.ok) {
-    throw new Error(payload.error || 'Failed to submit and grade NTET exam on server.');
+  const payload = await parseJsonBody<NtetSubmitResponse>(res);
+  if (!res.ok || !payload || !payload.attempt) {
+    throw new Error(payload?.error || 'Failed to submit and grade NTET exam on server.');
   }
-  return payload;
+  return payload as NtetSubmitResponse;
 }
 
 export async function syncMyNtetAttemptsServer(): Promise<{ syncedCount: number }> {
@@ -50,7 +64,8 @@ export async function syncMyNtetAttemptsServer(): Promise<{ syncedCount: number 
   if (!res.ok) {
     return { syncedCount: 0 };
   }
-  return (await res.json().catch(() => ({ syncedCount: 0 }))) as { syncedCount: number };
+  const payload = await parseJsonBody<{ syncedCount?: number }>(res);
+  return { syncedCount: typeof payload?.syncedCount === 'number' ? payload.syncedCount : 0 };
 }
 
 export async function fetchNtetLeaderboard(params: {
@@ -70,13 +85,11 @@ export async function fetchNtetLeaderboard(params: {
     method: 'GET',
     headers,
   });
-  const payload = (await res.json().catch(() => ({}))) as NtetLeaderboardResponse & {
-    error?: string;
-  };
-  if (!res.ok) {
-    throw new Error(payload.error || 'Unable to load All India Leaderboard.');
+  const payload = await parseJsonBody<NtetLeaderboardResponse>(res);
+  if (!res.ok || !payload || !Array.isArray(payload.entries)) {
+    throw new Error(payload?.error || 'Unable to load All India Leaderboard.');
   }
-  return payload;
+  return payload as NtetLeaderboardResponse;
 }
 
 export async function fetchMyNtetPerformance(): Promise<NtetMyPerformanceSummary> {
@@ -85,13 +98,11 @@ export async function fetchMyNtetPerformance(): Promise<NtetMyPerformanceSummary
     method: 'GET',
     headers,
   });
-  const payload = (await res.json().catch(() => ({}))) as NtetMyPerformanceSummary & {
-    error?: string;
-  };
-  if (!res.ok) {
-    throw new Error(payload.error || 'Unable to load your NTET performance summary.');
+  const payload = await parseJsonBody<NtetMyPerformanceSummary>(res);
+  if (!res.ok || !payload || !Array.isArray(payload.recentTestRanks)) {
+    throw new Error(payload?.error || 'Unable to load your NTET performance summary.');
   }
-  return payload;
+  return payload as NtetMyPerformanceSummary;
 }
 
 export async function fetchNtetAdminAnalytics(): Promise<NtetAdminAnalyticsResponse> {
@@ -100,13 +111,11 @@ export async function fetchNtetAdminAnalytics(): Promise<NtetAdminAnalyticsRespo
     method: 'GET',
     headers,
   });
-  const payload = (await res.json().catch(() => ({}))) as NtetAdminAnalyticsResponse & {
-    error?: string;
-  };
-  if (!res.ok) {
-    throw new Error(payload.error || 'Unable to load admin NTET ranking analytics.');
+  const payload = await parseJsonBody<NtetAdminAnalyticsResponse>(res);
+  if (!res.ok || !payload || !payload.summary || !Array.isArray(payload.availableTests)) {
+    throw new Error(payload?.error || 'Unable to load admin NTET ranking analytics.');
   }
-  return payload;
+  return payload as NtetAdminAnalyticsResponse;
 }
 
 export function formatDurationShort(totalSeconds: number): string {

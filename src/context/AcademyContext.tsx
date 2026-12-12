@@ -10,7 +10,13 @@ import {
   updateProfile,
   type User,
 } from 'firebase/auth';
-import { auth, googleProvider, sanitizeDocId, testFirestoreConnection } from '../lib/firebase';
+import {
+  auth,
+  authPersistenceReady,
+  googleProvider,
+  sanitizeDocId,
+  testFirestoreConnection,
+} from '../lib/firebase';
 import {
   deleteStudentProgressItem,
   fetchAiapgetPapers,
@@ -75,9 +81,11 @@ import {
   fetchPublicSiteConfig,
   verifySessionWithServer,
 } from '../lib/superAdminApi';
-import type {
-  PublicSiteConfigResponse,
-  VerifiedSessionResponse,
+import {
+  DEFAULT_PUBLIC_SITE_CONFIG,
+  normalizePublicSiteConfig,
+  type PublicSiteConfigResponse,
+  type VerifiedSessionResponse,
 } from '../types/superAdmin';
 
 export interface StudentProfileUpdatePayload {
@@ -138,15 +146,29 @@ function mapFirebaseAuthError(err: unknown): string {
       return 'Sign-in window was closed before completing login. Please try again.';
     case 'auth/cancelled-popup-request':
       return 'Another sign-in popup was already open. Please try clicking again.';
-    case 'auth/unauthorized-domain':
-      return 'This domain is not yet authorized in Firebase Authentication. Add the current hostname under Firebase Console → Authentication → Settings → Authorized domains.';
+    case 'auth/unauthorized-domain': {
+      const host =
+        typeof window !== 'undefined' && window.location?.hostname
+          ? window.location.hostname
+          : 'this domain';
+      return `The domain "${host}" is not yet authorized in Firebase Authentication. Add "${host}" under Firebase Console → Authentication → Settings → Authorized domains.`;
+    }
+    case 'auth/account-exists-with-different-credential':
+      return 'An account already exists with this email using a different sign-in method. Please sign in with the method you originally used.';
+    case 'auth/missing-password':
+      return 'Please enter your password to continue.';
+    case 'auth/invalid-api-key':
+    case 'auth/app-not-authorized':
+      return 'Firebase Authentication configuration is not authorized for this app. Please verify the Firebase project settings.';
+    case 'auth/internal-error':
+      return 'Authentication service encountered a temporary error. Please refresh and try again.';
     case 'auth/network-request-failed':
       return 'Network error while connecting to authentication service. Please check your internet connection and try again.';
     case 'auth/operation-not-allowed':
       return 'Email & Password sign-in is not yet enabled in Firebase Console. Please use "Continue with Google" above, or enable Email/Password under Firebase Console → Authentication → Sign-in method.';
     default:
       if (rawMessage.includes('PASSWORD_LOGIN_DISABLED')) {
-        return 'Email & Password sign-in is not yet enabled in Firebase Console. Please use "Continue with Google" above.';
+        return 'Email & Password sign-in is not yet enabled in Firebase Console. Please use "Continue with Google" above, or enable Email/Password under Firebase Console → Authentication → Sign-in method.';
       }
       return rawMessage || 'Authentication failed. Please try again.';
   }
@@ -157,7 +179,7 @@ interface AcademyContextValue {
   firebaseUser: User | null;
   profile: UserProfile | null;
   verifiedSession: VerifiedSessionResponse | null;
-  publicSiteConfig: PublicSiteConfigResponse | null;
+  publicSiteConfig: PublicSiteConfigResponse;
   accountBlockedMessage: string | null;
   clearAccountBlockedMessage: () => void;
   refreshPublicSiteConfig: () => Promise<void>;
@@ -236,7 +258,9 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [verifiedSession, setVerifiedSession] = useState<VerifiedSessionResponse | null>(null);
-  const [publicSiteConfig, setPublicSiteConfig] = useState<PublicSiteConfigResponse | null>(null);
+  const [publicSiteConfig, setPublicSiteConfig] = useState<PublicSiteConfigResponse>(
+    () => normalizePublicSiteConfig(DEFAULT_PUBLIC_SITE_CONFIG)
+  );
   const [accountBlockedMessage, setAccountBlockedMessage] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
   const [catalogLoading, setCatalogLoading] = useState(true);
@@ -292,7 +316,7 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
   const refreshPublicSiteConfig = useCallback(async () => {
     try {
       const config = await fetchPublicSiteConfig();
-      setPublicSiteConfig(config);
+      setPublicSiteConfig(normalizePublicSiteConfig(config));
     } catch {
       // Keep default site config gracefully on transient errors
     }
@@ -693,6 +717,7 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
     async (options?: { suppressErrorToast?: boolean }): Promise<AuthActionResult> => {
       setAuthLoading(true);
       try {
+        await authPersistenceReady;
         const result = await signInWithPopup(auth, googleProvider);
         await completeAuthenticatedSession(result.user, { welcomePrefix: 'Signed in as' });
         return { ok: true };
@@ -713,6 +738,7 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
     async (email: string, password: string): Promise<AuthActionResult> => {
       setAuthLoading(true);
       try {
+        await authPersistenceReady;
         const result = await signInWithEmailAndPassword(auth, email.trim(), password);
         await completeAuthenticatedSession(result.user, { welcomePrefix: 'Welcome back,' });
         return { ok: true };
@@ -729,6 +755,7 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
     async (fullName: string, email: string, password: string): Promise<AuthActionResult> => {
       setAuthLoading(true);
       try {
+        await authPersistenceReady;
         const cleanName = fullName.trim().slice(0, 120);
         const result = await createUserWithEmailAndPassword(auth, email.trim(), password);
         try {
