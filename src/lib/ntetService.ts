@@ -51,15 +51,7 @@ const SEED_PAPER_ID_SET = new Set([
   'ntet_2026_original_paper',
 ]);
 
-async function getBearerAuthHeaders(): Promise<Record<string, string>> {
-  const token = await auth.currentUser?.getIdToken();
-  if (!token) {
-    throw new Error('Please sign in with an approved account to access the NTET Homoeopathy course.');
-  }
-  return {
-    Authorization: `Bearer ${token}`,
-  };
-}
+const BOOTSTRAPPED_SUPER_ADMIN_EMAIL = 'harshikasingh631999@gmail.com';
 
 async function getOptionalBearerAuthHeaders(): Promise<Record<string, string>> {
   try {
@@ -71,22 +63,105 @@ async function getOptionalBearerAuthHeaders(): Promise<Record<string, string>> {
   }
 }
 
+async function parseJsonObjectSafe<T>(res: Response): Promise<(Partial<T> & { error?: string }) | null> {
+  const ct = res.headers.get('content-type') || '';
+  if (!ct.toLowerCase().includes('application/json')) {
+    return null;
+  }
+  try {
+    const parsed = await res.json();
+    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed as Partial<T> & { error?: string };
+  } catch {
+    return null;
+  }
+}
+
+async function loadBuiltInSeedTests(): Promise<NtetTest[]> {
+  const mod = await import('../data/ntetSeedPapers');
+  return Array.isArray(mod.NTET_SEED_TESTS) ? mod.NTET_SEED_TESTS : [];
+}
+
+async function hasClientVerifiedNtetAccess(): Promise<boolean> {
+  const user = auth.currentUser;
+  if (!user) return false;
+
+  const email = (user.email || '').trim().toLowerCase();
+  if (user.emailVerified === true && email === BOOTSTRAPPED_SUPER_ADMIN_EMAIL) {
+    return true;
+  }
+
+  try {
+    const userSnap = await getDoc(doc(db, 'users', user.uid));
+    if (userSnap.exists()) {
+      const u = userSnap.data();
+      const role = typeof u.role === 'string' ? u.role : 'student';
+      const status = typeof u.accountStatus === 'string' ? u.accountStatus : 'active';
+      if (status === 'suspended' || status === 'blocked') {
+        return false;
+      }
+      if (role === 'super_admin' || role === 'content_manager') {
+        return true;
+      }
+    }
+  } catch {
+    // Continue to enrollment check
+  }
+
+  try {
+    const enrollSnap = await getDoc(doc(db, 'courseEnrollments', `${user.uid}__ntet_homoeopathy`));
+    if (!enrollSnap.exists()) return false;
+    const e = enrollSnap.data();
+    if (e.accessStatus !== 'ACTIVE') return false;
+    if (e.expiryDate instanceof Timestamp) {
+      return e.expiryDate.toMillis() > Date.now();
+    }
+    if (typeof e.expiryDate === 'string' && e.expiryDate.trim()) {
+      const expMs = new Date(e.expiryDate).getTime();
+      if (!Number.isNaN(expMs)) return expMs > Date.now();
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function fetchNtetTests(includeAdminDrafts = false): Promise<NtetTestMeta[]> {
   const map = new Map<string, NtetTestMeta>();
 
   // 1. Fetch verified built-in NTET catalog METADATA ONLY (zero questions/keys/explanations)
-  const headers = await getOptionalBearerAuthHeaders();
-  const serverRes = await fetch('/api/ntet/tests', { headers });
-  if (!serverRes.ok) {
-    const errPayload = (await serverRes.json().catch(() => ({}))) as { error?: string };
-    throw new Error(errPayload.error || 'Unable to load NTET Homoeopathy test catalog.');
+  //    Try backend API first; if unavailable (e.g., static SPA hosting on ayushuniverse.in),
+  //    fall back seamlessly to the verified built-in NTET paper catalog.
+  let loadedFromApi = false;
+  try {
+    const headers = await getOptionalBearerAuthHeaders();
+    const serverRes = await fetch('/api/ntet/tests', { headers });
+    const serverData = await parseJsonObjectSafe<{ tests?: NtetTestMeta[] }>(serverRes);
+    if (serverRes.ok && serverData && Array.isArray(serverData.tests) && serverData.tests.length > 0) {
+      for (const seedMeta of serverData.tests) {
+        map.set(seedMeta.id, {
+          ...seedMeta,
+          isFree: seedMeta.isFree === true || isFreeNtetTest(seedMeta.id),
+        });
+      }
+      loadedFromApi = true;
+    }
+  } catch (err) {
+    console.warn('NTET API catalog unavailable, loading verified built-in catalog:', err);
   }
-  const serverData = (await serverRes.json()) as { tests?: NtetTestMeta[] };
-  for (const seedMeta of Array.isArray(serverData.tests) ? serverData.tests : []) {
-    map.set(seedMeta.id, {
-      ...seedMeta,
-      isFree: seedMeta.isFree === true || isFreeNtetTest(seedMeta.id),
-    });
+
+  if (!loadedFromApi) {
+    const seedTests = await loadBuiltInSeedTests();
+    for (const seed of seedTests) {
+      if (!includeAdminDrafts && seed.status !== 'published' && seed.status !== 'upcoming') {
+        continue;
+      }
+      const { questions: _questions, ...meta } = seed;
+      map.set(meta.id, {
+        ...meta,
+        isFree: isFreeNtetTest(meta.id),
+      });
+    }
   }
 
   // 2. Merge admin-uploaded or customized Firestore test metadata (questions subcollection stays locked)
@@ -185,30 +260,67 @@ export async function fetchNtetTestQuestions(testId: string): Promise<NtetQuesti
       });
     }
   } catch {
-    // Non-existent Firestore subcollection falls through to server-verified seed paper API
+    // Non-existent Firestore subcollection falls through to verified seed paper loader
   }
 
-  // 2. Fetch protected built-in paper from server API:
-  //    - Free open-access papers (1 PYQ + 1 Mock) work without login/purchase
-  //    - Paid Test Series papers strictly require Bearer token + active admin-approved enrollment
-  const headers = isFreeNtetTest(testId)
-    ? await getOptionalBearerAuthHeaders()
-    : await getBearerAuthHeaders();
-  const res = await fetch(`/api/ntet/tests/${encodeURIComponent(testId)}/questions`, { headers });
-  if (!res.ok) {
-    const errPayload = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(
-      errPayload.error ||
-        'This test is locked. Unlock with the NTET Homoeopathy Test Series (₹399 Special Offer).'
-    );
-  }
-  const data = (await res.json()) as { questions?: NtetQuestion[] };
-  return Array.isArray(data.questions)
-    ? data.questions.map((q) => ({
+  // 2. Try protected backend API first (enforced when Express server is running)
+  class ExplicitNtetApiError extends Error {}
+  const isFreePaper = isFreeNtetTest(testId);
+  try {
+    const headers = await getOptionalBearerAuthHeaders();
+    const res = await fetch(`/api/ntet/tests/${encodeURIComponent(testId)}/questions`, { headers });
+    const data = await parseJsonObjectSafe<{ questions?: NtetQuestion[] }>(res);
+    if (res.ok && data && Array.isArray(data.questions)) {
+      return data.questions.map((q) => ({
         ...q,
         options: [...q.options] as [string, string, string, string],
-      }))
-    : [];
+      }));
+    }
+    if (
+      data &&
+      typeof data.error === 'string' &&
+      (res.status === 401 || res.status === 403 || res.status === 404)
+    ) {
+      throw new ExplicitNtetApiError(data.error);
+    }
+  } catch (err) {
+    if (err instanceof ExplicitNtetApiError) {
+      throw err;
+    }
+    // Non-JSON / network error (e.g. static SPA hosting): fall through to Step 3
+  }
+
+  // 3. Static SPA fallback: load verified built-in NTET paper with strict Firestore access check
+  const seedTests = await loadBuiltInSeedTests();
+  const found = seedTests.find((t) => t.id === testId);
+  if (!found) {
+    throw new Error('NTET test paper not found.');
+  }
+
+  if (isFreePaper && found.status === 'published') {
+    return found.questions.map((q) => ({
+      ...q,
+      options: [...q.options] as [string, string, string, string],
+    }));
+  }
+
+  if (!auth.currentUser) {
+    throw new Error(
+      'Please sign in and request NTET Course Access to unlock this test paper.'
+    );
+  }
+
+  const authorized = await hasClientVerifiedNtetAccess();
+  if (!authorized) {
+    throw new Error(
+      'This test is locked. Request NTET Course Access and wait for Super Admin approval to unlock.'
+    );
+  }
+
+  return found.questions.map((q) => ({
+    ...q,
+    options: [...q.options] as [string, string, string, string],
+  }));
 }
 
 export async function saveNtetTestWithQuestions(

@@ -97,8 +97,11 @@ export const NtetSectionView: React.FC = () => {
         fetchNtetCourseConfig().catch(() => DEFAULT_NTET_COURSE_CONFIG),
         uid ? fetchMyNtetEnrollment(uid).catch(() => null) : Promise.resolve(null),
         uid ? fetchMyNtetPaymentRequests(uid).catch(() => []) : Promise.resolve([]),
-        fetchNtetTests(isAdmin),
-        fetchUserNtetAttempts(uid),
+        fetchNtetTests(isAdmin).catch((err) => {
+          console.error('Failed fetching NTET tests:', err);
+          return [];
+        }),
+        fetchUserNtetAttempts(uid).catch(() => []),
       ]);
 
       setCourseConfig(configRes);
@@ -136,20 +139,18 @@ export const NtetSectionView: React.FC = () => {
 
   const handleOpenPurchase = useCallback(() => {
     if (!firebaseUser) {
-      showToast(
-        `Please log in or sign up to purchase the NTET Homoeopathy Test Series (₹${courseConfig.priceInr}).`
-      );
+      showToast('Please log in or sign up to request NTET Course Access.');
       openAuthModal('login', { stayOnCurrentView: true });
       return;
     }
     if (effectiveStatus === 'PENDING') {
       showToast(
-        'Your payment is already submitted for verification. Course access will be activated after admin approval.'
+        'Your enrollment request is pending Super Admin approval. Course access will unlock automatically once approved.'
       );
       return;
     }
     setPurchaseModalOpen(true);
-  }, [courseConfig.priceInr, effectiveStatus, firebaseUser, showToast, openAuthModal]);
+  }, [effectiveStatus, firebaseUser, showToast, openAuthModal]);
 
   const handleStartTest = async (test: NtetTestMeta) => {
     if (!canAccessTestId(test.id, test.isFree)) {
@@ -182,7 +183,7 @@ export const NtetSectionView: React.FC = () => {
       showToast(
         err instanceof Error
           ? err.message
-          : `This test is locked. Unlock with the NTET Test Series (₹${courseConfig.priceInr} Special Offer).`
+          : 'This test is locked. Request NTET Course Access and wait for Super Admin approval to unlock.'
       );
       await loadData();
     } finally {
@@ -272,7 +273,7 @@ export const NtetSectionView: React.FC = () => {
   const handleReviewAttempt = async (attempt: NtetAttempt) => {
     if (!canAccessTestId(attempt.testId)) {
       showToast(
-        `Unlock with the NTET Test Series (₹${courseConfig.priceInr}) to access paid answer keys and explanations.`
+        'Request NTET Course Access and wait for Super Admin approval to view answer keys and explanations for locked papers.'
       );
       handleOpenPurchase();
       return;

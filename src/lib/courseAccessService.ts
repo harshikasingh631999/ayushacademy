@@ -129,25 +129,54 @@ export async function saveNtetCourseConfigAdmin(
   }
 }
 
+async function buildBuiltInPublicOverview(): Promise<PublicNtetOverview> {
+  try {
+    const { NTET_SEED_TESTS } = await import('../data/ntetSeedPapers');
+    const modules = NTET_SEED_TESTS.filter((t) => t.status === 'published').map((t) => ({
+      id: t.id,
+      title: t.title,
+      category: t.category,
+      examYear: t.examYear,
+      totalQuestions: t.totalQuestions,
+      totalMarks: t.totalMarks,
+      durationMins: t.durationMins,
+      status: t.status,
+    }));
+    const pyqCount = modules.filter((m) => m.category === 'previous_year').length;
+    const mockCount = modules.filter((m) => m.category !== 'previous_year').length;
+    const totalQuestions = modules.reduce((acc, m) => acc + m.totalQuestions, 0);
+    return {
+      courseId: NTET_COURSE_ID,
+      totalTests: modules.length,
+      pyqCount,
+      mockCount,
+      totalQuestions,
+      modules,
+    };
+  } catch {
+    return {
+      courseId: NTET_COURSE_ID,
+      totalTests: 8,
+      pyqCount: 3,
+      mockCount: 5,
+      totalQuestions: 754,
+      modules: [],
+    };
+  }
+}
+
 export async function fetchPublicNtetOverview(): Promise<PublicNtetOverview> {
-  const fallback: PublicNtetOverview = {
-    courseId: NTET_COURSE_ID,
-    totalTests: 6,
-    pyqCount: 3,
-    mockCount: 3,
-    totalQuestions: 600,
-    modules: [],
-  };
   try {
     const res = await fetch('/api/ntet/public-overview');
     const contentType = res.headers.get('content-type') || '';
     if (!res.ok || !contentType.toLowerCase().includes('application/json')) {
-      return fallback;
+      return await buildBuiltInPublicOverview();
     }
     const raw = (await res.json()) as Partial<PublicNtetOverview> | null;
-    if (!raw || typeof raw !== 'object') {
-      return fallback;
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.modules) || raw.modules.length === 0) {
+      return await buildBuiltInPublicOverview();
     }
+    const fallback = await buildBuiltInPublicOverview();
     return {
       courseId: NTET_COURSE_ID,
       totalTests: typeof raw.totalTests === 'number' ? raw.totalTests : fallback.totalTests,
@@ -155,10 +184,10 @@ export async function fetchPublicNtetOverview(): Promise<PublicNtetOverview> {
       mockCount: typeof raw.mockCount === 'number' ? raw.mockCount : fallback.mockCount,
       totalQuestions:
         typeof raw.totalQuestions === 'number' ? raw.totalQuestions : fallback.totalQuestions,
-      modules: Array.isArray(raw.modules) ? raw.modules : [],
+      modules: raw.modules,
     };
   } catch {
-    return fallback;
+    return await buildBuiltInPublicOverview();
   }
 }
 
