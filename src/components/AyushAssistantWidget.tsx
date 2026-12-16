@@ -36,6 +36,12 @@ const QUICK_PROMPTS = [
 ] as const;
 
 const VIEW_LABELS: Partial<Record<AppView, string>> = {
+  'course-first-bhms': 'First BHMS + AIAPGET Integrated Program',
+  'course-second-bhms': 'Second BHMS + AIAPGET Integrated Program',
+  'course-third-bhms': 'Third BHMS + AIAPGET Integrated Program',
+  'course-final-bhms': 'Final BHMS + AIAPGET Integrated Program',
+  'course-bhms-bridge': 'BHMS Bridge Course + AIAPGET Booster',
+  'course-aiapget': 'Complete AIAPGET Target Preparation Program',
   cbdc: 'Explore Curriculum',
   notes: 'Open Study Notes',
   'university-pyqs': 'University Exam PYQs',

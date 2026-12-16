@@ -38,6 +38,12 @@ export function slugifySegment(value: string): string {
 
 const VIEW_TO_PATH: Record<AppView, string> = {
   home: '/',
+  'course-first-bhms': '/courses/first-bhms',
+  'course-second-bhms': '/courses/second-bhms',
+  'course-third-bhms': '/courses/third-bhms',
+  'course-final-bhms': '/courses/final-bhms',
+  'course-bhms-bridge': '/courses/bhms-bridge-booster',
+  'course-aiapget': '/courses/aiapget',
   dashboard: '/dashboard',
   profile: '/my-profile',
   programs: '/bhms-curriculum',

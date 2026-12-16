@@ -1412,18 +1412,143 @@ STRICT INTEGRITY RULES:
     'ntet_mock_test_1',
   ]);
 
-  app.get('/api/ntet/public-overview', (_req, res) => {
-    const modules = NTET_SEED_TESTS.filter((t) => t.status === 'published').map((t) => ({
-      id: t.id,
-      title: t.title,
-      category: t.category,
-      examYear: t.examYear,
-      totalQuestions: t.totalQuestions,
-      totalMarks: t.totalMarks,
-      durationMins: t.durationMins,
-      status: t.status,
-      isFree: FREE_NTET_TEST_IDS.has(t.id),
-    }));
+  interface NtetLockOverride {
+    isFree?: boolean;
+    status?: string;
+    deleted?: boolean;
+  }
+
+  async function fetchFirestoreNtetLockOverrides(
+    idToken?: string
+  ): Promise<Map<string, NtetLockOverride>> {
+    const overrides = new Map<string, NtetLockOverride>();
+    if (!firebaseConfig) return overrides;
+    try {
+      const dbId = firebaseConfig.firestoreDatabaseId || '(default)';
+      const runQueryUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(firebaseConfig.projectId)}/databases/${encodeURIComponent(dbId)}/documents:runQuery?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (idToken) headers.Authorization = `Bearer ${idToken}`;
+
+      const structuredQuery = idToken
+        ? {
+            from: [{ collectionId: 'ntetTests' }],
+            limit: 120,
+          }
+        : {
+            from: [{ collectionId: 'ntetTests' }],
+            where: {
+              fieldFilter: {
+                field: { fieldPath: 'status' },
+                op: 'IN',
+                value: {
+                  arrayValue: {
+                    values: [{ stringValue: 'published' }, { stringValue: 'upcoming' }],
+                  },
+                },
+              },
+            },
+            limit: 120,
+          };
+
+      const res = await fetch(runQueryUrl, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ structuredQuery }),
+        signal: AbortSignal.timeout(4000),
+      });
+      if (!res.ok) return overrides;
+      const rows = (await res.json()) as Array<{
+        document?: {
+          name?: string;
+          fields?: {
+            isFree?: { booleanValue?: boolean };
+            status?: { stringValue?: string };
+            deleted?: { booleanValue?: boolean };
+          };
+        };
+      }>;
+      for (const row of rows) {
+        const docName = row.document?.name;
+        if (!docName) continue;
+        const id = docName.split('/').pop() || '';
+        if (!id) continue;
+        const fields = row.document?.fields || {};
+        overrides.set(id, {
+          isFree: typeof fields.isFree?.booleanValue === 'boolean' ? fields.isFree.booleanValue : undefined,
+          status: typeof fields.status?.stringValue === 'string' ? fields.status.stringValue : undefined,
+          deleted: fields.deleted?.booleanValue === true,
+        });
+      }
+    } catch {
+      // Fall back safely to built-in default locks if Firestore REST is unreachable
+    }
+    return overrides;
+  }
+
+  async function resolveEffectiveNtetTestState(
+    testId: string,
+    idToken?: string
+  ): Promise<{ isFree: boolean; deleted: boolean; statusOverride?: string }> {
+    const defaultFree = FREE_NTET_TEST_IDS.has(testId);
+    if (!firebaseConfig) {
+      return { isFree: defaultFree, deleted: false };
+    }
+    try {
+      const dbId = firebaseConfig.firestoreDatabaseId || '(default)';
+      const docUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(firebaseConfig.projectId)}/databases/${encodeURIComponent(dbId)}/documents/ntetTests/${encodeURIComponent(testId)}?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
+      const headers: Record<string, string> = {};
+      if (idToken) headers.Authorization = `Bearer ${idToken}`;
+      const docRes = await fetch(docUrl, {
+        headers,
+        signal: AbortSignal.timeout(4000),
+      });
+      if (!docRes.ok) {
+        return { isFree: defaultFree, deleted: false };
+      }
+      const data = (await docRes.json()) as {
+        fields?: {
+          isFree?: { booleanValue?: boolean };
+          status?: { stringValue?: string };
+          deleted?: { booleanValue?: boolean };
+        };
+      };
+      const fields = data.fields || {};
+      return {
+        isFree:
+          typeof fields.isFree?.booleanValue === 'boolean'
+            ? fields.isFree.booleanValue
+            : defaultFree,
+        deleted: fields.deleted?.booleanValue === true,
+        statusOverride:
+          typeof fields.status?.stringValue === 'string' ? fields.status.stringValue : undefined,
+      };
+    } catch {
+      return { isFree: defaultFree, deleted: false };
+    }
+  }
+
+  app.get('/api/ntet/public-overview', async (_req, res) => {
+    const overrides = await fetchFirestoreNtetLockOverrides();
+    const modules = NTET_SEED_TESTS.filter((t) => {
+      const ov = overrides.get(t.id);
+      if (ov?.deleted) return false;
+      const effectiveStatus = ov?.status || t.status;
+      return effectiveStatus === 'published';
+    }).map((t) => {
+      const ov = overrides.get(t.id);
+      const isFree = typeof ov?.isFree === 'boolean' ? ov.isFree : FREE_NTET_TEST_IDS.has(t.id);
+      return {
+        id: t.id,
+        title: t.title,
+        category: t.category,
+        examYear: t.examYear,
+        totalQuestions: t.totalQuestions,
+        totalMarks: t.totalMarks,
+        durationMins: t.durationMins,
+        status: ov?.status || t.status,
+        isFree,
+      };
+    });
     const pyqCount = modules.filter((m) => m.category === 'previous_year').length;
     const mockCount = modules.filter((m) => m.category !== 'previous_year').length;
     const totalQuestions = modules.reduce((acc, m) => acc + m.totalQuestions, 0);
@@ -1441,17 +1566,30 @@ STRICT INTEGRITY RULES:
   // so every student can see both FREE – Open Access papers and Locked Test Series papers.
   app.get('/api/ntet/tests', async (req, res) => {
     let isAdminCaller = false;
+    let adminToken: string | undefined;
     if (req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
       const authCheck = await verifyAuthenticatedFirebaseUser(req);
       isAdminCaller = Boolean(authCheck.actor?.isAdmin);
+      if (isAdminCaller) {
+        adminToken = authCheck.actor?.idToken;
+      }
     }
+    const overrides = await fetchFirestoreNtetLockOverrides(adminToken);
     res.setHeader('Cache-Control', 'private, no-store');
-    const catalog = NTET_SEED_TESTS.filter((t) =>
-      isAdminCaller ? true : t.status === 'published' || t.status === 'upcoming'
-    ).map(({ questions: _q, ...meta }) => ({
-      ...meta,
-      isFree: FREE_NTET_TEST_IDS.has(meta.id),
-    }));
+    const catalog = NTET_SEED_TESTS.filter((t) => {
+      const ov = overrides.get(t.id);
+      if (ov?.deleted) return false;
+      const effectiveStatus = ov?.status || t.status;
+      return isAdminCaller ? true : effectiveStatus === 'published' || effectiveStatus === 'upcoming';
+    }).map(({ questions: _q, ...meta }) => {
+      const ov = overrides.get(meta.id);
+      const isFree = typeof ov?.isFree === 'boolean' ? ov.isFree : FREE_NTET_TEST_IDS.has(meta.id);
+      return {
+        ...meta,
+        status: (ov?.status as typeof meta.status) || meta.status,
+        isFree,
+      };
+    });
     return res.json({ tests: catalog });
   });
 
@@ -1465,8 +1603,17 @@ STRICT INTEGRITY RULES:
       return res.status(404).json({ error: 'NTET test paper not found.' });
     }
 
-    const isFreePaper = FREE_NTET_TEST_IDS.has(found.id);
-    if (isFreePaper && found.status === 'published') {
+    const authHeader = req.headers.authorization;
+    const optionalToken =
+      authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : undefined;
+    const lockState = await resolveEffectiveNtetTestState(found.id, optionalToken);
+    if (lockState.deleted) {
+      return res.status(404).json({ error: 'NTET test paper not found.' });
+    }
+    const effectiveStatus = lockState.statusOverride || found.status;
+    const isFreePaper = lockState.isFree;
+
+    if (isFreePaper && effectiveStatus === 'published') {
       res.setHeader('Cache-Control', 'private, no-store');
       return res.json({
         testId: found.id,
@@ -1475,16 +1622,16 @@ STRICT INTEGRITY RULES:
       });
     }
 
-    // Paid NTET Test Series paper: strictly require admin-approved ACTIVE enrollment or Admin
+    // Locked NTET Test Series paper: strictly require admin-approved ACTIVE enrollment or Admin
     const accessCheck = await verifyActiveNtetCourseAccess(req);
     if (!accessCheck.actor) {
       return res.status(accessCheck.status || 403).json({
         error:
           accessCheck.error ||
-          'This test is locked. Purchase the NTET Homoeopathy Test Series (₹399 Special Offer) to unlock.',
+          'Premium Access Required: This NTET test is locked. Request NTET Course Access to unlock.',
       });
     }
-    if (found.status !== 'published' && !accessCheck.actor.isAdmin) {
+    if (effectiveStatus !== 'published' && !accessCheck.actor.isAdmin) {
       return res.status(403).json({ error: 'This NTET test paper is not currently published.' });
     }
     res.setHeader('Cache-Control', 'private, no-store');
@@ -1641,14 +1788,18 @@ STRICT INTEGRITY RULES:
         return res.status(400).json({ error: 'Invalid answers payload.' });
       }
 
-      const isFreePaper = FREE_NTET_TEST_IDS.has(testId);
+      const lockState = await resolveEffectiveNtetTestState(testId, authCheck.actor.idToken);
+      if (lockState.deleted) {
+        return res.status(404).json({ error: 'NTET test paper not found.' });
+      }
+      const isFreePaper = lockState.isFree;
       if (!isFreePaper && !authCheck.actor.isAdmin) {
         const accessCheck = await verifyActiveNtetCourseAccess(req);
         if (!accessCheck.actor) {
           return res.status(accessCheck.status || 403).json({
             error:
               accessCheck.error ||
-              'Active NTET Homoeopathy Test Series access is required to submit this exam.',
+              'Premium Access Required: Active NTET course access is required to submit this locked exam.',
           });
         }
       }

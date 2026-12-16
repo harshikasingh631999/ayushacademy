@@ -40,6 +40,60 @@ const VIEW_SEO_MAP: Record<AppView, RouteSeoConfig> = {
     ogType: 'website',
     schemaType: 'home',
   },
+  'course-first-bhms': {
+    title: 'First BHMS + AIAPGET Integrated Program | AYUSH Universe',
+    description:
+      'Integrated First Professional BHMS University syllabus, subject-wise concept learning, university PYQs, topic-wise AIAPGET MCQs, and competitive assessments.',
+    ogType: 'website',
+    breadcrumbLabel: 'First BHMS + AIAPGET Integrated Program',
+    schemaType: 'course',
+    educationalLevel: 'First Professional BHMS + AIAPGET',
+  },
+  'course-second-bhms': {
+    title: 'Second BHMS + AIAPGET Integrated Program | AYUSH Universe',
+    description:
+      'Integrated Second Year BHMS University syllabus with subject-wise concept learning, university PYQs, AIAPGET MCQs & PYQs, and performance tracking.',
+    ogType: 'website',
+    breadcrumbLabel: 'Second BHMS + AIAPGET Integrated Program',
+    schemaType: 'course',
+    educationalLevel: 'Second Professional BHMS + AIAPGET',
+  },
+  'course-third-bhms': {
+    title: 'Third BHMS + AIAPGET Integrated Program | AYUSH Universe',
+    description:
+      'Integrated Third Year BHMS syllabus uniting clinical subject mastery, university PYQs, topic-wise AIAPGET MCQs, and competitive-level practice tests.',
+    ogType: 'website',
+    breadcrumbLabel: 'Third BHMS + AIAPGET Integrated Program',
+    schemaType: 'course',
+    educationalLevel: 'Third Professional BHMS + AIAPGET',
+  },
+  'course-final-bhms': {
+    title: 'Final BHMS + AIAPGET Integrated Program | AYUSH Universe',
+    description:
+      'Integrated Final Year BHMS university examination preparation combined with AIAPGET PYQs, topic-wise MCQs, and full-length performance-tracked tests.',
+    ogType: 'website',
+    breadcrumbLabel: 'Final BHMS + AIAPGET Integrated Program',
+    schemaType: 'course',
+    educationalLevel: 'Final Professional BHMS + AIAPGET',
+  },
+  'course-bhms-bridge': {
+    title: 'BHMS Bridge Course + AIAPGET Booster | AYUSH Universe',
+    description:
+      'Cross-year BHMS conceptual bridge program and rapid AIAPGET MCQ & PYQ booster with regular assessments and performance tracking.',
+    ogType: 'website',
+    breadcrumbLabel: 'BHMS Bridge Course + AIAPGET Booster',
+    schemaType: 'course',
+    educationalLevel: 'BHMS Bridge & AIAPGET Booster',
+  },
+  'course-aiapget': {
+    title: 'Complete AIAPGET Target Preparation Program | AYUSH Universe',
+    description:
+      'Complete AIAPGET Homoeopathy syllabus across all BHMS subjects with previous year questions, subject-wise & full-length CBT practice tests, and performance tracking.',
+    ogType: 'website',
+    breadcrumbLabel: 'Complete AIAPGET Target Preparation Program',
+    schemaType: 'course',
+    educationalLevel: 'Postgraduate Medical Entrance (AIAPGET Homoeopathy)',
+  },
   cbdc: {
     title: 'BHMS NCH CBDC Curriculum Explorer (1st–Final Prof) | AYUSH Universe',
     description:

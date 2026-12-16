@@ -85,8 +85,11 @@ export const NtetSectionView: React.FC = () => {
   const hasPaidAccess = Boolean(uid) && (isAdmin || effectiveStatus === 'ACTIVE');
 
   const canAccessTestId = useCallback(
-    (testId: string, isFreeFlag?: boolean) =>
-      hasPaidAccess || isFreeFlag === true || isFreeNtetTest(testId),
+    (testId: string, isFreeFlag?: boolean) => {
+      const effectiveFree =
+        typeof isFreeFlag === 'boolean' ? isFreeFlag : isFreeNtetTest(testId);
+      return hasPaidAccess || effectiveFree;
+    },
     [hasPaidAccess]
   );
 
@@ -154,6 +157,9 @@ export const NtetSectionView: React.FC = () => {
 
   const handleStartTest = async (test: NtetTestMeta) => {
     if (!canAccessTestId(test.id, test.isFree)) {
+      showToast(
+        'Premium Access Required: This NTET test is locked. Request NTET Course Access to unlock.'
+      );
       handleOpenPurchase();
       return;
     }
@@ -271,16 +277,16 @@ export const NtetSectionView: React.FC = () => {
   };
 
   const handleReviewAttempt = async (attempt: NtetAttempt) => {
-    if (!canAccessTestId(attempt.testId)) {
+    const matchedTest = tests.find((t) => t.id === attempt.testId) ?? null;
+    if (!canAccessTestId(attempt.testId, matchedTest?.isFree)) {
       showToast(
-        'Request NTET Course Access and wait for Super Admin approval to view answer keys and explanations for locked papers.'
+        'Premium Access Required: Request NTET Course Access and wait for Super Admin approval to review locked papers.'
       );
       handleOpenPurchase();
       return;
     }
     setOpeningExam(true);
     try {
-      const matchedTest = tests.find((t) => t.id === attempt.testId) ?? null;
       const questions = await fetchNtetTestQuestions(attempt.testId);
       setReviewAttempt(attempt);
       setReviewTest(matchedTest);
@@ -321,7 +327,7 @@ export const NtetSectionView: React.FC = () => {
     );
   }
 
-  if (mode === 'result' && reviewAttempt && canAccessTestId(reviewAttempt.testId)) {
+  if (mode === 'result' && reviewAttempt && canAccessTestId(reviewAttempt.testId, reviewTest?.isFree)) {
     const canRevealAnswers = reviewTest?.allowAnswerReview !== false;
     return (
       <NtetResultAnalysis
@@ -392,22 +398,36 @@ export const NtetSectionView: React.FC = () => {
         </div>
       )}
 
-      {isAdmin && (
-        <div className="rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/25 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-200">
-          <span className="inline-flex items-center gap-2 font-semibold">
-            <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-            Admin Preview · 1 PYQ + 1 Mock Test are FREE – Open Access; all remaining tests require
-            Super Admin enrollment approval.
-          </span>
-          <button
-            type="button"
-            onClick={() => setMode('admin')}
-            className="font-bold underline hover:text-amber-700 dark:hover:text-amber-100 cursor-pointer"
-          >
-            Manage NTET Enrollment Requests →
-          </button>
-        </div>
-      )}
+      {isAdmin && (() => {
+        const publishedList = tests.filter((t) => t.status === 'published');
+        const unlockedPyqs = publishedList.filter(
+          (t) =>
+            t.category === 'previous_year' &&
+            (typeof t.isFree === 'boolean' ? t.isFree : isFreeNtetTest(t.id))
+        ).length;
+        const unlockedMocks = publishedList.filter(
+          (t) =>
+            t.category !== 'previous_year' &&
+            (typeof t.isFree === 'boolean' ? t.isFree : isFreeNtetTest(t.id))
+        ).length;
+        const lockedCount = Math.max(0, publishedList.length - unlockedPyqs - unlockedMocks);
+        return (
+          <div className="rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/25 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-200">
+            <span className="inline-flex items-center gap-2 font-semibold">
+              <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              Admin Preview · {unlockedPyqs} PYQ + {unlockedMocks} Mock Test Unlocked for Students ·{' '}
+              {lockedCount} Test{lockedCount === 1 ? '' : 's'} Locked (Premium Access Required).
+            </span>
+            <button
+              type="button"
+              onClick={() => setMode('admin')}
+              className="font-bold underline hover:text-amber-700 dark:hover:text-amber-100 cursor-pointer"
+            >
+              Manage Test Locks &amp; Approvals →
+            </button>
+          </div>
+        );
+      })()}
 
       <NtetDashboard
         tests={tests}

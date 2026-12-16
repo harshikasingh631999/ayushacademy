@@ -20,6 +20,7 @@ import {
   CourseEnrollment,
   CoursePaymentRequest,
   DEFAULT_NTET_COURSE_CONFIG,
+  isFreeNtetTest,
   NTET_COURSE_ID,
   PublicNtetOverview,
 } from '../types/courseAccess';
@@ -141,6 +142,7 @@ async function buildBuiltInPublicOverview(): Promise<PublicNtetOverview> {
       totalMarks: t.totalMarks,
       durationMins: t.durationMins,
       status: t.status,
+      isFree: isFreeNtetTest(t.id),
     }));
     const pyqCount = modules.filter((m) => m.category === 'previous_year').length;
     const mockCount = modules.filter((m) => m.category !== 'previous_year').length;

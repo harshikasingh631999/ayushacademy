@@ -141,7 +141,7 @@ export async function fetchNtetTests(includeAdminDrafts = false): Promise<NtetTe
       for (const seedMeta of serverData.tests) {
         map.set(seedMeta.id, {
           ...seedMeta,
-          isFree: seedMeta.isFree === true || isFreeNtetTest(seedMeta.id),
+          isFree: typeof seedMeta.isFree === 'boolean' ? seedMeta.isFree : isFreeNtetTest(seedMeta.id),
         });
       }
       loadedFromApi = true;
@@ -212,7 +212,7 @@ export async function fetchNtetTests(includeAdminDrafts = false): Promise<NtetTe
         sourceNote: typeof d.sourceNote === 'string' ? d.sourceNote : undefined,
         authorUid: typeof d.authorUid === 'string' ? d.authorUid : undefined,
         isSeed: d.isSeed === true,
-        isFree: isFreeNtetTest(docSnap.id),
+        isFree: typeof d.isFree === 'boolean' ? d.isFree : isFreeNtetTest(docSnap.id),
         createdAt: toIsoString(d.createdAt),
         updatedAt: toIsoString(d.updatedAt),
       };
@@ -265,7 +265,6 @@ export async function fetchNtetTestQuestions(testId: string): Promise<NtetQuesti
 
   // 2. Try protected backend API first (enforced when Express server is running)
   class ExplicitNtetApiError extends Error {}
-  const isFreePaper = isFreeNtetTest(testId);
   try {
     const headers = await getOptionalBearerAuthHeaders();
     const res = await fetch(`/api/ntet/tests/${encodeURIComponent(testId)}/questions`, { headers });
@@ -290,14 +289,39 @@ export async function fetchNtetTestQuestions(testId: string): Promise<NtetQuesti
     // Non-JSON / network error (e.g. static SPA hosting): fall through to Step 3
   }
 
-  // 3. Static SPA fallback: load verified built-in NTET paper with strict Firestore access check
+  // 3. Static SPA fallback: load verified built-in NTET paper with live Firestore lock & access check
   const seedTests = await loadBuiltInSeedTests();
   const found = seedTests.find((t) => t.id === testId);
   if (!found) {
     throw new Error('NTET test paper not found.');
   }
 
-  if (isFreePaper && found.status === 'published') {
+  let effectiveIsFree = isFreeNtetTest(testId);
+  let effectiveStatus: string = found.status;
+  let firestoreDeleted = false;
+  try {
+    const metaSnap = await getDoc(doc(db, 'ntetTests', testId));
+    if (metaSnap.exists()) {
+      const d = metaSnap.data();
+      if (typeof d.isFree === 'boolean') {
+        effectiveIsFree = d.isFree;
+      }
+      if (typeof d.status === 'string') {
+        effectiveStatus = d.status;
+      }
+      if (d.deleted === true) {
+        firestoreDeleted = true;
+      }
+    }
+  } catch {
+    // Doc does not exist yet or is restricted draft — fall back to built-in lock defaults
+  }
+
+  if (firestoreDeleted) {
+    throw new Error('NTET test paper not found.');
+  }
+
+  if (effectiveIsFree && effectiveStatus === 'published') {
     return found.questions.map((q) => ({
       ...q,
       options: [...q.options] as [string, string, string, string],
@@ -306,14 +330,14 @@ export async function fetchNtetTestQuestions(testId: string): Promise<NtetQuesti
 
   if (!auth.currentUser) {
     throw new Error(
-      'Please sign in and request NTET Course Access to unlock this test paper.'
+      'Premium Access Required: Please sign in and request NTET Course Access to unlock this test.'
     );
   }
 
   const authorized = await hasClientVerifiedNtetAccess();
   if (!authorized) {
     throw new Error(
-      'This test is locked. Request NTET Course Access and wait for Super Admin approval to unlock.'
+      'Premium Access Required: This NTET test is locked. Request NTET Course Access and wait for Super Admin approval to unlock.'
     );
   }
 
@@ -358,6 +382,9 @@ export async function saveNtetTestWithQuestions(
     const totalMarks = Math.round(totalQuestions * test.marksPerQuestion * 100) / 100;
     const allVerified = verification.ready;
 
+    const effectiveIsFree =
+      typeof test.isFree === 'boolean' ? test.isFree : isFreeNtetTest(testId);
+
     const payload: Record<string, unknown> = {
       title: test.title.trim(),
       description: test.description.trim(),
@@ -376,6 +403,7 @@ export async function saveNtetTestWithQuestions(
       allVerified,
       sourceNote: (test.sourceNote || '').trim().slice(0, 300),
       isSeed: Boolean(test.isSeed),
+      isFree: effectiveIsFree,
       deleted: false,
       authorUid: existingSnap.exists() ? String(existingSnap.data().authorUid || actorUid) : actorUid,
       createdAt: existingSnap.exists() ? existingSnap.data().createdAt : serverTimestamp(),
@@ -422,9 +450,81 @@ export async function saveNtetTestWithQuestions(
     return {
       ...test,
       id: testId,
+      isFree: effectiveIsFree,
       totalQuestions,
       totalMarks,
       allVerified,
+      updatedAt: new Date().toISOString(),
+    };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `ntetTests/${testId}`);
+  }
+}
+
+/**
+ * Updates ONLY the lock/unlock status (`isFree`) on an NTET test metadata document.
+ * Never deletes or modifies questions, answer keys, explanations, or student attempt history.
+ */
+export async function toggleNtetTestLockStatus(
+  test: NtetTestMeta,
+  shouldUnlock: boolean,
+  actorUid: string
+): Promise<NtetTestMeta> {
+  const testId = sanitizeDocId(test.id);
+  const testRef = doc(db, 'ntetTests', testId);
+
+  try {
+    const existingSnap = await getDoc(testRef);
+    const existing = existingSnap.exists() ? existingSnap.data() : null;
+    const isSeedPaper = Boolean(test.isSeed) || SEED_PAPER_ID_SET.has(testId);
+    const totalQuestions = Math.max(
+      0,
+      Math.min(300, Number(existing?.totalQuestions ?? test.totalQuestions) || 0)
+    );
+    const marksPerQuestion = Math.max(
+      0.25,
+      Math.min(10, Number(existing?.marksPerQuestion ?? test.marksPerQuestion) || 1)
+    );
+    const totalMarks = Math.max(
+      0,
+      Math.min(
+        3000,
+        Number(existing?.totalMarks ?? test.totalMarks) ||
+          Math.round(totalQuestions * marksPerQuestion * 100) / 100
+      )
+    );
+
+    const payload: Record<string, unknown> = {
+      title: String(existing?.title || test.title || 'NTET Test').trim().slice(0, 180),
+      description: String(existing?.description ?? test.description ?? '').trim().slice(0, 1200),
+      category: existing?.category || test.category || 'full_mock',
+      examYear: Number(existing?.examYear ?? test.examYear) || new Date().getFullYear(),
+      status: existing?.status || test.status || 'published',
+      durationMins: Math.max(5, Math.min(360, Number(existing?.durationMins ?? test.durationMins) || 120)),
+      marksPerQuestion,
+      negativeMarks: Math.max(0, Math.min(5, Number(existing?.negativeMarks ?? test.negativeMarks) || 0)),
+      allowRetake: existing ? Boolean(existing.allowRetake) : Boolean(test.allowRetake),
+      allowAnswerReview: existing ? existing.allowAnswerReview !== false : test.allowAnswerReview !== false,
+      instantFeedback: existing ? existing.instantFeedback !== false : test.instantFeedback !== false,
+      instructions: String(existing?.instructions ?? test.instructions ?? '').trim().slice(0, 3000),
+      totalQuestions,
+      totalMarks,
+      allVerified: existing ? existing.allVerified === true : Boolean(test.allVerified),
+      sourceNote: String(existing?.sourceNote ?? test.sourceNote ?? '').trim().slice(0, 300),
+      isSeed: existing ? Boolean(existing.isSeed) : isSeedPaper,
+      isFree: Boolean(shouldUnlock),
+      deleted: false,
+      authorUid: existing?.authorUid ? String(existing.authorUid) : actorUid,
+      createdAt: existing?.createdAt ?? serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+
+    await setDoc(testRef, payload);
+
+    return {
+      ...test,
+      id: testId,
+      isFree: Boolean(shouldUnlock),
       updatedAt: new Date().toISOString(),
     };
   } catch (err) {

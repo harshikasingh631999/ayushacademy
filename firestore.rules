@@ -81,7 +81,10 @@ service cloud.firestore {
     }
 
     function isFreeNtetTestId(testId) {
-      return testId in ['ntet_2024_original_paper', 'ntet_mock_test_1'];
+      return exists(/databases/$(database)/documents/ntetTests/$(testId))
+        && 'isFree' in get(/databases/$(database)/documents/ntetTests/$(testId)).data
+        ? get(/databases/$(database)/documents/ntetTests/$(testId)).data.isFree == true
+        : testId in ['ntet_2024_original_paper', 'ntet_mock_test_1'];
     }
 
     function hasActiveNtetAccess() {
@@ -400,7 +403,7 @@ service cloud.firestore {
 
     function isValidNtetTest(data) {
       return data.keys().hasAll(['title', 'description', 'category', 'examYear', 'status', 'durationMins', 'marksPerQuestion', 'negativeMarks', 'allowRetake', 'instructions', 'totalQuestions', 'totalMarks', 'allVerified', 'authorUid', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['title', 'description', 'category', 'examYear', 'status', 'durationMins', 'marksPerQuestion', 'negativeMarks', 'allowRetake', 'allowAnswerReview', 'instantFeedback', 'instructions', 'totalQuestions', 'totalMarks', 'allVerified', 'sourceNote', 'isSeed', 'deleted', 'authorUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'description', 'category', 'examYear', 'status', 'durationMins', 'marksPerQuestion', 'negativeMarks', 'allowRetake', 'allowAnswerReview', 'instantFeedback', 'instructions', 'totalQuestions', 'totalMarks', 'allVerified', 'sourceNote', 'isSeed', 'isFree', 'deleted', 'authorUid', 'createdAt', 'updatedAt'])
         && isStringBounded(data.title, 2, 180)
         && isStringBounded(data.description, 0, 1200)
         && data.category in ['previous_year', 'full_mock', 'subject_wise', 'practice']
@@ -419,6 +422,7 @@ service cloud.firestore {
         && (!('instantFeedback' in data) || data.instantFeedback is bool)
         && (!('sourceNote' in data) || isStringBounded(data.sourceNote, 0, 300))
         && (!('isSeed' in data) || data.isSeed is bool)
+        && (!('isFree' in data) || data.isFree is bool)
         && (!('deleted' in data) || data.deleted is bool)
         && isValidId(data.authorUid)
         && data.createdAt is timestamp

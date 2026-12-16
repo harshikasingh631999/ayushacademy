@@ -352,6 +352,7 @@
         "allVerified": { "type": "boolean" },
         "sourceNote": { "type": "string", "minLength": 0, "maxLength": 300 },
         "isSeed": { "type": "boolean" },
+        "isFree": { "type": "boolean" },
         "deleted": { "type": "boolean" },
         "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" },

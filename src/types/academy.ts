@@ -432,6 +432,12 @@ export interface UniversityPyqPaper {
 
 export type AppView =
   | 'home'
+  | 'course-first-bhms'
+  | 'course-second-bhms'
+  | 'course-third-bhms'
+  | 'course-final-bhms'
+  | 'course-bhms-bridge'
+  | 'course-aiapget'
   | 'dashboard'
   | 'profile'
   | 'programs'

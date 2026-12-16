@@ -35,6 +35,8 @@ import {
 import { FounderProfileView } from './components/FounderSection';
 import { AyushAssistantWidget } from './components/AyushAssistantWidget';
 import { AuthModal } from './components/AuthModal';
+import { AcademicProgramDetailView } from './components/AcademicProgramDetailView';
+import { isAcademicProgramView } from './data/academicPrograms';
 import { applyRouteSeoMetadata } from './lib/seoMeta';
 
 function AcademyRouter() {
@@ -182,6 +184,9 @@ function AcademyRouter() {
         <FounderProfileView />
       ) : (
         <WorkspaceShell>
+          {isAcademicProgramView(activeView) && (
+            <AcademicProgramDetailView programId={activeView} />
+          )}
           {activeView === 'dashboard' && <StudentDashboardView />}
           {activeView === 'profile' && <ProfileSettingsView key={profile?.uid || 'guest'} />}
           {(activeView === 'cbdc' || activeView === 'programs') && <CbdcExplorerView />}

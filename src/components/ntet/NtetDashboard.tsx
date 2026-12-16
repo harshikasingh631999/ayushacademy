@@ -138,6 +138,32 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
     [publishedTests]
   );
 
+  const isTestUnlockedForStudents = (test: NtetTestMeta): boolean =>
+    typeof test.isFree === 'boolean' ? test.isFree : isFreeNtetTest(test.id);
+
+  const testsById = useMemo(() => {
+    const map = new Map<string, NtetTestMeta>();
+    for (const t of tests) {
+      map.set(t.id, t);
+    }
+    return map;
+  }, [tests]);
+
+  const unlockedPyqCount = useMemo(
+    () => previousYearPapers.filter((t) => isTestUnlockedForStudents(t)).length,
+    [previousYearPapers]
+  );
+
+  const unlockedMockCount = useMemo(
+    () => mockTests.filter((t) => isTestUnlockedForStudents(t)).length,
+    [mockTests]
+  );
+
+  const lockedPublishedCount = Math.max(
+    0,
+    publishedTests.length - unlockedPyqCount - unlockedMockCount
+  );
+
   const availableYears = useMemo(() => {
     const years = new Set<number>();
     tests.forEach((t) => {
@@ -218,7 +244,7 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
     const hasActiveSession = activeSessionTestIds.includes(test.id);
     const isUpcoming = test.status === 'upcoming';
     const canRetake = test.allowRetake || testAttempts.length === 0;
-    const isFreePaper = test.isFree === true || isFreeNtetTest(test.id);
+    const isFreePaper = isTestUnlockedForStudents(test);
     const isLocked = !hasPaidAccess && !isFreePaper;
 
     return (
@@ -245,7 +271,7 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
               </span>
             ) : isLocked ? (
               <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-300">
-                <Lock className="w-3 h-3" /> Approval Required
+                <Lock className="w-3 h-3" /> Premium Access Required
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
@@ -289,9 +315,10 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
             <div className="mb-4 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/60 px-3 py-2 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2">
               <Lock className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
               <span>
+                <strong>Premium Access Required</strong> —{' '}
                 {effectiveStatus === 'PENDING'
                   ? 'Your enrollment request is pending Super Admin approval. This test unlocks automatically once approved.'
-                  : 'Request NTET Course Access to unlock this test paper, verified answer key & explanations after admin approval.'}
+                  : 'This NTET test is locked. Request NTET Course Access to unlock this paper, verified answer key & explanations.'}
               </span>
             </div>
           )}
@@ -333,8 +360,8 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
                 disabled
                 className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 px-4 py-2.5 text-sm font-semibold cursor-not-allowed"
               >
-                <Clock className="w-4 h-4" />
-                <span>Pending Approval</span>
+                <Lock className="w-4 h-4" />
+                <span>Premium Access Required · Pending Approval</span>
               </button>
             ) : (
               <button
@@ -343,7 +370,7 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
                 className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F2744] to-[#1D3E6E] hover:opacity-95 text-white px-4 py-2.5 text-sm font-semibold transition-all cursor-pointer"
               >
                 <Lock className="w-4 h-4 text-amber-300" />
-                <span>Request NTET Course Access</span>
+                <span>Premium Access Required</span>
               </button>
             )
           ) : hasActiveSession ? (
@@ -477,7 +504,7 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 text-xs font-bold text-emerald-800 dark:text-emerald-300">
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  1 PYQ + 1 Mock Test FREE – Open Access
+                  {unlockedPyqCount} PYQ + {unlockedMockCount} Mock Test Unlocked · {lockedPublishedCount} Locked
                 </span>
                 {isSignedIn && (
                   <span
@@ -668,7 +695,7 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
             ) : (
               <ul className="mt-4 space-y-2.5">
                 {previousYearPapers.slice(0, 4).map((pyq) => {
-                  const isFreePaper = pyq.isFree === true || isFreeNtetTest(pyq.id);
+                  const isFreePaper = isTestUnlockedForStudents(pyq);
                   const isLocked = !hasPaidAccess && !isFreePaper;
                   return (
                     <li
@@ -692,8 +719,9 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
                               FREE – Open Access
                             </span>
                           ) : isLocked ? (
-                            <span className="inline-flex items-center rounded-md bg-amber-100 dark:bg-amber-950/60 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-300 shrink-0">
-                              Locked
+                            <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 dark:bg-amber-950/60 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-300 shrink-0">
+                              <Lock className="w-2.5 h-2.5" />
+                              Premium Access Required
                             </span>
                           ) : null}
                         </div>
@@ -709,7 +737,7 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
                           className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
                         >
                           <Lock className="w-3 h-3" />
-                          Unlock
+                          Locked
                         </button>
                       ) : (
                         <button
@@ -771,7 +799,7 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
 
             <ul className="mt-4 space-y-2.5">
               {mockTests.slice(0, 6).map((mock) => {
-                const isFreePaper = mock.isFree === true || isFreeNtetTest(mock.id);
+                const isFreePaper = isTestUnlockedForStudents(mock);
                 const isLocked = !hasPaidAccess && !isFreePaper;
                 return (
                   <li
@@ -795,8 +823,9 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
                             FREE – Open Access
                           </span>
                         ) : isLocked ? (
-                          <span className="inline-flex items-center rounded-md bg-amber-100 dark:bg-amber-950/60 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-300 shrink-0">
-                            Locked
+                          <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 dark:bg-amber-950/60 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-300 shrink-0">
+                            <Lock className="w-2.5 h-2.5" />
+                            Premium Access Required
                           </span>
                         ) : null}
                       </div>
@@ -812,7 +841,7 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
                         className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
                       >
                         <Lock className="w-3 h-3" />
-                        Unlock
+                        Locked
                       </button>
                     ) : (
                       <button
@@ -1056,14 +1085,17 @@ export const NtetDashboard: React.FC<NtetDashboardProps> = ({
                           {formatTimeSpent(attempt.timeSpentSec)}
                         </td>
                         <td className="py-3 pl-3 text-right">
-                          {!hasPaidAccess && !isFreeNtetTest(attempt.testId) ? (
+                          {!hasPaidAccess &&
+                          !(testsById.has(attempt.testId)
+                            ? isTestUnlockedForStudents(testsById.get(attempt.testId)!)
+                            : isFreeNtetTest(attempt.testId)) ? (
                             <button
                               type="button"
                               onClick={onOpenPurchase}
                               className="inline-flex items-center gap-1 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300 hover:bg-amber-100 cursor-pointer"
                             >
                               <Lock className="w-3 h-3" />
-                              Unlock
+                              Premium Access Required
                             </button>
                           ) : (
                             <button

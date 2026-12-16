@@ -29,12 +29,15 @@
 4. **Atomic Duplicate-Pending Prevention**: Submitting a `/coursePaymentRequests/{requestId}` atomically updates `/courseEnrollments/{uid}__ntet_homoeopathy` to `PENDING` (`getAfter()`), and Firestore rules reject creating a new request whenever the student's existing enrollment is already `PENDING` or `ACTIVE` (and unexpired).
 5. **Strict Cross-Student Isolation**: Student A can never read or modify Student B's `courseEnrollments`, `coursePaymentRequests`, or `courseAccessHistory`.
 6. **Immediate Revocation & Automatic Expiry**: Revoking access (`accessStatus: 'REVOKED'`) or passing `expiryDate <= request.time` immediately blocks all Firestore reads/writes and server API requests to protected NTET tests and questions.
-7. **NTET Enrollment Adversarial Payloads (Must All Return PERMISSION_DENIED / 403)**:
-   - Unapproved or pending student reads restricted `/ntetTests/{testId}/questions/{qId}` or calls `GET /api/ntet/tests/:id/questions`.
+7. **Admin-Managed Per-Test Lock/Unlock (`isFree`)**: By default, only 1 PYQ (`ntet_2024_original_paper`) and 1 Mock Test (`ntet_mock_test_1`) are unlocked (`isFree: true`); all remaining NTET tests are locked (`isFree: false`, Premium Access Required). Only verified Admins can toggle `isFree` on `/ntetTests/{testId}`, and Firestore rules (`isFreeNtetTestId(testId)`) + backend APIs immediately enforce the updated lock state on `questions`, `ntetSessions`, `ntetAttempts`, and `ntetLeaderboardEntries`.
+8. **NTET Enrollment & Locking Adversarial Payloads (Must All Return PERMISSION_DENIED / 403)**:
+   - Unapproved or pending student reads restricted `/ntetTests/{testId}/questions/{qId}` or calls `GET /api/ntet/tests/:id/questions` or `POST /api/ntet/submit`.
+   - Student attempts to update `/ntetTests/{testId}` to set `isFree: true` (must be rejected; Admin-only).
    - Pending student attempts to create a duplicate `/coursePaymentRequests/{req2}`.
    - Student attempts to create/update `/courseEnrollments/{uid}__ntet_homoeopathy` with `accessStatus: 'ACTIVE'`, `paymentStatus: 'APPROVED'`, or future `expiryDate`.
    - Student or non-Super-Admin (`faculty` / `content_manager`) attempts to update `/coursePaymentRequests/{reqId}` to `paymentStatus: 'APPROVED'` or `'REJECTED'`.
    - Student A attempts to read or update Student B's `/courseEnrollments/{uidB}__ntet_homoeopathy` or `/coursePaymentRequests/{reqB}`.
    - Revoked or expired (`expiryDate <= now`) student attempts to read restricted NTET test questions or submit an exam session.
+
 
 
