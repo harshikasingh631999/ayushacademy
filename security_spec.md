@@ -39,5 +39,19 @@
    - Student A attempts to read or update Student B's `/courseEnrollments/{uidB}__ntet_homoeopathy` or `/coursePaymentRequests/{reqB}`.
    - Revoked or expired (`expiryDate <= now`) student attempts to read restricted NTET test questions or submit an exam session.
 
+## 4. Phase 1 EdTech Platform (Courses, Batches, Protected Classes & Enrollments) Invariants
+1. **Default Locked / Coming Soon Catalog Protection**: All newly created or unreleased courses in `/edtechCourses/{courseId}` default to `isLocked: true`, `publishStatus: 'coming_soon'`, and `enrollmentEnabled: false`. Only verified Admins (`isAdmin()`) may create, edit, unlock, or publish courses.
+2. **Protected Paid Class & Lecture Isolation**: `/edtechClasses/{classId}` (containing live class meeting URLs, recorded lecture URLs, and paid class PDFs) is strictly unreadable to unauthenticated or non-enrolled users. Access requires `isAdmin()`, OR assigned faculty (`isFacultyOrAdmin() && existing().facultyUid == request.auth.uid`), OR an authenticated student with an `active` enrollment document `/edtechCourseEnrollments/{uid}__{courseId}` whose parent `/edtechCourses/{courseId}` is simultaneously unlocked (`isLocked == false`) and published (`publishStatus == 'published'`).
+3. **Locked Course Enrollment Rejection**: Students cannot submit even a `pending` enrollment into `/edtechCourseEnrollments/{uid}__{courseId}` when the parent course has `isLocked == true` or `publishStatus != 'published'` or `enrollmentEnabled == false`, and students can NEVER self-approve (`status == 'active'`).
+4. **Faculty Batch Confinement**: Faculty members can read only batches where `facultyUid == request.auth.uid` (unless Admin) and can schedule/upload classes strictly inside their own assigned batch (`get(edtechBatches/{batchId}).data.facultyUid == request.auth.uid`).
+5. **Phase 1 Adversarial Payloads (Must All Return PERMISSION_DENIED)**:
+   - Student attempts to update `/edtechCourses/bhms_first_year` to set `isLocked: false` or `publishStatus: 'published'`.
+   - Student attempts to create `/edtechCourseEnrollments/{uid}__bhms_first_year` while `bhms_first_year` has `isLocked: true` or `publishStatus: 'coming_soon'`.
+   - Student attempts to create `/edtechCourseEnrollments/{uid}__bhms_first_year` with `status: 'active'` or `paymentStatus: 'paid'`.
+   - Unenrolled student attempts `get` or `list` on `/edtechClasses` for any course.
+   - Faculty A attempts to create or update a class inside Faculty B's assigned batch.
+   - Student A attempts to read or list Student B's `/edtechCourseEnrollments/{uidB}__{courseId}` containing email/payment details.
+
+
 
 

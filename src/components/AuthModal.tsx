@@ -202,13 +202,13 @@ export function AuthModal() {
                 className="font-serif text-[20px] font-bold tracking-[0.04em] text-[#F7F4EA] leading-tight"
               >
                 {view === 'login'
-                  ? 'Student Login'
+                  ? 'Portal Login'
                   : view === 'signup'
                     ? 'Create Student Account'
                     : 'Reset Password'}
               </h2>
               <p className="text-[12px] text-[#DFC487] mt-0.5 truncate">
-                AYUSH UNIVERSE · Sync Tests, Scores &amp; Progress
+                AYUSH UNIVERSE · Student, Faculty &amp; Admin Portals
               </p>
             </div>
           </div>

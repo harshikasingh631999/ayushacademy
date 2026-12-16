@@ -313,6 +313,8 @@ function HeaderBrandLogo({ onClick }: { onClick: () => void }) {
 export function LandingPage() {
   const {
     firebaseUser,
+    isAdmin,
+    isFacultyOrAdmin,
     authLoading,
     openAuthModal,
     setActiveView,
@@ -783,14 +785,34 @@ export function LandingPage() {
             </div>
 
             {firebaseUser ? (
-              <button
-                type="button"
-                onClick={() => navigateTo('dashboard')}
-                className="inline-flex items-center gap-1.5 sm:gap-2 h-[34px] sm:h-[38px] px-3 sm:px-4 rounded-full bg-[#154A3B] hover:bg-[#DFC487] text-[#F5E3B3] hover:text-[#103D30] border border-[#C5A45D] text-[12.5px] sm:text-[13.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
-              >
-                <User className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                Dashboard
-              </button>
+              <div className="flex items-center gap-1.5">
+                {isFacultyOrAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('faculty-studio')}
+                    className="hidden md:inline-flex items-center gap-1.5 h-[36px] px-3 rounded-full bg-white/10 hover:bg-[#DFC487] text-white hover:text-[#103D30] border border-white/25 text-[12.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
+                  >
+                    Faculty Portal
+                  </button>
+                )}
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('admin')}
+                    className="hidden md:inline-flex items-center gap-1.5 h-[36px] px-3 rounded-full bg-[#DFC487]/15 hover:bg-[#DFC487] text-[#DFC487] hover:text-[#103D30] border border-[#C5A45D]/70 text-[12.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
+                  >
+                    Admin Portal
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => navigateTo('dashboard')}
+                  className="inline-flex items-center gap-1.5 sm:gap-2 h-[34px] sm:h-[38px] px-3 sm:px-4 rounded-full bg-[#154A3B] hover:bg-[#DFC487] text-[#F5E3B3] hover:text-[#103D30] border border-[#C5A45D] text-[12.5px] sm:text-[13.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  <User className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  Student Portal
+                </button>
+              </div>
             ) : (
               <button
                 type="button"

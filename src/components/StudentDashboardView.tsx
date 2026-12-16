@@ -23,6 +23,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { NtetPurchaseModal } from './ntet/NtetPurchaseModal';
+import { StudentCoachingWorkspace } from './edtech/StudentCoachingWorkspace';
 import { useAcademy } from '../context/AcademyContext';
 import { AyushLogoEmblem } from './ThemeControls';
 import {
@@ -763,6 +764,9 @@ export function StudentDashboardView() {
           </div>
         </div>
       </section>
+
+      {/* EDTECH COACHING PORTAL WORKSPACE (MY COURSES, BATCHES, LIVE & RECORDED CLASSES, AI TUTOR) */}
+      <StudentCoachingWorkspace />
 
       {/* ROW 3 & 4: MAIN 2-COLUMN ASYMMETRIC DASHBOARD GRID */}
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_356px] gap-5 items-start">

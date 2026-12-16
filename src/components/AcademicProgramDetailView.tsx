@@ -1,9 +1,11 @@
-import type React from 'react';
+import React, { useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
   Check,
+  CheckCircle2,
   Layers,
+  Loader2,
   Lock,
   Target,
 } from 'lucide-react';
@@ -19,6 +21,11 @@ import {
   AIAPGET_SUBJECT_BLUEPRINT,
   BHMS_SUBJECTS,
 } from '../types/academy';
+import {
+  isCourseEffectivelyLocked,
+  PROGRAM_VIEW_TO_COURSE_ID,
+} from '../types/edtech';
+import { requestEdTechCourseEnrollment } from '../lib/edtechService';
 
 interface AcademicProgramDetailViewProps {
   programId: AcademicProgramViewId;
@@ -27,12 +34,48 @@ interface AcademicProgramDetailViewProps {
 export const AcademicProgramDetailView: React.FC<AcademicProgramDetailViewProps> = ({
   programId,
 }) => {
-  const { setActiveView } = useAcademy();
+  const {
+    setActiveView,
+    edtechCourses,
+    firebaseUser,
+    profile,
+    openAuthModal,
+    showToast,
+  } = useAcademy();
+  const [submitting, setSubmitting] = useState(false);
+  const [requested, setRequested] = useState(false);
 
   const program = ACADEMIC_PROGRAM_BY_ID[programId];
+  const liveCourse = edtechCourses.find(
+    (c) => c.id === PROGRAM_VIEW_TO_COURSE_ID[programId]
+  );
+  const locked = liveCourse ? isCourseEffectivelyLocked(liveCourse) : true;
   const yearSubjects = program.profYear
     ? BHMS_SUBJECTS.filter((s) => s.profYear === program.profYear)
     : [];
+
+  const handleRequestEnrollment = async () => {
+    if (locked || !liveCourse) return;
+    if (!firebaseUser) {
+      openAuthModal('login', { stayOnCurrentView: true });
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await requestEdTechCourseEnrollment(
+        {
+          uid: firebaseUser.uid,
+          fullName: profile?.fullName || firebaseUser.displayName || 'Student',
+          email: profile?.email || firebaseUser.email || '',
+        },
+        liveCourse
+      );
+      setRequested(true);
+      showToast('Enrollment request submitted. Track approval in your Student Portal.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <div className="space-y-8 pb-10">
@@ -87,9 +130,17 @@ export const AcademicProgramDetailView: React.FC<AcademicProgramDetailViewProps>
                 </span>
               </div>
 
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#DFC487] text-[#0F2744] text-[11px] font-bold tracking-[0.11em] uppercase">
-                <Lock className="w-3 h-3" strokeWidth={2.5} aria-hidden="true" />
-                {program.statusBadge}
+              <span
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[11px] font-bold tracking-[0.11em] uppercase ${
+                  locked ? 'bg-[#DFC487] text-[#0F2744]' : 'bg-emerald-500 text-[#062319]'
+                }`}
+              >
+                {locked ? (
+                  <Lock className="w-3 h-3" strokeWidth={2.5} aria-hidden="true" />
+                ) : (
+                  <CheckCircle2 className="w-3 h-3" strokeWidth={2.5} aria-hidden="true" />
+                )}
+                {locked ? program.statusBadge : 'ENROLLING NOW'}
               </span>
 
               <div className="text-[12.5px] text-white/80">
@@ -102,11 +153,11 @@ export const AcademicProgramDetailView: React.FC<AcademicProgramDetailViewProps>
             </div>
 
             <h1 className="font-serif text-[28px] sm:text-[36px] lg:text-[40px] font-bold leading-[1.14] tracking-[-0.015em] text-white">
-              {program.title}
+              {liveCourse?.title || program.title}
             </h1>
 
             <p className="mt-2.5 font-serif italic text-[17px] sm:text-[19px] text-[#DFC487]">
-              {program.subtitle}
+              {liveCourse?.subtitle || program.subtitle}
             </p>
 
             <p className="mt-4 text-[14.5px] sm:text-[15.5px] leading-[1.68] text-white/85 max-w-[68ch]">
@@ -114,15 +165,40 @@ export const AcademicProgramDetailView: React.FC<AcademicProgramDetailViewProps>
             </p>
 
             <div className="mt-6 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                disabled
-                aria-disabled="true"
-                className="inline-flex items-center justify-center gap-2 h-[44px] px-6 rounded-xl bg-white/12 text-white/75 border border-[#C5A45D]/45 text-[14px] font-semibold cursor-not-allowed select-none"
-              >
-                <Lock className="w-4 h-4 text-[#DFC487]" aria-hidden="true" />
-                <span>Coming Soon &middot; Enrollment &amp; Access Locked</span>
-              </button>
+              {locked ? (
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  className="inline-flex items-center justify-center gap-2 h-[44px] px-6 rounded-xl bg-white/12 text-white/75 border border-[#C5A45D]/45 text-[14px] font-semibold cursor-not-allowed select-none"
+                >
+                  <Lock className="w-4 h-4 text-[#DFC487]" aria-hidden="true" />
+                  <span>Coming Soon &middot; Enrollment &amp; Access Locked</span>
+                </button>
+              ) : requested ? (
+                <button
+                  type="button"
+                  onClick={() => setActiveView('dashboard')}
+                  className="inline-flex items-center justify-center gap-2 h-[44px] px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[14px] font-semibold cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                  <span>Enrollment Requested · Open Student Portal</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void handleRequestEnrollment()}
+                  className="inline-flex items-center justify-center gap-2 h-[44px] px-6 rounded-xl bg-[#DFC487] hover:bg-[#EBD29B] text-[#0F2744] text-[14px] font-bold cursor-pointer disabled:opacity-60"
+                >
+                  {submitting ? (
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                  )}
+                  <span>Request Course Enrollment</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -133,8 +209,17 @@ export const AcademicProgramDetailView: React.FC<AcademicProgramDetailViewProps>
                 Access Status
               </span>
               <span className="inline-flex items-center gap-1 text-[11.5px] font-bold text-[#DFC487] uppercase tracking-wider">
-                <Lock className="w-3 h-3" aria-hidden="true" />
-                Coming Soon
+                {locked ? (
+                  <>
+                    <Lock className="w-3 h-3" aria-hidden="true" />
+                    Coming Soon
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-3 h-3 text-emerald-300" aria-hidden="true" />
+                    <span className="text-emerald-300">Open</span>
+                  </>
+                )}
               </span>
             </div>
             <div className="h-px bg-white/12" />
@@ -156,7 +241,9 @@ export const AcademicProgramDetailView: React.FC<AcademicProgramDetailViewProps>
               </div>
               <div>
                 <p className="text-[11.5px] text-white/65">Enrollment</p>
-                <p className="text-[17px] font-bold text-[#DFC487] mt-0.5">Locked</p>
+                <p className="text-[17px] font-bold text-[#DFC487] mt-0.5">
+                  {locked ? 'Locked' : 'Open'}
+                </p>
               </div>
             </div>
           </div>

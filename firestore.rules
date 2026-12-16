@@ -109,6 +109,22 @@ service cloud.firestore {
         );
     }
 
+    function isUnlockedPublishedEdTechCourse(courseId) {
+      return isValidId(courseId)
+        && exists(/databases/$(database)/documents/edtechCourses/$(courseId))
+        && get(/databases/$(database)/documents/edtechCourses/$(courseId)).data.isLocked == false
+        && get(/databases/$(database)/documents/edtechCourses/$(courseId)).data.publishStatus == 'published';
+    }
+
+    function hasActiveEdTechCourseAccess(courseId) {
+      return isAdmin() || (
+        isAuthenticatedStudent()
+        && isUnlockedPublishedEdTechCourse(courseId)
+        && exists(/databases/$(database)/documents/edtechCourseEnrollments/$(request.auth.uid + '__' + courseId))
+        && get(/databases/$(database)/documents/edtechCourseEnrollments/$(request.auth.uid + '__' + courseId)).data.status == 'active'
+      );
+    }
+
     // ------------------------------------------------------------------
     // Entity Validation Blueprints (Anti-Update-Gap)
     // ------------------------------------------------------------------
@@ -617,6 +633,100 @@ service cloud.firestore {
         && isStringBounded(data.supportEmail, 0, 160)
         && isStringBounded(data.supportPhone, 0, 40)
         && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEdTechCourse(data) {
+      return data.keys().hasAll(['slug', 'orderIndex', 'discipline', 'category', 'profYear', 'iconKey', 'title', 'shortTitle', 'subtitle', 'description', 'durationLabel', 'priceInr', 'originalPriceInr', 'features', 'isLocked', 'publishStatus', 'enrollmentEnabled', 'paymentReady', 'videoReady', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'orderIndex', 'discipline', 'category', 'profYear', 'iconKey', 'title', 'shortTitle', 'subtitle', 'description', 'durationLabel', 'priceInr', 'originalPriceInr', 'features', 'isLocked', 'publishStatus', 'enrollmentEnabled', 'paymentReady', 'videoReady', 'updatedBy', 'createdAt', 'updatedAt'])
+        && isStringBounded(data.slug, 2, 80)
+        && data.orderIndex is number && data.orderIndex >= 1 && data.orderIndex <= 999
+        && data.discipline in ['homoeopathy', 'ayurveda', 'unani', 'siddha', 'naturopathy']
+        && data.category in ['bhms_first_year', 'bhms_second_year', 'bhms_third_year', 'bhms_final_year', 'bhms_bridge', 'aiapget']
+        && data.profYear in ['first_prof', 'second_prof', 'third_prof', 'final_prof', 'all']
+        && data.iconKey in ['foundation', 'mastery', 'clinical', 'excellence', 'bridge', 'aiapget']
+        && isStringBounded(data.title, 3, 180)
+        && isStringBounded(data.shortTitle, 2, 80)
+        && isStringBounded(data.subtitle, 0, 240)
+        && isStringBounded(data.description, 5, 1200)
+        && isStringBounded(data.durationLabel, 2, 100)
+        && data.priceInr is number && data.priceInr >= 0 && data.priceInr <= 500000
+        && data.originalPriceInr is number && data.originalPriceInr >= 0 && data.originalPriceInr <= 500000
+        && isValidStringList(data.features, 12)
+        && data.isLocked is bool
+        && data.publishStatus in ['coming_soon', 'draft', 'published']
+        && data.enrollmentEnabled is bool
+        && data.paymentReady is bool
+        && data.videoReady is bool
+        && isValidId(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEdTechBatch(data) {
+      return data.keys().hasAll(['courseId', 'courseTitle', 'title', 'code', 'description', 'startDate', 'endDate', 'scheduleSummary', 'facultyUid', 'facultyName', 'facultyEmail', 'status', 'isLocked', 'maxStudents', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['courseId', 'courseTitle', 'title', 'code', 'description', 'startDate', 'endDate', 'scheduleSummary', 'facultyUid', 'facultyName', 'facultyEmail', 'status', 'isLocked', 'maxStudents', 'updatedBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.courseId)
+        && isStringBounded(data.courseTitle, 2, 180)
+        && isStringBounded(data.title, 2, 160)
+        && isStringBounded(data.code, 2, 40)
+        && isStringBounded(data.description, 0, 800)
+        && isStringBounded(data.startDate, 0, 40)
+        && isStringBounded(data.endDate, 0, 40)
+        && isStringBounded(data.scheduleSummary, 0, 240)
+        && isValidId(data.facultyUid)
+        && isStringBounded(data.facultyName, 1, 120)
+        && isStringBounded(data.facultyEmail, 3, 160)
+        && data.status in ['upcoming', 'active', 'completed', 'archived']
+        && data.isLocked is bool
+        && data.maxStudents is number && data.maxStudents >= 1 && data.maxStudents <= 50000
+        && isValidId(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEdTechClass(data) {
+      return data.keys().hasAll(['courseId', 'batchId', 'subjectCode', 'subjectName', 'chapter', 'title', 'description', 'classType', 'scheduledAtIso', 'durationMins', 'meetingUrl', 'videoUrl', 'notesPdfUrl', 'facultyUid', 'facultyName', 'status', 'isPublished', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['courseId', 'batchId', 'subjectCode', 'subjectName', 'chapter', 'title', 'description', 'classType', 'scheduledAtIso', 'durationMins', 'meetingUrl', 'videoUrl', 'notesPdfUrl', 'facultyUid', 'facultyName', 'status', 'isPublished', 'createdAt', 'updatedAt'])
+        && isValidId(data.courseId)
+        && isValidId(data.batchId)
+        && isStringBounded(data.subjectCode, 2, 40)
+        && isStringBounded(data.subjectName, 2, 160)
+        && isStringBounded(data.chapter, 0, 160)
+        && isStringBounded(data.title, 3, 200)
+        && isStringBounded(data.description, 0, 1000)
+        && data.classType in ['live', 'recorded']
+        && isStringBounded(data.scheduledAtIso, 0, 64)
+        && data.durationMins is number && data.durationMins >= 5 && data.durationMins <= 480
+        && isStringBounded(data.meetingUrl, 0, 500)
+        && isStringBounded(data.videoUrl, 0, 500)
+        && isStringBounded(data.notesPdfUrl, 0, 500)
+        && isValidId(data.facultyUid)
+        && isStringBounded(data.facultyName, 1, 120)
+        && data.status in ['scheduled', 'live', 'completed', 'recorded']
+        && data.isPublished is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEdTechCourseEnrollment(data) {
+      return data.keys().hasAll(['studentUid', 'studentName', 'studentEmail', 'courseId', 'courseTitle', 'batchId', 'batchTitle', 'status', 'paymentStatus', 'amountPaidInr', 'paymentReference', 'grantedByUid', 'grantedByEmail', 'notes', 'enrolledAt', 'updatedAt'])
+        && data.keys().hasOnly(['studentUid', 'studentName', 'studentEmail', 'courseId', 'courseTitle', 'batchId', 'batchTitle', 'status', 'paymentStatus', 'amountPaidInr', 'paymentReference', 'grantedByUid', 'grantedByEmail', 'notes', 'enrolledAt', 'updatedAt'])
+        && isValidId(data.studentUid)
+        && isStringBounded(data.studentName, 1, 120)
+        && isStringBounded(data.studentEmail, 3, 160)
+        && isValidId(data.courseId)
+        && isStringBounded(data.courseTitle, 2, 180)
+        && isStringBounded(data.batchId, 0, 128)
+        && isStringBounded(data.batchTitle, 0, 160)
+        && data.status in ['pending', 'active', 'revoked', 'expired']
+        && data.paymentStatus in ['unpaid', 'pending', 'paid', 'free_grant']
+        && data.amountPaidInr is number && data.amountPaidInr >= 0 && data.amountPaidInr <= 500000
+        && isStringBounded(data.paymentReference, 0, 120)
+        && isStringBounded(data.grantedByUid, 0, 128)
+        && isStringBounded(data.grantedByEmail, 0, 160)
+        && isStringBounded(data.notes, 0, 500)
+        && data.enrolledAt is timestamp
         && data.updatedAt is timestamp;
     }
 
@@ -1243,6 +1353,122 @@ service cloud.firestore {
         && incoming().updatedBy == request.auth.uid
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['bannerEnabled', 'bannerText', 'maintenanceNotice', 'showNtetSection', 'showAiapgetSection', 'showUniversityPyqsSection', 'showClinicalCasesSection', 'supportEmail', 'supportPhone', 'updatedBy', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Phase 1 EdTech Platform: Courses, Batches, Protected Classes & Enrollments
+    // ------------------------------------------------------------------
+    match /edtechCourses/{courseId} {
+      allow get: if isValidId(courseId) && (resource == null || existing().publishStatus in ['coming_soon', 'published'] || isAdmin());
+      allow list: if existing().publishStatus in ['coming_soon', 'published'] || isAdmin();
+      allow create: if isVerified()
+        && isValidId(courseId)
+        && isAdmin()
+        && isValidEdTechCourse(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(courseId)
+        && isAdmin()
+        && isValidEdTechCourse(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'orderIndex', 'discipline', 'category', 'profYear', 'iconKey', 'title', 'shortTitle', 'subtitle', 'description', 'durationLabel', 'priceInr', 'originalPriceInr', 'features', 'isLocked', 'publishStatus', 'enrollmentEnabled', 'paymentReady', 'videoReady', 'updatedBy', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(courseId) && isSuperAdmin();
+    }
+
+    match /edtechBatches/{batchId} {
+      allow get: if isSignedIn() && isValidId(batchId) && (isAdmin() || (isFacultyOrAdmin() && existing().facultyUid == request.auth.uid) || hasActiveEdTechCourseAccess(existing().courseId));
+      allow list: if isSignedIn() && (isAdmin() || (isFacultyOrAdmin() && existing().facultyUid == request.auth.uid));
+      allow create: if isVerified()
+        && isValidId(batchId)
+        && isAdmin()
+        && isValidEdTechBatch(incoming())
+        && exists(/databases/$(database)/documents/edtechCourses/$(incoming().courseId))
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(batchId)
+        && isAdmin()
+        && isValidEdTechBatch(incoming())
+        && incoming().courseId == existing().courseId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['courseTitle', 'title', 'code', 'description', 'startDate', 'endDate', 'scheduleSummary', 'facultyUid', 'facultyName', 'facultyEmail', 'status', 'isLocked', 'maxStudents', 'updatedBy', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(batchId) && isSuperAdmin();
+    }
+
+    match /edtechClasses/{classId} {
+      // Paid course live classes and recorded lectures strictly require Admin, assigned Faculty,
+      // or an enrolled student whose course is both unlocked and published.
+      allow get: if isSignedIn() && isValidId(classId) && (isAdmin() || (isFacultyOrAdmin() && existing().facultyUid == request.auth.uid) || (existing().isPublished == true && hasActiveEdTechCourseAccess(existing().courseId)));
+      allow list: if isSignedIn() && (isAdmin() || (isFacultyOrAdmin() && existing().facultyUid == request.auth.uid) || (existing().isPublished == true && hasActiveEdTechCourseAccess(existing().courseId)));
+      allow create: if isVerified()
+        && isValidId(classId)
+        && isValidEdTechClass(incoming())
+        && exists(/databases/$(database)/documents/edtechCourses/$(incoming().courseId))
+        && exists(/databases/$(database)/documents/edtechBatches/$(incoming().batchId))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isFacultyOrAdmin()
+            && incoming().facultyUid == request.auth.uid
+            && get(/databases/$(database)/documents/edtechBatches/$(incoming().batchId)).data.facultyUid == request.auth.uid
+          )
+        );
+      allow update: if isVerified()
+        && isValidId(classId)
+        && isValidEdTechClass(incoming())
+        && incoming().courseId == existing().courseId
+        && incoming().batchId == existing().batchId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['subjectCode', 'subjectName', 'chapter', 'title', 'description', 'classType', 'scheduledAtIso', 'durationMins', 'meetingUrl', 'videoUrl', 'notesPdfUrl', 'facultyUid', 'facultyName', 'status', 'isPublished', 'updatedAt']))
+          || (isFacultyOrAdmin() && existing().facultyUid == request.auth.uid && incoming().facultyUid == existing().facultyUid && incoming().diff(existing()).affectedKeys().hasOnly(['subjectCode', 'subjectName', 'chapter', 'title', 'description', 'classType', 'scheduledAtIso', 'durationMins', 'meetingUrl', 'videoUrl', 'notesPdfUrl', 'status', 'isPublished', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(classId) && isAdmin();
+    }
+
+    match /edtechCourseEnrollments/{enrollmentId} {
+      allow get: if isSignedIn() && isValidId(enrollmentId) && (isAdmin() || (resource != null && existing().studentUid == request.auth.uid));
+      allow list: if isSignedIn() && (isAdmin() || existing().studentUid == request.auth.uid);
+      allow create: if isAuthenticatedStudent()
+        && isValidId(enrollmentId)
+        && isValidEdTechCourseEnrollment(incoming())
+        && enrollmentId == incoming().studentUid + '__' + incoming().courseId
+        && exists(/databases/$(database)/documents/edtechCourses/$(incoming().courseId))
+        && incoming().enrolledAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isVerified() && isAdmin() && incoming().grantedByUid == request.auth.uid)
+          || (
+            incoming().studentUid == request.auth.uid
+            && incoming().studentEmail == request.auth.token.email
+            && incoming().status == 'pending'
+            && incoming().paymentStatus == 'pending'
+            && incoming().grantedByUid == ''
+            && incoming().grantedByEmail == ''
+            && isUnlockedPublishedEdTechCourse(incoming().courseId)
+            && get(/databases/$(database)/documents/edtechCourses/$(incoming().courseId)).data.enrollmentEnabled == true
+          )
+        );
+      allow update: if isVerified()
+        && isValidId(enrollmentId)
+        && isAdmin()
+        && isValidEdTechCourseEnrollment(incoming())
+        && incoming().studentUid == existing().studentUid
+        && incoming().courseId == existing().courseId
+        && incoming().enrolledAt == existing().enrolledAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['studentName', 'studentEmail', 'courseTitle', 'batchId', 'batchTitle', 'status', 'paymentStatus', 'amountPaidInr', 'paymentReference', 'grantedByUid', 'grantedByEmail', 'notes', 'updatedAt']);
       allow delete: if false;
     }
   }

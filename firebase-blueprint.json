@@ -600,6 +600,112 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["bannerEnabled", "bannerText", "maintenanceNotice", "showNtetSection", "showAiapgetSection", "showUniversityPyqsSection", "showClinicalCasesSection", "supportEmail", "supportPhone", "updatedBy", "updatedAt"]
+    },
+    "EdTechCourse": {
+      "title": "EdTech Coaching Course",
+      "description": "Integrated BHMS + AIAPGET coaching program with admin-controlled lock/unlock and publish states.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "orderIndex": { "type": "number" },
+        "discipline": { "type": "string", "enum": ["homoeopathy", "ayurveda", "unani", "siddha", "naturopathy"] },
+        "category": { "type": "string", "enum": ["bhms_first_year", "bhms_second_year", "bhms_third_year", "bhms_final_year", "bhms_bridge", "aiapget"] },
+        "profYear": { "type": "string", "enum": ["first_prof", "second_prof", "third_prof", "final_prof", "all"] },
+        "iconKey": { "type": "string", "enum": ["foundation", "mastery", "clinical", "excellence", "bridge", "aiapget"] },
+        "title": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "shortTitle": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "subtitle": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 1200 },
+        "durationLabel": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "priceInr": { "type": "number" },
+        "originalPriceInr": { "type": "number" },
+        "features": { "type": "array" },
+        "isLocked": { "type": "boolean" },
+        "publishStatus": { "type": "string", "enum": ["coming_soon", "draft", "published"] },
+        "enrollmentEnabled": { "type": "boolean" },
+        "paymentReady": { "type": "boolean" },
+        "videoReady": { "type": "boolean" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "orderIndex", "discipline", "category", "profYear", "iconKey", "title", "shortTitle", "subtitle", "description", "durationLabel", "priceInr", "originalPriceInr", "features", "isLocked", "publishStatus", "enrollmentEnabled", "paymentReady", "videoReady", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "EdTechBatch": {
+      "title": "Coaching Batch",
+      "description": "Scheduled coaching batch linked to an EdTech course and assigned faculty mentor.",
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseTitle": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "code": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 800 },
+        "startDate": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "endDate": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "scheduleSummary": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "facultyUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "facultyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "facultyEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "status": { "type": "string", "enum": ["upcoming", "active", "completed", "archived"] },
+        "isLocked": { "type": "boolean" },
+        "maxStudents": { "type": "number" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["courseId", "courseTitle", "title", "code", "description", "startDate", "endDate", "scheduleSummary", "facultyUid", "facultyName", "facultyEmail", "status", "isLocked", "maxStudents", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "EdTechClass": {
+      "title": "Live Class or Recorded Lecture",
+      "description": "Protected coaching class session or recorded video lecture accessible only to enrolled students of unlocked published courses, assigned faculty, or admins.",
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "batchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subjectCode": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "subjectName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "chapter": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "classType": { "type": "string", "enum": ["live", "recorded"] },
+        "scheduledAtIso": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "durationMins": { "type": "number" },
+        "meetingUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "videoUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "notesPdfUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "facultyUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "facultyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["scheduled", "live", "completed", "recorded"] },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["courseId", "batchId", "subjectCode", "subjectName", "chapter", "title", "description", "classType", "scheduledAtIso", "durationMins", "meetingUrl", "videoUrl", "notesPdfUrl", "facultyUid", "facultyName", "status", "isPublished", "createdAt", "updatedAt"]
+    },
+    "EdTechCourseEnrollment": {
+      "title": "Protected Course Enrollment",
+      "description": "Per-student enrollment record keyed by {studentUid}__{courseId} governing protected access to coaching batches, live classes, and recorded lectures.",
+      "type": "object",
+      "properties": {
+        "studentUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "studentEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseTitle": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "batchId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "batchTitle": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "status": { "type": "string", "enum": ["pending", "active", "revoked", "expired"] },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "pending", "paid", "free_grant"] },
+        "amountPaidInr": { "type": "number" },
+        "paymentReference": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "grantedByUid": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "grantedByEmail": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "enrolledAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentUid", "studentName", "studentEmail", "courseId", "courseTitle", "batchId", "batchTitle", "status", "paymentStatus", "amountPaidInr", "paymentReference", "grantedByUid", "grantedByEmail", "notes", "enrolledAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -702,6 +808,22 @@
     "/siteSettings/{settingId}": {
       "schema": { "$ref": "#/entities/WebsiteSettings" },
       "description": "Global website section controls and announcement banner configuration managed exclusively by Super Admin."
+    },
+    "/edtechCourses/{courseId}": {
+      "schema": { "$ref": "#/entities/EdTechCourse" },
+      "description": "Admin-managed Integrated BHMS + AIAPGET coaching courses with lock/unlock and coming_soon/published status."
+    },
+    "/edtechBatches/{batchId}": {
+      "schema": { "$ref": "#/entities/EdTechBatch" },
+      "description": "Coaching batches linked to courses and assigned faculty mentors."
+    },
+    "/edtechClasses/{classId}": {
+      "schema": { "$ref": "#/entities/EdTechClass" },
+      "description": "Protected live classes and recorded lectures gated by active student enrollment in unlocked published courses, assigned faculty, or admin role."
+    },
+    "/edtechCourseEnrollments/{enrollmentId}": {
+      "schema": { "$ref": "#/entities/EdTechCourseEnrollment" },
+      "description": "Per-student course enrollment and payment ledger keyed by {studentUid}__{courseId}."
     }
   }
 }

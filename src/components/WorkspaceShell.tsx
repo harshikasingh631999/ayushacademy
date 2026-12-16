@@ -731,7 +731,7 @@ export function WorkspaceShell({
                 }`}
               >
                 <PenSquare className="w-4 h-4 shrink-0 text-[#A6D6C0]" />
-                <span>Faculty Studio</span>
+                <span>Faculty Portal</span>
               </button>
             )}
             {isAdmin && (

@@ -12,6 +12,7 @@ import {
   Eye,
   FileCheck2,
   FileText,
+  GraduationCap,
   History,
   LayoutDashboard,
   Layers,
@@ -45,6 +46,8 @@ import { NtetAccessAdminPanel } from '../ntet/NtetAccessAdminPanel';
 import { NtetLeaderboardAdminPanel } from '../ntet/NtetLeaderboardAdminPanel';
 import { AdminUniversityPyqPanel } from '../AdminUniversityPyqPanel';
 import { AdminAiapgetPapersPanel } from '../AdminAiapgetPapersPanel';
+import { AdminCourseManagementPanel } from './AdminCourseManagementPanel';
+import { AdminBatchEnrollmentPanel } from './AdminBatchEnrollmentPanel';
 import { fetchNtetTests } from '../../lib/ntetService';
 import {
   createCurriculumNodeDocument,
@@ -97,6 +100,9 @@ import type {
 type AdminSection =
   | 'dashboard'
   | 'students'
+  | 'faculty'
+  | 'courses'
+  | 'batches'
   | 'ntet-enrollments'
   | 'ntet'
   | 'pyqs'
@@ -113,6 +119,9 @@ const SIDEBAR_ITEMS: Array<{
 }> = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'students', label: 'Students', icon: Users },
+  { id: 'faculty', label: 'Faculty Management', icon: GraduationCap },
+  { id: 'courses', label: 'Courses & Lock Controls', icon: Layers },
+  { id: 'batches', label: 'Batches & Enrollments', icon: CreditCard },
   { id: 'ntet-enrollments', label: 'NTET Enrollment Requests', icon: UserCheck },
   { id: 'ntet', label: 'NTET CBT', icon: ClipboardCheck },
   { id: 'pyqs', label: 'PYQs', icon: FileCheck2 },
@@ -2403,6 +2412,22 @@ export function SuperAdminPortal() {
                   </>
                 ) : null}
               </div>
+            )}
+
+            {/* ============================================================
+                EDTECH COURSE MANAGEMENT & LOCK CONTROLS
+               ============================================================ */}
+            {section === 'courses' && <AdminCourseManagementPanel />}
+
+            {/* ============================================================
+                EDTECH BATCHES, ENROLLMENTS, PAYMENTS & FACULTY MANAGEMENT
+               ============================================================ */}
+            {(section === 'batches' || section === 'faculty') && (
+              <AdminBatchEnrollmentPanel
+                initialTab={section === 'faculty' ? 'faculty' : 'batches'}
+                students={analytics?.students || []}
+                onRefreshStudents={() => void loadOverviewAnalytics()}
+              />
             )}
 
             {/* ============================================================

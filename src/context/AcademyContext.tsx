@@ -87,6 +87,11 @@ import {
   type PublicSiteConfigResponse,
   type VerifiedSessionResponse,
 } from '../types/superAdmin';
+import type { EdTechCourse } from '../types/edtech';
+import {
+  buildDefaultEdTechCourses,
+  fetchEdTechCourses,
+} from '../lib/edtechService';
 
 export interface StudentProfileUpdatePayload {
   fullName: string;
@@ -246,6 +251,8 @@ interface AcademyContextValue {
   }) => Promise<void>;
   togglePlannerTask: (item: StudentProgressItem) => Promise<void>;
   removeProgressItem: (itemId: string) => Promise<void>;
+  edtechCourses: EdTechCourse[];
+  refreshEdTechCourses: () => Promise<void>;
   recordTestAttempt: (
     attempt: Omit<TestAttempt, 'id' | 'ownerId' | 'status' | 'createdAt'>
   ) => Promise<string | null>;
@@ -387,6 +394,9 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
   const [liveClinicalCases, setLiveClinicalCases] = useState<ClinicalCase[]>([]);
   const [liveAiapgetPapers, setLiveAiapgetPapers] = useState<AiapgetPaper[]>([]);
   const [liveUniversityPyqPapers, setLiveUniversityPyqPapers] = useState<UniversityPyqPaper[]>([]);
+  const [edtechCourses, setEdtechCourses] = useState<EdTechCourse[]>(() =>
+    buildDefaultEdTechCourses()
+  );
 
   const [progressItems, setProgressItems] = useState<StudentProgressItem[]>([]);
   const [testAttempts, setTestAttempts] = useState<TestAttempt[]>([]);
@@ -500,11 +510,20 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
     return unsubscribe;
   }, [pushPathIfChanged, showToast]);
 
+  const refreshEdTechCourses = useCallback(async () => {
+    try {
+      const liveCourses = await fetchEdTechCourses();
+      setEdtechCourses(liveCourses);
+    } catch {
+      // Retain default locked catalog safely if offline or unavailable
+    }
+  }, []);
+
   const refreshCatalog = useCallback(async () => {
     setCatalogLoading(true);
     try {
       const includeDrafts = Boolean(authReady && isFacultyOrAdmin);
-      const [s, c, n, q, t, cases, papers, uniPapers] = await Promise.all([
+      const [s, c, n, q, t, cases, papers, uniPapers, coursesList] = await Promise.all([
         fetchStreams(Boolean(authReady && isAdmin)).catch(() => []),
         fetchCurriculumNodes(includeDrafts).catch(() => []),
         fetchNotes(includeDrafts).catch(() => []),
@@ -513,6 +532,7 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
         fetchClinicalCases(includeDrafts).catch(() => []),
         fetchAiapgetPapers(includeDrafts).catch(() => []),
         fetchUniversityPyqPapers(includeDrafts).catch(() => []),
+        fetchEdTechCourses().catch(() => buildDefaultEdTechCourses()),
       ]);
       setLiveStreams(s);
       setLiveCurriculumNodes(c);
@@ -522,6 +542,7 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
       setLiveClinicalCases(cases);
       setLiveAiapgetPapers(papers);
       setLiveUniversityPyqPapers(uniPapers);
+      setEdtechCourses(coursesList);
     } finally {
       setCatalogLoading(false);
     }
@@ -1163,6 +1184,8 @@ export function AcademyProvider({ children }: { children: React.ReactNode }) {
     addPlannerTask,
     togglePlannerTask,
     removeProgressItem,
+    edtechCourses,
+    refreshEdTechCourses,
     recordTestAttempt,
   };
 

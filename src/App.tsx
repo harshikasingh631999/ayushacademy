@@ -26,7 +26,8 @@ import {
 } from './components/ClinicalAndExamViews';
 import { AcademicPlannerView, RevisionCentreView } from './components/RevisionAndPlannerViews';
 import { AiStudyAssistantView, DoubtSupportView } from './components/DoubtsAndAiViews';
-import { AdminConsoleView, FacultyStudioView } from './components/FacultyAdminStudioViews';
+import { AdminConsoleView } from './components/FacultyAdminStudioViews';
+import { FacultyPortalView } from './components/faculty/FacultyPortalView';
 import {
   AboutContactView,
   FacultyDirectoryView,
@@ -209,7 +210,7 @@ function AcademyRouter() {
           {activeView === 'doubts' && <DoubtSupportView />}
           {activeView === 'ai-assistant' && <AiStudyAssistantView />}
           {activeView === 'faculty-directory' && <FacultyDirectoryView />}
-          {activeView === 'faculty-studio' && <FacultyStudioView />}
+          {activeView === 'faculty-studio' && <FacultyPortalView />}
           {(activeView === 'about' || activeView === 'contact') && <AboutContactView />}
           {activeView === 'legal' && <LegalPoliciesView />}
         </WorkspaceShell>

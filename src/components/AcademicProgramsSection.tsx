@@ -1,11 +1,16 @@
 import type React from 'react';
-import { Check, Lock } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, Lock } from 'lucide-react';
 import {
   ACADEMIC_PROGRAMS,
   INTEGRATED_LEARNING_FEATURES,
   type AcademicProgramIconKey,
 } from '../data/academicPrograms';
 import type { AppView } from '../types/academy';
+import { useAcademy } from '../context/AcademyContext';
+import {
+  isCourseEffectivelyLocked,
+  PROGRAM_VIEW_TO_COURSE_ID,
+} from '../types/edtech';
 
 interface AcademicProgramsSectionProps {
   onNavigateView?: (view: AppView) => void;
@@ -172,7 +177,25 @@ export function AcademicProgramEmblem({
   }
 }
 
-export const AcademicProgramsSection: React.FC<AcademicProgramsSectionProps> = () => {
+export const AcademicProgramsSection: React.FC<AcademicProgramsSectionProps> = ({
+  onNavigateView,
+}) => {
+  const { edtechCourses, setActiveView } = useAcademy();
+
+  const courseById = new Map(edtechCourses.map((c) => [c.id, c]));
+  const unlockedProgramsCount = ACADEMIC_PROGRAMS.filter((p) => {
+    const live = courseById.get(PROGRAM_VIEW_TO_COURSE_ID[p.id]);
+    return live ? !isCourseEffectivelyLocked(live) : false;
+  }).length;
+
+  const openProgram = (view: AppView) => {
+    if (onNavigateView) {
+      onNavigateView(view);
+    } else {
+      setActiveView(view);
+    }
+  };
+
   return (
     <section
       id="academic-programs"
@@ -220,8 +243,17 @@ export const AcademicProgramsSection: React.FC<AcademicProgramsSectionProps> = (
               </p>
             </div>
             <span className="inline-flex items-center gap-1.5 self-start sm:self-center px-3 py-1 rounded-md bg-[#0F2744] dark:bg-[#173252] text-[#DFC487] border border-[#C5A45D]/55 text-[11px] font-bold tracking-[0.09em] uppercase shrink-0">
-              <Lock className="w-3 h-3" aria-hidden="true" />
-              All 6 Programs &middot; Coming Soon
+              {unlockedProgramsCount === 0 ? (
+                <>
+                  <Lock className="w-3 h-3" aria-hidden="true" />
+                  All 6 Programs &middot; Coming Soon
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                  {unlockedProgramsCount} Live &middot; {ACADEMIC_PROGRAMS.length - unlockedProgramsCount} Coming Soon
+                </>
+              )}
             </span>
           </div>
 
@@ -244,11 +276,21 @@ export const AcademicProgramsSection: React.FC<AcademicProgramsSectionProps> = (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {ACADEMIC_PROGRAMS.map((program) => {
             const isTargetProgram = program.id === 'course-aiapget';
+            const liveCourse = courseById.get(PROGRAM_VIEW_TO_COURSE_ID[program.id]);
+            const locked = liveCourse ? isCourseEffectivelyLocked(liveCourse) : true;
+            const badgeText = locked ? program.statusBadge : 'ENROLLING NOW';
+            const displayTitle = liveCourse?.title || program.title;
+            const displayDesc = liveCourse?.description || program.description;
+            const displayDuration = liveCourse?.durationLabel || program.durationLabel;
 
             return (
               <article
                 key={program.id}
-                aria-label={`${program.title} — Coming Soon, Enrollment Locked`}
+                aria-label={
+                  locked
+                    ? `${displayTitle} — Coming Soon, Enrollment Locked`
+                    : `${displayTitle} — Open for Enrollment`
+                }
                 className={`group relative flex flex-col justify-between rounded-[20px] p-6 sm:p-7 transition-all duration-200 ${
                   isTargetProgram
                     ? 'bg-gradient-to-b from-[#FAFBFD] to-[#F3F7FC] dark:from-[#102236] dark:to-[#0E1D2F] border border-[#0F2744]/20 dark:border-[#C5A45D]/40 shadow-[0_14px_34px_-22px_rgba(15,39,68,0.2)]'
@@ -262,22 +304,34 @@ export const AcademicProgramsSection: React.FC<AcademicProgramsSectionProps> = (
                 />
 
                 <div>
-                  {/* Top Row: Emblem + Prominent COMING SOON Lock Badge */}
+                  {/* Top Row: Emblem + Live Lock / Open Badge */}
                   <div className="flex items-start justify-between gap-3 mb-5">
                     <div className="relative w-12 h-12 rounded-2xl bg-[#F3F6FA] dark:bg-[#162B42] border border-[#0F2744]/12 dark:border-[#C5A45D]/35 text-[#0F2744] dark:text-[#E5EDF7] flex items-center justify-center shrink-0">
                       <AcademicProgramEmblem iconKey={program.iconKey} className="w-6 h-6" />
-                      <span
-                        aria-hidden="true"
-                        className="absolute -bottom-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#0F2744] dark:bg-[#1B3A63] border border-[#DFC487] text-[#DFC487] flex items-center justify-center shadow-sm"
-                      >
-                        <Lock className="w-2.5 h-2.5" strokeWidth={2.4} />
-                      </span>
+                      {locked && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute -bottom-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#0F2744] dark:bg-[#1B3A63] border border-[#DFC487] text-[#DFC487] flex items-center justify-center shadow-sm"
+                        >
+                          <Lock className="w-2.5 h-2.5" strokeWidth={2.4} />
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex flex-col items-end gap-1.5">
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#0F2744] dark:bg-[#173252] text-[#DFC487] border border-[#C5A45D]/65 text-[11px] font-bold tracking-[0.11em] uppercase shadow-xs">
-                        <Lock className="w-3 h-3" strokeWidth={2.4} aria-hidden="true" />
-                        <span>{program.statusBadge}</span>
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[11px] font-bold tracking-[0.11em] uppercase shadow-xs ${
+                          locked
+                            ? 'bg-[#0F2744] dark:bg-[#173252] text-[#DFC487] border border-[#C5A45D]/65'
+                            : 'bg-emerald-700 text-white border border-emerald-500/40'
+                        }`}
+                      >
+                        {locked ? (
+                          <Lock className="w-3 h-3" strokeWidth={2.4} aria-hidden="true" />
+                        ) : (
+                          <CheckCircle2 className="w-3 h-3" strokeWidth={2.4} aria-hidden="true" />
+                        )}
+                        <span>{badgeText}</span>
                       </span>
                       <span className="text-[11.5px] font-medium text-[#5B6E84] dark:text-[#9CB0C6]">
                         <span className="font-semibold text-[#9A772F] dark:text-[#DFC487] tabular-nums">
@@ -293,11 +347,11 @@ export const AcademicProgramsSection: React.FC<AcademicProgramsSectionProps> = (
 
                   {/* Course Title & Visible Description */}
                   <h3 className="font-serif text-[20px] sm:text-[21px] font-bold tracking-[-0.01em] leading-[1.28] text-[#0F2744] dark:text-white">
-                    {program.title}
+                    {displayTitle}
                   </h3>
 
                   <p className="mt-2.5 text-[13.5px] leading-[1.6] text-[#4A5C71] dark:text-[#B5C4D6]">
-                    {program.description}
+                    {displayDesc}
                   </p>
 
                   {/* Hairline Divider */}
@@ -322,25 +376,43 @@ export const AcademicProgramsSection: React.FC<AcademicProgramsSectionProps> = (
                   </ul>
                 </div>
 
-                {/* Locked Card Footer — Enrollment, Purchase & Course Access Disabled */}
+                {/* Card Footer — Locked by default, interactive only when unlocked & published by Admin */}
                 <div className="mt-6 pt-5 border-t border-[#0F2744]/8 dark:border-white/8 space-y-3">
                   <div className="flex items-center justify-between gap-2 text-[12px] text-[#5B6E84] dark:text-[#96ABC2]">
-                    <span className="font-medium truncate">{program.durationLabel}</span>
-                    <span className="inline-flex items-center gap-1 font-semibold text-[#9A772F] dark:text-[#DFC487] shrink-0">
-                      <Lock className="w-3 h-3" aria-hidden="true" />
-                      Locked
-                    </span>
+                    <span className="font-medium truncate">{displayDuration}</span>
+                    {locked ? (
+                      <span className="inline-flex items-center gap-1 font-semibold text-[#9A772F] dark:text-[#DFC487] shrink-0">
+                        <Lock className="w-3 h-3" aria-hidden="true" />
+                        Locked
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-300 shrink-0">
+                        <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                        Open
+                      </span>
+                    )}
                   </div>
 
-                  <button
-                    type="button"
-                    disabled
-                    aria-disabled="true"
-                    className="w-full inline-flex items-center justify-center gap-2 h-[42px] px-5 rounded-xl bg-[#EEF2F7] dark:bg-[#15273B] text-[#4C6078] dark:text-[#93A8C0] text-[13px] font-semibold border border-[#0F2744]/15 dark:border-[#C5A45D]/25 cursor-not-allowed select-none"
-                  >
-                    <Lock className="w-3.5 h-3.5 text-[#9A772F] dark:text-[#DFC487]" aria-hidden="true" />
-                    <span>Coming Soon &middot; Enrollment Locked</span>
-                  </button>
+                  {locked ? (
+                    <button
+                      type="button"
+                      disabled
+                      aria-disabled="true"
+                      className="w-full inline-flex items-center justify-center gap-2 h-[42px] px-5 rounded-xl bg-[#EEF2F7] dark:bg-[#15273B] text-[#4C6078] dark:text-[#93A8C0] text-[13px] font-semibold border border-[#0F2744]/15 dark:border-[#C5A45D]/25 cursor-not-allowed select-none"
+                    >
+                      <Lock className="w-3.5 h-3.5 text-[#9A772F] dark:text-[#DFC487]" aria-hidden="true" />
+                      <span>Coming Soon &middot; Enrollment Locked</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => openProgram(program.id)}
+                      className="w-full inline-flex items-center justify-center gap-2 h-[42px] px-5 rounded-xl bg-[#0F2744] hover:bg-[#183B66] text-white text-[13px] font-semibold border border-[#C5A45D]/40 cursor-pointer transition-colors"
+                    >
+                      <span>Explore Program &amp; Enroll</span>
+                      <ArrowRight className="w-3.5 h-3.5 text-[#DFC487]" aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
               </article>
             );
